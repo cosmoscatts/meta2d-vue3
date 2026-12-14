@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core';
-import type { WritableComputedRef } from 'vue';
 import type { PointLayoutMode } from '~/composables/meta2d/point/layout';
 import { s8 } from '@meta2d/core';
 import { connectEquipToPoint } from '~/composables/meta2d/point/connect';
 import { computeSmartPointPositions } from '~/composables/meta2d/point/layout';
 import { createBaseCombinePoint, getDefaultPenColor, signalInfoMap } from '~/const';
 import { createPointOptions } from './mock';
+
+defineOptions({
+  name: 'PropsEquipAutoCreatePoints',
+});
 
 const props = defineProps<{
   equipId: string
@@ -29,60 +32,57 @@ const layoutMode = ref<PointLayoutMode>('bottom');
 const autoConnect = ref(true);
 const autoAlert = ref(true);
 
+const ALL_SIGNAL_KEYS: ('A' | 'V' | 'D' | 'T')[] = ['A', 'V', 'D', 'T'];
+
 // 已经创建的测点 { [pointId]: ['A', 'V', ...] }
 const createdPointInfo = ref<Record<string, string[]>>({});
 const pointOptions = ref<{ value: string, label: string }[]>([]);
-const ponitsCheckData = ref<string[]>([]);
 const signalCheckData = ref<Record<string, string[]>>({});
 const pointIdKeyMap = ref<Record<string, string[]>>({});
 
-const selectedPointIds = computed({
-  get() {
-    return ponitsCheckData.value;
-  },
-  set(val) {
-    const _signalCheckData = {} as Record<string, string[]>;
-    Object.keys(signalCheckData.value).forEach((id) => {
-      if (val.includes(id)) {
-        if (!ponitsCheckData.value.includes(id))
-          _signalCheckData[id] = ['T', 'V'];
-        else
-          _signalCheckData[id] = signalCheckData.value[id];
-      }
-      else {
-        _signalCheckData[id] = [];
-      }
-    });
-    signalCheckData.value = _signalCheckData;
-    ponitsCheckData.value = val;
-  },
+function isRowAllChecked(pointId: string) {
+  return (signalCheckData.value[pointId]?.length || 0) === ALL_SIGNAL_KEYS.length;
+}
+
+function isRowIndeterminate(pointId: string) {
+  const len = signalCheckData.value[pointId]?.length || 0;
+  return len > 0 && len < ALL_SIGNAL_KEYS.length;
+}
+
+function toggleRowSignals(pointId: string) {
+  const next = isRowAllChecked(pointId) ? [] : [...ALL_SIGNAL_KEYS];
+  signalCheckData.value = {
+    ...signalCheckData.value,
+    [pointId]: next,
+  };
+}
+
+function updateRowSignals(pointId: string, values: (string | number | boolean)[]) {
+  signalCheckData.value = {
+    ...signalCheckData.value,
+    [pointId]: values.map(String),
+  };
+}
+
+const isAllPointsChecked = computed(() => {
+  if (!pointOptions.value.length)
+    return false;
+  return pointOptions.value.every(({ value }) => isRowAllChecked(value));
 });
 
-const selectedSignalComputedMap = ref<Record<string, WritableComputedRef<string[]>>>({});
+const isAllPointsIndeterminate = computed(() => {
+  if (!pointOptions.value.length || isAllPointsChecked.value)
+    return false;
+  return pointOptions.value.some(({ value }) => (signalCheckData.value[value]?.length || 0) > 0);
+});
 
-function createSelectedSignalComputedMap() {
-  const ids = pointOptions.value.map(i => i.value);
-  const map = {} as Record<string, WritableComputedRef<string[]>>;
-  ids.forEach((id) => {
-    map[id] = computed({
-      get() {
-        return signalCheckData.value[id] || [];
-      },
-      set(val) {
-        if (val.length > 0 && !ponitsCheckData.value.includes(id))
-          ponitsCheckData.value = [...ponitsCheckData.value, id];
-
-        if (!val.length && ponitsCheckData.value.includes(id))
-          ponitsCheckData.value = ponitsCheckData.value.filter(i => i !== id);
-
-        signalCheckData.value = {
-          ...signalCheckData.value,
-          [id]: val,
-        };
-      },
-    });
+function toggleAllPoints() {
+  const shouldSelectAll = !isAllPointsChecked.value;
+  const nextSignals: Record<string, string[]> = {};
+  pointOptions.value.forEach(({ value }) => {
+    nextSignals[value] = shouldSelectAll ? [...ALL_SIGNAL_KEYS] : [];
   });
-  selectedSignalComputedMap.value = map;
+  signalCheckData.value = nextSignals;
 }
 
 function getAllCreatedPoints() {
@@ -124,18 +124,12 @@ function setSignalData() {
   const _createdPointInfo = createdPointInfo.value;
   const _createdPointIds = Object.keys(_createdPointInfo);
   const _signalCheckData = {} as Record<string, string[]>;
-  const _ponitsCheckData = [] as string[];
   pointOptions.value.forEach(({ value }) => {
-    if (_createdPointIds.includes(value)) {
-      _signalCheckData[value] = [..._createdPointInfo[value]];
-      _ponitsCheckData.push(value);
-    }
-    else {
-      _signalCheckData[value] = [];
-    }
+    _signalCheckData[value] = _createdPointIds.includes(value)
+      ? [..._createdPointInfo[value]]
+      : [];
   });
   signalCheckData.value = _signalCheckData;
-  ponitsCheckData.value = _ponitsCheckData;
 }
 
 // 必须 immediate: true，否则选中已绑定设备时测点列表不会立刻回显
@@ -143,13 +137,11 @@ watch(() => props.equipId, (n) => {
   if (n) {
     pointOptions.value = createPointOptions(n);
     setSignalData();
-    createSelectedSignalComputedMap();
   }
   else {
     pointOptions.value = [];
     createdPointInfo.value = {};
     signalCheckData.value = {};
-    ponitsCheckData.value = [];
   }
 }, { immediate: true });
 
@@ -172,17 +164,14 @@ const pendingDiff = computed(() => {
 
 function selectRecommended() {
   const nextSignals: Record<string, string[]> = {};
-  const nextPoints: string[] = [];
   pointOptions.value.slice(0, 3).forEach(({ value }, idx) => {
     const preset: ('T' | 'V' | 'A')[] = idx === 0 ? ['T'] : idx === 1 ? ['V'] : ['A'];
     nextSignals[value] = preset;
-    nextPoints.push(value);
   });
   pointOptions.value.slice(3).forEach(({ value }) => {
     nextSignals[value] = [];
   });
   signalCheckData.value = nextSignals;
-  ponitsCheckData.value = nextPoints;
 }
 
 function clearSelection() {
@@ -191,7 +180,6 @@ function clearSelection() {
     nextSignals[value] = [];
   });
   signalCheckData.value = nextSignals;
-  ponitsCheckData.value = [];
 }
 
 /**
@@ -294,7 +282,7 @@ function autoGeneratePoints() {
   });
 
   if (addPens.length)
-    meta2d.addPens(addPens);
+    meta2d.addPens(addPens, true);
 
   // 使用 Meta2d 原生锚点连接建立正交折线，拖动设备或测点时连线自动跟随
   if (autoConnect.value && equipPen && createdPoints.length) {
@@ -352,14 +340,14 @@ function autoGeneratePoints() {
         <span text-11px font-semibold op75>{{ t('equip.batchTitle') }}</span>
         <div flex items-center gap-1>
           <button
-            type="button" text-10px px-1.5 py-0.5 rounded bg="primary/10" text-primary
-            hover:bg="primary/20" cursor-pointer transition
+            type="button" text-10px px-2 py-0.5 rounded-md bg-accent-soft text-accent border="1 solid" border-accent
+            hover:op90 cursor-pointer transition
             @click="selectRecommended"
           >
             {{ t('equip.presetRecommended') }}
           </button>
           <button
-            type="button" text-10px px-1.5 py-0.5 rounded hover:bg-active op65 hover:op100 cursor-pointer
+            type="button" text-10px px-2 py-0.5 rounded-md hover:bg-active op65 hover:op100 cursor-pointer transition
             @click="clearSelection"
           >
             {{ t('equip.clearAll') }}
@@ -369,9 +357,15 @@ function autoGeneratePoints() {
 
       <!-- 测点 × 信号矩阵 -->
       <div max-h-190px of-y-auto pr-0.5>
-        <div grid="~ cols-12" items-center pb-1.5 mb-1 border-b="1 solid" border-base text-10px op65 font-semibold>
-          <div col-span-4>
-            {{ t('props.point') }}
+        <div grid="~ cols-12" items-center pb-1.5 mb-1 border-b="1 solid" border-base text-10px op75 font-semibold>
+          <div col-span-4 truncate>
+            <a-checkbox
+              :model-value="isAllPointsChecked"
+              :indeterminate="isAllPointsIndeterminate"
+              @change="toggleAllPoints"
+            >
+              <span text-10px font-semibold>{{ t('props.point') }}</span>
+            </a-checkbox>
           </div>
           <div v-for="sig in signalMeta" :key="sig.key" col-span-2 text-center>
             <a-tooltip :content="sig.label">
@@ -380,19 +374,27 @@ function autoGeneratePoints() {
           </div>
         </div>
 
-        <a-checkbox-group v-model="selectedPointIds" w-full>
+        <div w-full>
           <div
             v-for="item in pointOptions"
             :key="item.value"
             grid="~ cols-12" items-center py-1 rounded hover:bg-hover
           >
             <div col-span-4 truncate>
-              <a-checkbox :value="item.value">
+              <a-checkbox
+                :model-value="isRowAllChecked(item.value)"
+                :indeterminate="isRowIndeterminate(item.value)"
+                @change="toggleRowSignals(item.value)"
+              >
                 <span text-11px>{{ item.label }}</span>
               </a-checkbox>
             </div>
             <div col-span-8>
-              <a-checkbox-group v-model="(selectedSignalComputedMap as any)[item.value]" w-full>
+              <a-checkbox-group
+                :model-value="signalCheckData[item.value] || []"
+                w-full
+                @change="(vals: (string | number | boolean)[]) => updateRowSignals(item.value, vals)"
+              >
                 <div grid="~ cols-4" items-center>
                   <div v-for="sig in signalMeta" :key="sig.key" flex justify-center>
                     <a-checkbox :value="sig.key" />
@@ -401,7 +403,7 @@ function autoGeneratePoints() {
               </a-checkbox-group>
             </div>
           </div>
-        </a-checkbox-group>
+        </div>
       </div>
 
       <!-- 智能排布与联动选项 -->
@@ -413,8 +415,8 @@ function autoGeneratePoints() {
               v-for="m in ([['bottom', 'equip.layoutBottom'], ['right', 'equip.layoutRight'], ['grid', 'equip.layoutGrid']] as const)"
               :key="m[0]"
               type="button"
-              px-1.5 py-0.5 rounded text-10px border="1 solid" cursor-pointer transition
-              :class="layoutMode === m[0] ? 'border-primary bg-primary/15 text-primary font-medium' : 'border-base op70 hover:op100'"
+              px-2 py-0.5 rounded-md text-10px border="1 solid" cursor-pointer transition
+              :class="layoutMode === m[0] ? 'border-accent bg-accent-soft text-accent font-medium' : 'border-base op70 hover:op100 hover:bg-hover'"
               @click="layoutMode = m[0]"
             >
               {{ t(m[1]) }}

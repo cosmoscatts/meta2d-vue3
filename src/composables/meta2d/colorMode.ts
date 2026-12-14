@@ -151,6 +151,10 @@ export function listenDarkModeChange() {
       setGridColor();
       setRuleColor();
       meta2d.setOptions({
+        gridColor: getDefaultGridColor(),
+        ruleColor: getDefaultRuleColor(),
+        color: getDefaultPenColor(),
+        background: getDefaultBackgroundColor(),
         activeColor: getDefaultActiveColor(),
         hoverColor: getDefaultHoverColor(),
       });
