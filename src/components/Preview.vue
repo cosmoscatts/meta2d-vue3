@@ -1,19 +1,14 @@
 <script setup lang="ts">
 import type { Meta2d, Meta2dData } from '@meta2d/core';
 import dayjs from 'dayjs';
+
 import { getDefaultOptions } from '~/const';
+
+defineOptions({ name: 'Preview' });
 
 const visible = defineModel<boolean>('visible');
 
 let previewMeta2d: Meta2d | null = null;
-let initTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearInitTimer() {
-  if (!initTimer)
-    return;
-  clearTimeout(initTimer);
-  initTimer = null;
-}
 
 function loadData() {
   if (!previewMeta2d)
@@ -48,17 +43,18 @@ function updatePointValue() {
   if (timer.value)
     clearTimer();
   timer.value = setInterval(() => {
-    if (!previewMeta2d || !checkHasPointData()) {
+    const instance = previewMeta2d;
+    if (!instance || !checkHasPointData()) {
       clearTimer();
       return;
     }
-    const pointPenKeys = previewMeta2d.find('hasPointId')
-      .map((pen: any) => pen.dataId)
-      .filter(Boolean) || [];
+    const pointPenKeys = instance.find('hasPointId')
+      .map(pen => 'dataId' in pen ? pen.dataId : undefined)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
     pointPenKeys.forEach((tag) => {
       setPointData(
         { id: tag, value: getRandomInteger(30, 100), time: dayjs().format('YY-MM-DD HH:mm:ss') },
-        previewMeta2d!,
+        instance,
       );
     });
   }, 500);
@@ -73,50 +69,38 @@ function mock() {
 }
 
 function destroyInstance() {
-  clearInitTimer();
   clearTimer();
   if (previewMeta2d) {
-    previewMeta2d.closeWebsocket();
-    previewMeta2d.closeMqtt();
-    previewMeta2d.closeHttp();
-    previewMeta2d.destroy();
+    // Meta2d 的延迟 resize 在销毁后仍可能执行，此时容器尺寸已归零。
+    clearTimeout(previewMeta2d.canvas.timer);
+    // destroy 会断开通信。传 true 仅销毁预览实例，保留主画布依赖的全局绘图注册表。
+    previewMeta2d.destroy(true);
     previewMeta2d = null;
   }
 }
 
-function createInstance() {
-  destroyInstance();
+function openPreview() {
+  if (!visible.value || previewMeta2d)
+    return;
   previewMeta2d = getExtraMeta2d(
     'meta2d-preview',
     { ...getDefaultOptions(), disableScale: false },
   );
   registerMeta2dPlugins();
   bindSocketHandler(previewMeta2d);
+  loadData();
 }
 
-watch(visible, (n) => {
-  if (n) {
-    clearInitTimer();
-    initTimer = setTimeout(() => {
-      initTimer = null;
-      if (!visible.value)
-        return;
-      createInstance();
-      loadData();
-    }, 100);
-  }
-  else {
+watch(visible, (isOpen) => {
+  if (!isOpen)
     destroyInstance();
-  }
 });
 
-onUnmounted(() => {
-  destroyInstance();
-});
+onBeforeUnmount(destroyInstance);
 </script>
 
 <template>
-  <a-modal v-model:visible="visible" :footer="false" fullscreen>
+  <a-modal v-model:visible="visible" :footer="false" fullscreen @open="openPreview">
     <template #title>
       <div flex justify-center items-center gap-2 w-full relative>
         <div>图纸预览</div>
