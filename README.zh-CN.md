@@ -9,7 +9,7 @@
 
 基于 Vue 3 + TypeScript + [Meta2d.js](https://github.com/le5le-com/meta2d.js) 构建的 **2D Web 组态 / 拓扑图可视化编辑器**，提供面向工业监控、数字孪生大屏与自定义组态场景的工程化集成方案。
 
-🔗 **在线预览**：https://demos.hilyc.cn/meta2d-vue3/
+🔗 **在线预览**：https://cosmoscatts.github.io/meta2d-vue3/
 
 ---
 

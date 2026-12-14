@@ -9,7 +9,7 @@ English | [简体中文](./README.zh-CN.md)
 
 A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top of [Meta2d.js](https://github.com/le5le-com/meta2d.js). Designed as an engineering-ready starter and integration reference for industrial monitoring, digital twin dashboards, and custom visual configuration editors.
 
-🔗 **Live Preview**: https://demos.hilyc.cn/meta2d-vue3/
+🔗 **Live Preview**: https://cosmoscatts.github.io/meta2d-vue3/
 
 ---
 
