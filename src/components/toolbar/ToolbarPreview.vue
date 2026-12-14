@@ -1,12 +1,15 @@
 <script setup lang="ts">
 defineOptions({ name: 'ToolbarPreview' });
 
+const { t } = useI18n();
 const { visible, preview } = usePreview();
 </script>
 
 <template>
-  <a-tooltip content="预览">
-    <div cursor-pointer text-lg op50 hover:op75 i-ph:eye @click="preview" />
-    <Preview v-model:visible="visible" />
+  <a-tooltip :content="t('toolbar.preview')">
+    <button type="button" class="toolbar-btn hover:text-accent!" @click="preview">
+      <div i-lucide:eye w-15px h-15px />
+    </button>
   </a-tooltip>
+  <Preview v-model:visible="visible" />
 </template>

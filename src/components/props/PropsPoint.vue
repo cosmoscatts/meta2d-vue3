@@ -3,48 +3,43 @@ import type { Pen } from '@meta2d/core';
 import { signalInfoMap } from '~/const';
 import { createPointOptions, equipOptions } from './mock';
 
+const { t } = useI18n();
 const { selections } = useMeta2dSelection();
-
-/**
- * dataId => pointid-signalType
- * 测点 id + 信号类型 => 唯一确定一个 point
- * pen tags -> ['设备id', 'pointId', 'hasPointId']
- *
- *
- * 一个测点是一组 pen, [parent, c1, c2, c3, ..., c7]
- * 背景色是 c1 中设置
- * c2 -> 设备名称
- * ...
- * (const/../../ponit.js)
- */
+const { copy: copyText } = useClipboard();
 
 const form: any = reactive({
   pointId: '',
   equipId: '',
   signalType: '',
+  pointLabel: '',
+  dataId: '',
   // Parent Pen
   id: '',
   x: 0,
   y: 0,
   width: 0,
   height: 0,
-  //
-  color: '', // 边框颜色 c1, c6
-  textColor: '', // 文字颜色 c2, c3, c4, c5
-  fontFamily: '', // 文字字体 c2, c3, c4, c5
-  fontSize: 12, // 文字大小 c2, c3, c4, c5
-  fontWeight: '', // c2, c3, c4, c5
-  fontStyle: '', // 是否倾斜 c2, c3, c4, c5
-  textAlign: '', // c2, c3, c4, c5
-  textBaseline: '', // c2, c3, c4, c5
-  background: '', // c1
-  dash: 0, // c1
-  borderRadius: 0, // c1
-  globalAlpha: 1, // c1
-  signalBackground: '', // 小圆点背景 c7
-  valueTextColor: '', // 数值文本色 c4
-
+  // 样式
+  color: '',
+  textColor: '',
+  fontFamily: '',
+  fontSize: 12,
+  fontWeight: '',
+  fontStyle: '',
+  textAlign: 'center',
+  textBaseline: 'middle',
+  background: '',
+  dash: 0,
+  borderRadius: 0,
+  globalAlpha: 1,
+  signalBackground: '',
+  valueTextColor: '',
   hasBorder: undefined,
+  // 阈值告警配置
+  alertEnabled: false,
+  alertMin: undefined as number | undefined,
+  alertMax: undefined as number | undefined,
+  alertColor: '#F53F3F',
 });
 
 function getPen() {
@@ -64,13 +59,21 @@ function getPen() {
     form.pointId = tags[1] || '';
 
   form.id = pen.id || '';
+  form.dataId = (pen as any).dataId || '';
   const rect = meta2d.getPenRect(pen as Pen);
   if (rect) {
-    form.x = rect.x || 0;
-    form.y = rect.y || 0;
-    form.width = rect.width || 0;
-    form.height = rect.height || 0;
+    form.x = Math.round(rect.x || 0);
+    form.y = Math.round(rect.y || 0);
+    form.width = Math.round(rect.width || 0);
+    form.height = Math.round(rect.height || 0);
   }
+
+  // 读取告警规则
+  const alertCfg = (pen as any).alertConfig as PointAlertConfig | undefined;
+  form.alertEnabled = Boolean(alertCfg?.enabled);
+  form.alertMin = alertCfg?.min;
+  form.alertMax = alertCfg?.max;
+  form.alertColor = alertCfg?.alertColor || '#F53F3F';
 
   const childIds = pen.children;
   if (!childIds?.length || childIds.length !== 7)
@@ -78,26 +81,26 @@ function getPen() {
 
   const child = childIds.map(id => meta2d.findOne(id));
 
-  form.color = child[0]?.color; // 边框颜色 c1, c6
-  form.textColor = child[1]?.textColor;// 文字颜色 c2, c3, c4, c5
-  form.fontFamily = child[1]?.fontFamily || ''; // 文字字体 c2, c3, c4, c5
-  form.fontSize = child[1]?.fontSize || 12; // 文字大小 c2, c3, c4, c5
-  form.fontWeight = child[1]?.fontWeight || ''; // c2, c3, c4, c5
-  form.fontStyle = child[1]?.fontStyle || ''; // 是否倾斜 c2, c3, c4, c5
-  form.background = child[0]?.background; // c1
-  form.dash = (child[0] as any)?.dash || 0; // c1
-  form.borderRadius = child[0]?.borderRadius || 0; // c1
-  form.globalAlpha = child[0]?.globalAlpha || 1; // c1
-  form.textAlign = child[1]?.textAlign || 'center'; // c2, c3, c4, c5
-  form.textBaseline = child[1]?.textBaseline || 'middle'; // c2, c3, c4, c5
-  form.signalBackground = child[6]?.background || ''; // 小圆点背景 c7
-  form.valueTextColor = child[3]?.textColor || ''; // 数值文本色 c4
+  form.pointLabel = child[1]?.text || '';
+  form.color = child[0]?.color;
+  form.textColor = child[1]?.textColor;
+  form.fontFamily = child[1]?.fontFamily || '';
+  form.fontSize = child[1]?.fontSize || 12;
+  form.fontWeight = child[1]?.fontWeight || '';
+  form.fontStyle = child[1]?.fontStyle || '';
+  form.background = child[0]?.background;
+  form.dash = (child[0] as any)?.dash || 0;
+  form.borderRadius = child[0]?.borderRadius || 0;
+  form.globalAlpha = child[0]?.globalAlpha ?? 1;
+  form.textAlign = child[1]?.textAlign || 'center';
+  form.textBaseline = child[1]?.textBaseline || 'middle';
+  form.signalBackground = child[6]?.background || '#00B42A';
+  form.valueTextColor = child[3]?.textColor || '';
   form.signalType = signalOptions.find(i => i.label === child[2]?.text)?.value || '';
 
   form.hasBorder = child[0]?.lineWidth !== 0;
 }
 
-// 监听选中不同图元
 watch(() => selections.pen?.id, getPen);
 
 const pointOptions = ref<SelectOption[]>([]);
@@ -107,7 +110,7 @@ watch(() => form.equipId, (n, o) => {
     if (n && o)
       form.pointId = '';
   }
-});
+}, { immediate: true });
 
 const hasSeletedEquip = computed(() => {
   const equipId = form.equipId || '';
@@ -118,14 +121,41 @@ const hasSeletedEquip = computed(() => {
 
 const lineDashs = [undefined, [5, 5]];
 
+function copyDataId() {
+  if (!form.dataId)
+    return;
+  copyText(form.dataId);
+  Message.success(t('props.dataIdCopied', { id: form.dataId }));
+}
+
+function updatePointLabel() {
+  const childIds = selections.pen?.children;
+  if (!childIds || childIds.length !== 7)
+    return;
+  const label = form.pointLabel.trim();
+  meta2d.setValue({ id: childIds[1], text: label }, { render: false });
+  meta2d.setValue({ id: form.id, layerName: label } as any, { render: true });
+}
+
+function updateAlertConfig() {
+  const alertConfig: PointAlertConfig = {
+    enabled: Boolean(form.alertEnabled),
+    min: typeof form.alertMin === 'number' ? form.alertMin : undefined,
+    max: typeof form.alertMax === 'number' ? form.alertMax : undefined,
+    alertColor: form.alertColor || '#F53F3F',
+    normalColor: form.signalBackground || '#00B42A',
+  };
+  meta2d.setValue({ id: form.id, alertConfig } as any, { render: false });
+}
+
 function updatePropByTag(prop: string) {
   const pen = selections.pen!;
   const tagName = `__${pen.name}_${prop}`;
   const pens = meta2d.find(tagName);
   if (!pens.length)
     return;
-  pens.forEach((pen) => {
-    const v = { id: pen.id } as any;
+  pens.forEach((p) => {
+    const v = { id: p.id } as any;
     if (prop === 'signalBackground')
       v.background = form[prop];
     else if (prop === 'valueTextColor')
@@ -146,8 +176,8 @@ function updateBorder(hasBorder: boolean) {
   const [tagName] = [`__${pen.name}_border`];
   const pens = meta2d.find(tagName);
   if (pens.length) {
-    pens.forEach((pen) => {
-      const v = { id: pen.id, lineWidth: hasBorder ? 1 : 0 };
+    pens.forEach((p) => {
+      const v = { id: p.id, lineWidth: hasBorder ? 1 : 0 };
       meta2d.setValue(v);
     });
   }
@@ -161,31 +191,51 @@ function changeValue(prop: string) {
     meta2d.setValue({ id: form.id, tags: [form.equipId] }, { render: true });
     return;
   }
-  if (prop === 'hasBorder') { // c1, c6
+  if (prop === 'hasBorder') {
     updateBorder(form.hasBorder);
     return;
   }
   if (prop === 'pointId') {
-    meta2d.setValue({ id: form.id, dataId: `${form.pointId}-${form.signalType}`, tags: [form.equipId, form.pointId, 'hasPointId'] });
-    if (child.length && child.length === 7) {
-      meta2d.setValue({ id: child[1]!.id, text: pointOptions.value.find(i => i.value === form.pointId)?.label || '' });
-      const valuePenTags = child[3]!.tags || [];
-      meta2d.setValue({ id: child[3]!.id, tags: [...valuePenTags, `${form.pointId}-${form.signalType}__value`] });
-      const timePenTags = child[4]!.tags || [];
-      meta2d.setValue({ id: child[4]!.id, tags: [...timePenTags, `${form.pointId}-${form.signalType}__time`] });
+    const nextDataId = `${form.pointId}-${form.signalType}`;
+    form.dataId = nextDataId;
+    const label = pointOptions.value.find(i => i.value === form.pointId)?.label || '';
+    form.pointLabel = label;
+    meta2d.setValue({
+      id: form.id,
+      dataId: nextDataId,
+      layerName: label,
+      tags: [form.equipId, form.pointId, 'hasPointId'],
+    } as any);
+    if (child.length === 7) {
+      meta2d.setValue({ id: child[1]!.id, text: label });
+      meta2d.setValue({
+        id: child[3]!.id,
+        tags: replaceTagBySuffix(child[3]!.tags, '__value', `${nextDataId}__value`),
+      });
+      meta2d.setValue({
+        id: child[4]!.id,
+        tags: replaceTagBySuffix(child[4]!.tags, '__time', `${nextDataId}__time`),
+      });
     }
     meta2d.render();
     return;
   }
   if (prop === 'signalType') {
-    if (!child.length || child.length !== 7)
+    if (child.length !== 7)
       return;
-    const valuePenTags = child[3]!.tags || [];
+    const nextDataId = `${form.pointId}-${form.signalType}`;
+    form.dataId = nextDataId;
     meta2d.setValue({ id: child[2]!.id, text: signalInfoMap[form.signalType].nameText });
-    meta2d.setValue({ id: child[3]!.id, text: signalInfoMap[form.signalType].valueText, tags: [...valuePenTags, `${form.pointId}-${form.signalType}__value`] });
-    const timePenTags = child[4]!.tags || [];
-    meta2d.setValue({ id: child[4]!.id, tags: [...timePenTags, `${form.pointId}-${form.signalType}__time`] });
-    meta2d.setValue({ id: form.id, dataId: `${form.pointId}-${form.signalType}` });
+    meta2d.setValue({
+      id: child[3]!.id,
+      text: signalInfoMap[form.signalType].valueText,
+      tags: replaceTagBySuffix(child[3]!.tags, '__value', `${nextDataId}__value`),
+    });
+    meta2d.setValue({
+      id: child[4]!.id,
+      tags: replaceTagBySuffix(child[4]!.tags, '__time', `${nextDataId}__time`),
+    });
+    meta2d.setValue({ id: form.id, dataId: nextDataId });
     meta2d.render();
     return;
   }
@@ -198,162 +248,214 @@ function changeRect(prop: string) {
   meta2d.setValue(v, { render: true });
 }
 
-onMounted(() => {
-  getPen();
-  meta2d.on('update', getPen);
-  meta2d.on('resizePens', getPen);
-  meta2d.on('rotatePens', getPen);
-  meta2d.on('valueUpdate', getPen);
-});
+function toggleBold() {
+  form.fontWeight = form.fontWeight === 'bold' ? '' : 'bold';
+  changeValue('fontWeight');
+}
+
+function toggleItalic() {
+  form.fontStyle = form.fontStyle === 'italic' ? '' : 'italic';
+  changeValue('fontStyle');
+}
+
+usePenLifecycleEvents(getPen);
 </script>
 
 <template>
-  <div px-10px py-15px>
-    <div mb-4 font-bold text-xl>
-      监测信号设置
+  <div py-3>
+    <div mb-3 text-sm font-bold flex items-center gap-2>
+      <div i-lucide:activity text-accent text-base />
+      <span>{{ t('props.pointTitle') }}</span>
     </div>
 
-    <a-form :model="form" auto-label-width label-align="left" size="small">
-      <a-form-item label="设备" name="equipId">
+    <!-- 实时绑定标识（一键复制对接后端 WS/MQTT/HTTP） -->
+    <div
+      v-if="form.dataId"
+      mb-3 px-2.5 py-2 rounded-lg border="1 solid" border-base bg-surface
+      flex items-center justify-between gap-2
+    >
+      <div min-w-0>
+        <div text-10px op50 uppercase tracking-wider>
+          dataId
+        </div>
+        <div font-mono text-11px text-accent font-medium truncate :title="form.dataId">
+          {{ form.dataId }}
+        </div>
+      </div>
+      <a-tooltip :content="t('props.copyDataId')">
+        <button type="button" icon-button-sm shrink-0 op70 hover:op100 @click="copyDataId">
+          <div i-lucide:copy text-xs />
+        </button>
+      </a-tooltip>
+    </div>
+
+    <!-- 数据绑定 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionBinding') }}
+    </div>
+    <a-form :model="form" auto-label-width label-align="left" size="mini">
+      <a-form-item :label="t('props.pointLabel')" name="pointLabel">
+        <a-input v-model="form.pointLabel" @change="updatePointLabel" />
+      </a-form-item>
+
+      <a-form-item :label="t('props.device')" name="equipId">
         <a-select v-model="form.equipId" @change="changeValue('equipId')">
           <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
         </a-select>
       </a-form-item>
 
-      <a-form-item v-if="hasSeletedEquip" label="测点" name="equipId">
+      <a-form-item v-if="hasSeletedEquip" :label="t('props.point')" name="pointId">
         <a-select v-model="form.pointId" @change="changeValue('pointId')">
           <a-option v-for="item in pointOptions" :key="item.value" :value="item.value" :label="item.label" />
         </a-select>
       </a-form-item>
 
-      <a-form-item label="信号类型" name="signalType">
+      <a-form-item :label="t('props.signalType')" name="signalType">
         <a-select v-model="form.signalType" @change="changeValue('signalType')">
           <a-option v-for="item in signalOptions" :key="item.value" :value="item.value" :label="item.label" />
         </a-select>
       </a-form-item>
+    </a-form>
 
-      <a-divider />
+    <!-- 阈值告警规则 -->
+    <div
+      my-3 p-2.5 rounded-lg border="1 solid"
+      :class="form.alertEnabled ? 'border-red-500/40 bg-red-500/5' : 'border-base bg-surface'"
+    >
+      <div flex items-center justify-between mb-2>
+        <span text-xs font-semibold flex items-center gap-1.5>
+          <span i-lucide:circle-alert :class="form.alertEnabled ? 'text-red-500' : 'op50'" />
+          {{ t('props.sectionAlert') }}
+        </span>
+        <a-switch v-model="form.alertEnabled" size="small" @change="updateAlertConfig" />
+      </div>
 
-      <a-form-item label="边框颜色" name="color">
+      <template v-if="form.alertEnabled">
+        <div grid="~ cols-2 gap-2" mb-2>
+          <a-input-number v-model="form.alertMin" size="mini" hide-button :placeholder="t('props.alertMin')" @change="updateAlertConfig">
+            <template #prefix>
+              <span op50 text-10px>Min</span>
+            </template>
+          </a-input-number>
+          <a-input-number v-model="form.alertMax" size="mini" hide-button :placeholder="t('props.alertMax')" @change="updateAlertConfig">
+            <template #prefix>
+              <span op50 text-10px>Max</span>
+            </template>
+          </a-input-number>
+        </div>
+
+        <div flex items-center justify-between gap-3 text-xs mb-2>
+          <span op70 whitespace-nowrap shrink-0>{{ t('props.alertColor') }}</span>
+          <ColorPicker v-model="form.alertColor" hide-reset @change="updateAlertConfig" />
+        </div>
+
+        <div text-10px op60 leading-relaxed>
+          {{ t('props.alertHint') }}
+        </div>
+      </template>
+    </div>
+
+    <a-divider class="!my-2.5" />
+
+    <!-- 外观样式 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionStyle') }}
+    </div>
+    <a-form :model="form" auto-label-width label-align="left" size="mini">
+      <a-form-item :label="t('props.borderColor')" name="color">
         <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
       </a-form-item>
 
-      <a-form-item label="背景" name="background">
+      <a-form-item :label="t('props.fillBg')" name="background">
         <ColorPicker v-model="form.background" hide-reset @change="changeValue('background')" />
       </a-form-item>
 
-      <a-form-item label="圆点背景" name="signalBackground">
+      <a-form-item :label="t('props.signalDotColor')" name="signalBackground">
         <ColorPicker v-model="form.signalBackground" hide-reset @change="changeValue('signalBackground')" />
       </a-form-item>
 
-      <a-form-item label="数值颜色" name="valueTextColor">
+      <a-form-item :label="t('props.valueColor')" name="valueTextColor">
         <ColorPicker v-model="form.valueTextColor" hide-reset @change="changeValue('valueTextColor')" />
       </a-form-item>
 
-      <a-form-item label="线条" name="dash">
-        <a-select v-model="form.dash" @change="changeValue('dash')">
-          <a-option :key="0" :value="0" label="实线" />
-          <a-option :key="1" :value="1" label="虚线" />
-        </a-select>
+      <a-form-item :label="t('props.showBorder')" name="hasBorder">
+        <a-switch v-model="form.hasBorder" size="small" @change="changeValue('hasBorder')" />
       </a-form-item>
 
-      <a-form-item label="显示线条" name="rule">
-        <a-switch v-model="form.hasBorder" @change="changeValue('hasBorder')" />
+      <a-form-item :label="t('props.borderRadius')" name="borderRadius">
+        <a-input-number v-model="form.borderRadius" :min="0" :max="1" :step="0.05" hide-button @change="changeValue('borderRadius')" />
       </a-form-item>
 
-      <a-form-item label="圆角" name="borderRadius">
-        <a-input-number
-          v-model="form.borderRadius"
-          :min="0"
-          :max="1"
-          hide-button
-          @change="changeValue('borderRadius')"
-        />
+      <a-form-item :label="t('props.opacity')" name="globalAlpha">
+        <a-slider v-model="form.globalAlpha" :min="0" :max="1" :step="0.01" @change="changeValue('globalAlpha')" />
       </a-form-item>
+    </a-form>
 
-      <a-form-item label="不透明度" name="globalAlpha">
-        <a-slider
-          v-model="form.globalAlpha"
-          :min="0"
-          :max="1"
-          :step="0.01"
-          @change="changeValue('globalAlpha')"
-        />
-      </a-form-item>
+    <a-divider class="!my-2.5" />
 
-      <a-divider />
+    <!-- 位置与尺寸 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionLayout') }}
+    </div>
+    <div grid="~ cols-2 gap-2" mb-3>
+      <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
+        <template #prefix>
+          <span op50 text-11px font-mono>X</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
+        <template #prefix>
+          <span op50 text-11px font-mono>Y</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.width" size="mini" hide-button :min="1" @change="changeRect('width')">
+        <template #prefix>
+          <span op50 text-11px font-mono>W</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.height" size="mini" hide-button :min="1" @change="changeRect('height')">
+        <template #prefix>
+          <span op50 text-11px font-mono>H</span>
+        </template>
+      </a-input-number>
+    </div>
 
-      <a-form-item label="X" name="x">
-        <a-input-number v-model="form.x" hide-button @change="changeRect('x')" />
-      </a-form-item>
+    <a-divider class="!my-2.5" />
 
-      <a-form-item label="Y" name="y">
-        <a-input-number v-model="form.y" hide-button @change="changeRect('y')" />
-      </a-form-item>
-
-      <a-form-item label="宽" name="width">
-        <a-input-number v-model="form.width" hide-button @change="changeRect('width')" />
-      </a-form-item>
-
-      <a-form-item label="高" name="height">
-        <a-input-number v-model="form.height" hide-button @change="changeRect('height')" />
-      </a-form-item>
-
-      <a-divider />
-      <a-form-item label="文本颜色" name="textColor">
+    <!-- 文本样式 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionText') }}
+    </div>
+    <a-form :model="form" auto-label-width label-align="left" size="mini">
+      <a-form-item :label="t('props.textColor')" name="textColor">
         <ColorPicker v-model="form.textColor" hide-reset @change="changeValue('textColor')" />
       </a-form-item>
 
-      <a-form-item label="文字字体" name="fontFamily">
-        <a-select v-model="form.fontFamily" @change="changeValue('fontFamily')">
-          <a-option key="normal" value="" label="默认" />
-          <a-option key="微软雅黑" value="微软雅黑" label="微软雅黑" />
-          <a-option key="宋体" value="宋体" label="宋体" />
-          <a-option key="黑体" value="黑体" label="黑体" />
-          <a-option key="楷体" value="楷体" label="楷体" />
-          <a-option key="fangsong" value="fangsong" label="仿宋" />
-        </a-select>
-      </a-form-item>
-
-      <a-form-item label="文字大小" name="fontSize">
-        <a-input-number v-model="form.fontSize" hide-button @change="changeValue('fontSize')">
+      <a-form-item :label="t('props.fontSize')" name="fontSize">
+        <a-input-number v-model="form.fontSize" :min="8" :max="72" hide-button @change="changeValue('fontSize')">
           <template #suffix>
             px
           </template>
         </a-input-number>
       </a-form-item>
 
-      <a-form-item label="加粗" name="fontWeight">
-        <a-select v-model="form.fontWeight" @change="changeValue('fontWeight')">
-          <a-option key="nornal" value="" label="正常" />
-          <a-option key="italic" value="bold" label="加粗" />
-        </a-select>
-      </a-form-item>
-
-      <a-form-item label="倾斜" name="fontStyle">
-        <a-select v-model="form.fontStyle" @change="changeValue('fontStyle')">
-          <a-option key="nornal" value="" label="正常" />
-          <a-option key="italic" value="italic" label="倾斜" />
-        </a-select>
-      </a-form-item>
-
-      <a-form-item label="文字水平" name="textAlign">
-        <a-select v-model="form.textAlign" @change="changeValue('textAlign')">
-          <a-option key="left" value="left" label="左对齐" />
-          <a-option key="center" value="center" label="居中" />
-          <a-option key="right" value="right" label="右对齐" />
-        </a-select>
-      </a-form-item>
-
-      <a-form-item label="文字垂直" name="textBaseline">
-        <a-select
-          v-model="form.textBaseline"
-          @change="changeValue('textBaseline')"
-        >
-          <a-option key="top" value="top" label="顶部对齐" />
-          <a-option key="middle" value="middle" label="居中" />
-          <a-option key="bottom" value="bottom" label="底部对齐" />
-        </a-select>
+      <a-form-item :label="t('props.fontStyle')">
+        <div flex items-center gap-1>
+          <button
+            type="button" icon-button-sm px-2 font-bold
+            :class="{ 'bg-primary/15! text-primary border-primary!': form.fontWeight === 'bold' }"
+            @click="toggleBold"
+          >
+            B
+          </button>
+          <button
+            type="button" icon-button-sm px-2 italic font-serif
+            :class="{ 'bg-primary/15! text-primary border-primary!': form.fontStyle === 'italic' }"
+            @click="toggleItalic"
+          >
+            I
+          </button>
+        </div>
       </a-form-item>
     </a-form>
   </div>

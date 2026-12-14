@@ -1,24 +1,26 @@
 export enum defaultGridColorMap {
-  DARK = '#434345',
-  LIGHT = '#E4E4E6',
+  DARK = '#1A2438',
+  LIGHT = '#EAEEF5',
 }
 export enum defaultRuleColorMap {
-  DARK = '#C5C5C5',
-  LIGHT = '#4E5969',
+  DARK = '#475569',
+  LIGHT = '#94A3B8',
 }
 export enum defaultPenColorMap {
-  DARK = '#F6F6F6',
-  LIGHT = '#1D2129',
+  DARK = '#F1F5F9',
+  LIGHT = '#1E293B',
 }
 export enum defaultBackgroundColorMap {
-  DARK = '#182033',
-  LIGHT = '#fbfbff',
+  DARK = '#0B1120',
+  LIGHT = '#F6F8FC',
 }
 
 export const getDefaultGridColor = () => isDark.value ? defaultGridColorMap.DARK : defaultGridColorMap.LIGHT;
 export const getDefaultRuleColor = () => isDark.value ? defaultRuleColorMap.DARK : defaultRuleColorMap.LIGHT;
 export const getDefaultPenColor = () => isDark.value ? defaultPenColorMap.DARK : defaultPenColorMap.LIGHT;
 export const getDefaultBackgroundColor = () => isDark.value ? defaultBackgroundColorMap.DARK : defaultBackgroundColorMap.LIGHT;
+export const getDefaultActiveColor = () => isDark.value ? '#A78BFA' : '#722ED1';
+export const getDefaultHoverColor = () => isDark.value ? '#C4B5FD' : '#9254DE';
 
 export function getDefaultOptions() {
   return {
@@ -28,9 +30,9 @@ export function getDefaultOptions() {
     rule: true,
     ruleColor: getDefaultRuleColor(),
     color: getDefaultPenColor(),
-    disableScale: true,
+    disableScale: false,
     background: getDefaultBackgroundColor(),
-    activeColor: '#722ED1',
-    hoverColor: '#A871E3',
+    activeColor: getDefaultActiveColor(),
+    hoverColor: getDefaultHoverColor(),
   };
 }

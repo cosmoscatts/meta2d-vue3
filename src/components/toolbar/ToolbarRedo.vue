@@ -1,11 +1,14 @@
 <script setup lang="ts">
+const { t } = useI18n();
 function redo() {
   meta2d.redo();
 }
 </script>
 
 <template>
-  <a-tooltip content="重做">
-    <div i-ion-ios-redo cursor-pointer text-lg op50 hover:op75 @click="redo" />
+  <a-tooltip :content="`${t('toolbar.redo')} (${modKeyLabel}+⇧+Z)`">
+    <button type="button" class="toolbar-btn" @click="redo">
+      <div i-lucide:redo-2 w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

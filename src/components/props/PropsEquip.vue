@@ -3,12 +3,8 @@ import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces';
 import type { Pen } from '@meta2d/core';
 import { equipOptions } from './mock';
 
+const { t } = useI18n();
 const { selections } = useMeta2dSelection();
-
-/**
- * dataId -> 设备 id
- * pen tags -> ['equipId', 'hasEquipId']
- */
 
 const form: any = reactive({
   equipId: '',
@@ -17,7 +13,7 @@ const form: any = reactive({
   y: 0,
   width: 0,
   height: 0,
-  image: '', // 图片
+  image: '',
 });
 
 function getPen() {
@@ -37,16 +33,15 @@ function getPen() {
 
   const rect = meta2d.getPenRect(pen);
   if (rect) {
-    form.x = rect.x || 0;
-    form.y = rect.y || 0;
-    form.width = rect.width || 0;
-    form.height = rect.height || 0;
+    form.x = Math.round(rect.x || 0);
+    form.y = Math.round(rect.y || 0);
+    form.width = Math.round(rect.width || 0);
+    form.height = Math.round(rect.height || 0);
   }
 
   form.image = pen.image || '';
 }
 
-// 监听选中不同图元
 watch(() => selections.pen?.id, getPen);
 
 const hasSeletedEquip = computed(() => {
@@ -81,26 +76,21 @@ async function onBgImageChange(_: FileItem[], currentFile: FileItem) {
   const imageUrl = await getFileBase64(currentFile.file!);
   form.image = imageUrl;
   changeValue('image');
-  Message.success('添加背景图片成功');
+  Message.success(t('sidebar.uploadSuccess'));
 }
 
-onMounted(() => {
-  getPen();
-  meta2d.on('update', getPen);
-  meta2d.on('resizePens', getPen);
-  meta2d.on('rotatePens', getPen);
-  meta2d.on('valueUpdate', getPen);
-});
+usePenLifecycleEvents(getPen);
 </script>
 
 <template>
-  <div px-10px py-15px>
-    <div mb-4 font-bold text-xl>
-      设备设置
+  <div py-3>
+    <div mb-3 text-sm font-bold flex items-center gap-2>
+      <div i-lucide:cpu text-accent text-base />
+      <span>{{ t('props.equipTitle') }}</span>
     </div>
 
-    <a-form :model="form" auto-label-width label-align="left" size="small">
-      <a-form-item label="设备" name="equipId">
+    <a-form :model="form" auto-label-width label-align="left" size="mini">
+      <a-form-item :label="t('props.device')" name="equipId">
         <a-select v-model="form.equipId" @change="changeValue('equipId')">
           <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
         </a-select>
@@ -108,10 +98,10 @@ onMounted(() => {
 
       <PropsEquipAutoCreatePoints :equip-id="form.equipId" :has-seleted-equip="hasSeletedEquip" />
 
-      <a-divider />
+      <a-divider class="!my-2.5" />
 
-      <a-form-item label="设备图片" name="image">
-        <a-avatar :size="100" shape="square" trigger-type="mask" border="1.5 [var(--color-neutral-5)] dashed">
+      <a-form-item :label="t('props.bgImage')" name="image">
+        <a-avatar :size="84" shape="square" trigger-type="mask" border="1.5 [var(--color-neutral-5)] dashed">
           <template #trigger-icon>
             <a-upload
               :auto-upload="false"
@@ -121,31 +111,41 @@ onMounted(() => {
               @before-upload="checkImageBeforeUpload"
             >
               <template #upload-button>
-                <IconCamera text-18px hover:text-primary />
+                <IconCamera text-16px hover:text-primary />
               </template>
             </a-upload>
           </template>
           <img v-show="form.image" :src="form.image" h-full w-full>
         </a-avatar>
       </a-form-item>
-
-      <a-divider />
-
-      <a-form-item label="X" name="x">
-        <a-input-number v-model="form.x" hide-button @change="changeRect('x')" />
-      </a-form-item>
-
-      <a-form-item label="Y" name="y">
-        <a-input-number v-model="form.y" hide-button @change="changeRect('y')" />
-      </a-form-item>
-
-      <a-form-item label="宽" name="width">
-        <a-input-number v-model="form.width" hide-button @change="changeRect('width')" />
-      </a-form-item>
-
-      <a-form-item label="高" name="height">
-        <a-input-number v-model="form.height" hide-button @change="changeRect('height')" />
-      </a-form-item>
     </a-form>
+
+    <a-divider class="!my-2.5" />
+
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionLayout') }}
+    </div>
+    <div grid="~ cols-2 gap-2">
+      <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
+        <template #prefix>
+          <span op50 text-11px font-mono>X</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
+        <template #prefix>
+          <span op50 text-11px font-mono>Y</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.width" size="mini" hide-button :min="1" @change="changeRect('width')">
+        <template #prefix>
+          <span op50 text-11px font-mono>W</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.height" size="mini" hide-button :min="1" @change="changeRect('height')">
+        <template #prefix>
+          <span op50 text-11px font-mono>H</span>
+        </template>
+      </a-input-number>
+    </div>
   </div>
 </template>

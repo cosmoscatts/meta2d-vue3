@@ -6,6 +6,7 @@ export enum SelectionMode {
   Equip = 'equip',
   Point = 'point',
   Line = 'line',
+  Multi = 'multi',
 }
 
 export interface Selections {
@@ -20,34 +21,46 @@ const selections = reactive<Selections>({
   pens: [],
 });
 
+export function resolveSelectionMode(pens?: Pen[]): SelectionMode {
+  if (!pens || pens.length === 0)
+    return SelectionMode.File;
+
+  if (pens.length > 1)
+    return SelectionMode.Multi;
+
+  // name 为 'image' 默认为设备
+  // name 以 'point-combine' 开头 默认为测点
+  // type === 1 为连线
+  // 其余为基础图元
+  const pen = pens[0];
+  const penName = pen.name || '';
+  if (penName === 'image')
+    return SelectionMode.Equip;
+  if (penName.startsWith('point-combine'))
+    return SelectionMode.Point;
+  if (pen.type === 1)
+    return SelectionMode.Line;
+  return SelectionMode.Pen;
+}
+
 export function useMeta2dSelection() {
   const select = (pens?: Pen[]) => {
-    if (!pens || pens.length !== 1) {
-      selections.mode = SelectionMode.File;
-      selections.pen = undefined;
+    const mode = resolveSelectionMode(pens);
+    selections.mode = mode;
 
-      if (pens?.length)
-        selections.pens = pens;
-      else
-        selections.pens = [];
+    if (!pens || pens.length === 0) {
+      selections.pen = undefined;
+      selections.pens = [];
       return;
     }
 
-    // name 为 'image' 默认为设备
-    // name 以 'point-combine' 开头 默认为测点
-    // 其余为基础图元
-    const pen = pens[0];
-    const penName = pen.name || '';
-    if (penName === 'image')
-      selections.mode = SelectionMode.Equip;
-    else if (penName.startsWith('point-combine'))
-      selections.mode = SelectionMode.Point;
-    else if (pen.type === 1)
-      selections.mode = SelectionMode.Line;
-    else
-      selections.mode = SelectionMode.Pen;
+    if (pens.length > 1) {
+      selections.pen = undefined;
+      selections.pens = pens;
+      return;
+    }
 
-    selections.pen = pen;
+    selections.pen = pens[0];
     selections.pens = pens;
   };
 

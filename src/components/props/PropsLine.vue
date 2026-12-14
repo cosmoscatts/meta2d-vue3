@@ -1,10 +1,22 @@
 <script lang="ts" setup>
 import type { Pen } from '@meta2d/core';
 
+const { t } = useI18n();
 const { selections } = useMeta2dSelection();
 
 const lineDashs = [undefined, [5, 5]];
 const animateLineDash = [undefined, [5, 5], undefined]; // 虚线段，lineAnimateType : 1 有效
+
+const arrowOptions = [
+  { label: '无 / None', value: '' },
+  { label: '实心三角', value: 'triangleSolid' },
+  { label: '空心三角', value: 'triangle' },
+  { label: '实心菱形', value: 'diamondSolid' },
+  { label: '空心菱形', value: 'diamond' },
+  { label: '实心圆', value: 'circleSolid' },
+  { label: '空心圆', value: 'circle' },
+  { label: '单线箭头', value: 'line' },
+];
 
 const form = reactive<any>({
   id: '',
@@ -12,20 +24,25 @@ const form = reactive<any>({
   y: 0,
   width: 0,
   height: 0,
-  //
-  color: '', // 边框颜色
+  // 连线样式
+  lineName: 'curve',
+  fromArrow: '',
+  toArrow: '',
+  color: '',
   lineWidth: 1,
   dash: 0,
   globalAlpha: 1,
+  text: '',
+  textColor: '',
   // 动画
-  lineAnimateType: undefined, // 动画类型：默认 - 水流； 1 - 虚线段（水珠流动）；2 - 圆点
-  animateSpan: undefined, // 轨迹速度，默认1
-  animateColor: '', // 轨迹颜色
-  animateLineWidth: undefined, // 动画线宽, lineAnimateType != 2 有效
-  animateDotSize: undefined, // 圆点大小，lineAnimateType = 2 有效，最小值 6
-  animateReverse: undefined, // 反向播放
-  animateCycle: undefined, // 默认无限循环播放
-  autoPlay: undefined, // 自动播放
+  lineAnimateType: undefined,
+  animateSpan: undefined,
+  animateColor: '',
+  animateLineWidth: undefined,
+  animateDotSize: undefined,
+  animateReverse: undefined,
+  animateCycle: undefined,
+  autoPlay: undefined,
 });
 
 function getPen() {
@@ -34,10 +51,15 @@ function getPen() {
     return;
 
   form.id = pen.id || '';
+  form.lineName = pen.lineName || 'curve';
+  form.fromArrow = pen.fromArrow || '';
+  form.toArrow = pen.toArrow || '';
   form.color = pen.color || '';
-  form.dash = (pen as any).dash || 0;
-  form.borderRadius = pen.borderRadius || 0;
-  form.globalAlpha = pen.globalAlpha || 1;
+  form.lineWidth = pen.lineWidth ?? 1;
+  form.dash = (pen as any).dash || (pen.lineDash?.length ? 1 : 0);
+  form.globalAlpha = pen.globalAlpha ?? 1;
+  form.text = pen.text || '';
+  form.textColor = pen.textColor || '';
   // 动画
   form.lineAnimateType = pen.lineAnimateType;
   form.animateSpan = pen.animateSpan || 1;
@@ -50,15 +72,21 @@ function getPen() {
 
   const rect = meta2d.getPenRect(pen as Pen);
   if (rect) {
-    form.x = rect.x || 0;
-    form.y = rect.y || 0;
-    form.width = rect.width || 0;
-    form.height = rect.height || 0;
+    form.x = Math.round(rect.x || 0);
+    form.y = Math.round(rect.y || 0);
+    form.width = Math.round(rect.width || 0);
+    form.height = Math.round(rect.height || 0);
   }
 }
 
-// 监听选中不同图元
 watch(() => selections.pen?.id, getPen);
+
+function changeLineType() {
+  if (!selections.pen || !meta2d)
+    return;
+  meta2d.updateLineType(selections.pen as Pen, form.lineName);
+  meta2d.render();
+}
 
 function changeValue(prop: string) {
   const v: any = { id: form.id };
@@ -98,38 +126,58 @@ function stopAnimate() {
     meta2d.stopAnimate(selections.pen.id);
 }
 
-onMounted(() => {
-  getPen();
-  meta2d.on('update', getPen);
-  meta2d.on('resizePens', getPen);
-  meta2d.on('rotatePens', getPen);
-  meta2d.on('valueUpdate', getPen);
-});
+usePenLifecycleEvents(getPen);
 </script>
 
 <template>
-  <div px-10px py-15px>
-    <div mb-4 text-xl font-bold>
-      连线设置
+  <div py-3>
+    <div mb-3 text-sm font-bold flex items-center gap-2>
+      <div i-lucide:spline text-accent text-base />
+      <span>{{ t('props.lineTitle') }}</span>
     </div>
 
-    <a-form :model="form" auto-label-width label-align="left" size="small">
-      <a-form-item label="边框颜色" name="color">
-        <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
-      </a-form-item>
-
-      <a-form-item label="线条" name="dash">
-        <a-select v-model="form.dash" @change="changeValue('dash')">
-          <a-option :key="0" :value="0" label="实线" />
-          <a-option :key="1" :value="1" label="虚线" />
+    <!-- 连线样式 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionLine') }}
+    </div>
+    <a-form :model="form" auto-label-width label-align="left" size="mini">
+      <a-form-item :label="t('props.lineType')" name="lineName">
+        <a-select v-model="form.lineName" @change="changeLineType">
+          <a-option value="curve" label="Curve / 曲线" />
+          <a-option value="polyline" label="Polyline / 折线" />
+          <a-option value="line" label="Line / 直线" />
+          <a-option value="mind" label="Mind / 脑图线" />
         </a-select>
       </a-form-item>
 
-      <a-form-item label="线条宽度" name="lineWidth">
-        <a-input-number v-model="form.lineWidth" hide-button :min="0" @change="changeRect('lineWidth')" />
+      <a-form-item :label="t('props.fromArrow')" name="fromArrow">
+        <a-select v-model="form.fromArrow" @change="changeValue('fromArrow')">
+          <a-option v-for="opt in arrowOptions" :key="opt.value" :value="opt.value" :label="opt.label" />
+        </a-select>
       </a-form-item>
 
-      <a-form-item label="不透明度" name="globalAlpha">
+      <a-form-item :label="t('props.toArrow')" name="toArrow">
+        <a-select v-model="form.toArrow" @change="changeValue('toArrow')">
+          <a-option v-for="opt in arrowOptions" :key="opt.value" :value="opt.value" :label="opt.label" />
+        </a-select>
+      </a-form-item>
+
+      <a-form-item :label="t('props.borderColor')" name="color">
+        <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
+      </a-form-item>
+
+      <a-form-item :label="t('props.lineStyle')" name="dash">
+        <a-select v-model="form.dash" @change="changeValue('dash')">
+          <a-option :key="0" :value="0" :label="t('props.solid')" />
+          <a-option :key="1" :value="1" :label="t('props.dashed')" />
+        </a-select>
+      </a-form-item>
+
+      <a-form-item :label="t('props.lineWidth')" name="lineWidth">
+        <a-input-number v-model="form.lineWidth" hide-button :min="0" :max="20" @change="changeRect('lineWidth')" />
+      </a-form-item>
+
+      <a-form-item :label="t('props.opacity')" name="globalAlpha">
         <a-slider
           v-model="form.globalAlpha"
           :min="0"
@@ -139,25 +187,38 @@ onMounted(() => {
         />
       </a-form-item>
 
-      <a-divider />
+      <a-form-item :label="t('props.textContent')" name="text">
+        <a-input v-model="form.text" allow-clear @change="changeValue('text')" />
+      </a-form-item>
 
-      <a-form-item label="动画效果" name="lineAnimateType">
+      <a-form-item :label="t('props.textColor')" name="textColor">
+        <ColorPicker v-model="form.textColor" hide-reset @change="changeValue('textColor')" />
+      </a-form-item>
+
+      <a-divider class="!my-2.5" />
+
+      <!-- 流动动画 -->
+      <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+        {{ t('props.sectionAnimate') }}
+      </div>
+
+      <a-form-item :label="t('props.animateType')" name="lineAnimateType">
         <a-select v-model="form.lineAnimateType" @change="changeValue('lineAnimateType')">
-          <a-option :key="0" :value="0" label="水流" />
-          <a-option :key="1" :value="1" label="水珠流动" />
-          <a-option :key="2" :value="2" label="圆点" />
+          <a-option :key="0" :value="0" :label="t('props.animateWater')" />
+          <a-option :key="1" :value="1" :label="t('props.animateDroplet')" />
+          <a-option :key="2" :value="2" :label="t('props.animateDot')" />
         </a-select>
       </a-form-item>
 
-      <a-form-item v-if="form.lineAnimateType === 2" label="圆点大小" name="animateDotSize">
-        <a-input-number v-model="form.animateDotSize" hide-button :min="6" placeholder="最小值 6" @change="changeRect('animateDotSize')" />
+      <a-form-item v-if="form.lineAnimateType === 2" :label="t('props.dotSize')" name="animateDotSize">
+        <a-input-number v-model="form.animateDotSize" hide-button :min="6" placeholder=">= 6" @change="changeRect('animateDotSize')" />
       </a-form-item>
 
-      <a-form-item v-else label="动画线宽" name="animateLineWidth">
+      <a-form-item v-else :label="t('props.animateLineWidth')" name="animateLineWidth">
         <a-input-number v-model="form.animateLineWidth" hide-button :min="0" @change="changeRect('animateLineWidth')" />
       </a-form-item>
 
-      <a-form-item label="动画速度" name="animateSpan">
+      <a-form-item :label="t('props.animateSpeed')" name="animateSpan">
         <a-slider
           v-model="form.animateSpan"
           :min="0"
@@ -167,51 +228,62 @@ onMounted(() => {
         />
       </a-form-item>
 
-      <a-form-item label="动画颜色" name="animateColor">
+      <a-form-item :label="t('props.animateColor')" name="animateColor">
         <ColorPicker v-model="form.animateColor" hide-reset @change="changeValue('animateColor')" />
       </a-form-item>
 
-      <a-form-item label="反向流动" name="animateReverse">
-        <a-switch v-model="form.animateReverse" @change="changeValue('animateReverse')" />
+      <a-form-item :label="t('props.animateReverse')" name="animateReverse">
+        <a-switch v-model="form.animateReverse" size="small" @change="changeValue('animateReverse')" />
       </a-form-item>
 
-      <a-form-item label="循环次数" name="animateCycle">
-        <a-input-number v-model="form.animateCycle" hide-button :min="0" placeholder="默认无限" @change="changeRect('animateCycle')" />
+      <a-form-item :label="t('props.animateCycle')" name="animateCycle">
+        <a-input-number v-model="form.animateCycle" hide-button :min="0" :placeholder="t('props.animateCyclePlaceholder')" @change="changeRect('animateCycle')" />
       </a-form-item>
 
-      <a-form-item label="自动播放" name="autoPlay">
-        <a-switch v-model="form.autoPlay" @change="changeValue('autoPlay')" />
+      <a-form-item :label="t('props.autoPlay')" name="autoPlay">
+        <a-switch v-model="form.autoPlay" size="small" @change="changeValue('autoPlay')" />
       </a-form-item>
 
-      <div flex items-center justify-between>
-        <a-button status="success" type="dashed" @click="startAnimate">
-          播放
+      <div grid="~ cols-3 gap-1.5" mb-2>
+        <a-button status="success" type="dashed" size="mini" @click="startAnimate">
+          {{ t('props.play') }}
         </a-button>
-        <a-button status="warning" type="dashed" @click="pauseAnimate">
-          暂停
+        <a-button status="warning" type="dashed" size="mini" @click="pauseAnimate">
+          {{ t('props.pause') }}
         </a-button>
-        <a-button status="danger" type="dashed" @click="stopAnimate">
-          停止
+        <a-button status="danger" type="dashed" size="mini" @click="stopAnimate">
+          {{ t('props.stop') }}
         </a-button>
       </div>
-
-      <a-divider />
-
-      <a-form-item label="X" name="x">
-        <a-input-number v-model="form.x" hide-button @change="changeRect('x')" />
-      </a-form-item>
-
-      <a-form-item label="Y" name="y">
-        <a-input-number v-model="form.y" hide-button @change="changeRect('y')" />
-      </a-form-item>
-
-      <a-form-item label="宽" name="width">
-        <a-input-number v-model="form.width" hide-button @change="changeRect('width')" />
-      </a-form-item>
-
-      <a-form-item label="高" name="height">
-        <a-input-number v-model="form.height" hide-button @change="changeRect('height')" />
-      </a-form-item>
     </a-form>
+
+    <a-divider class="!my-2.5" />
+
+    <!-- 位置与尺寸 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionLayout') }}
+    </div>
+    <div grid="~ cols-2 gap-2">
+      <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
+        <template #prefix>
+          <span op50 text-11px font-mono>X</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
+        <template #prefix>
+          <span op50 text-11px font-mono>Y</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.width" size="mini" hide-button @change="changeRect('width')">
+        <template #prefix>
+          <span op50 text-11px font-mono>W</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.height" size="mini" hide-button @change="changeRect('height')">
+        <template #prefix>
+          <span op50 text-11px font-mono>H</span>
+        </template>
+      </a-input-number>
+    </div>
   </div>
 </template>

@@ -6,15 +6,15 @@ const svgFillColor = computed(() => ['#232323', '#f3f3f3'][Number(isDark.value)]
 
 <template>
   <a-dropdown trigger="hover" :popup-max-height="false">
-    <div>
-      <svg cursor-pointer size-6 op50 hover:op75 aria-hidden="true" :fill="svgFillColor">
+    <button type="button" class="toolbar-btn">
+      <svg w-18px h-18px aria-hidden="true" :fill="svgFillColor">
         <use
           :xlink:href="
             toArrows.find((item) => item.value === currentToArrow)?.icon
           "
         />
       </svg>
-    </div>
+    </button>
     <template #content>
       <a-doption v-for="item in toArrows" :key="item.value">
         <div flex justify-center items-center px-12px py-8px @click="changeToArrow(item.value)">

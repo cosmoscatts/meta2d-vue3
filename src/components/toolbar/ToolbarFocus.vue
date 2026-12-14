@@ -1,14 +1,14 @@
 <script setup lang="ts">
+const { t } = useI18n();
 function focus() {
   meta2d.fitView();
 }
 </script>
 
 <template>
-  <a-tooltip content="元素聚焦">
-    <div
-      i-fluent-table-resize-column-24-regular cursor-pointer text-lg op50 hover:op75
-      @click="focus"
-    />
+  <a-tooltip :content="t('toolbar.fitView')">
+    <button type="button" class="toolbar-btn" @click="focus">
+      <div i-lucide:maximize-2 w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

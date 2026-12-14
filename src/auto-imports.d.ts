@@ -19,6 +19,7 @@ declare global {
   const Modal: typeof import('./composables/arco')['Modal']
   const SelectionMode: typeof import('./composables/meta2d/selection')['SelectionMode']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
+  const activeAlerts: typeof import('./composables/meta2d/setPointData')['activeAlerts']
   const addMeta2dShape: typeof import('./composables/meta2d/addShape')['addMeta2dShape']
   const allGraphicsDataKey: typeof import('./composables/meta2d/graphics')['allGraphicsDataKey']
   const allGraphicsDataNameMap: typeof import('./composables/meta2d/graphics')['allGraphicsDataNameMap']
@@ -27,13 +28,16 @@ declare global {
   const bindMeta2dActive: typeof import('./composables/meta2d/active')['bindMeta2dActive']
   const bindSocketHandler: typeof import('./composables/meta2d/communication')['bindSocketHandler']
   const checkImageBeforeUpload: typeof import('./composables/file')['checkImageBeforeUpload']
+  const clearActiveAlerts: typeof import('./composables/meta2d/setPointData')['clearActiveAlerts']
   const colors: typeof import('./composables/theme')['colors']
   const commonGraphicsDataMap: typeof import('./composables/meta2d/graphics')['commonGraphicsDataMap']
+  const computeSmartPointPositions: typeof import('./composables/meta2d/point/layout')['computeSmartPointPositions']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
   const computedEager: typeof import('@vueuse/core')['computedEager']
   const computedInject: typeof import('@vueuse/core')['computedInject']
   const computedWithControl: typeof import('@vueuse/core')['computedWithControl']
+  const connectEquipToPoint: typeof import('./composables/meta2d/point/connect')['connectEquipToPoint']
   const controlledComputed: typeof import('@vueuse/core')['controlledComputed']
   const controlledRef: typeof import('@vueuse/core')['controlledRef']
   const createApp: typeof import('vue')['createApp']
@@ -58,9 +62,11 @@ declare global {
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
   const defineComponent: typeof import('vue')['defineComponent']
   const defineStore: typeof import('pinia')['defineStore']
+  const dispatchTelemetryPayload: typeof import('./composables/meta2d/communication')['dispatchTelemetryPayload']
   const dragStart: typeof import('./composables/meta2d/drag')['dragStart']
   const eagerComputed: typeof import('@vueuse/core')['eagerComputed']
   const effectScope: typeof import('vue')['effectScope']
+  const evaluatePointAlert: typeof import('./composables/meta2d/setPointData')['evaluatePointAlert']
   const extendRef: typeof import('@vueuse/core')['extendRef']
   const fixedGraphicsDataKey: typeof import('./composables/meta2d/graphics')['fixedGraphicsDataKey']
   const getActivePinia: typeof import('pinia')['getActivePinia']
@@ -73,6 +79,7 @@ declare global {
   const getRandomBool: typeof import('./composables/random')['getRandomBool']
   const getRandomInteger: typeof import('./composables/random')['getRandomInteger']
   const getRandomStr: typeof import('./composables/random')['getRandomStr']
+  const getShortcutList: typeof import('./composables/meta2d/shortcuts')['getShortcutList']
   const getSignalTypeValue: typeof import('./composables/meta2d/point/signalType')['getSignalTypeValue']
   const getToArrowInfo: typeof import('./composables/meta2d/arrow')['getToArrowInfo']
   const graphicsData: typeof import('./composables/meta2d/graphics')['graphicsData']
@@ -81,8 +88,10 @@ declare global {
   const ignorableWatch: typeof import('@vueuse/core')['ignorableWatch']
   const inject: typeof import('vue')['inject']
   const injectLocal: typeof import('@vueuse/core')['injectLocal']
+  const isApplyingTelemetry: typeof import('./composables/meta2d/setPointData')['isApplyingTelemetry']
   const isDark: typeof import('./composables/dark')['isDark']
   const isDefined: typeof import('@vueuse/core')['isDefined']
+  const isMacPlatform: typeof import('./composables/meta2d/shortcuts')['isMacPlatform']
   const isProxy: typeof import('vue')['isProxy']
   const isReactive: typeof import('vue')['isReactive']
   const isReadonly: typeof import('vue')['isReadonly']
@@ -96,6 +105,7 @@ declare global {
   const mapStores: typeof import('pinia')['mapStores']
   const mapWritableState: typeof import('pinia')['mapWritableState']
   const markRaw: typeof import('vue')['markRaw']
+  const modKeyLabel: typeof import('./composables/meta2d/shortcuts')['modKeyLabel']
   const nextTick: typeof import('vue')['nextTick']
   const onActivated: typeof import('vue')['onActivated']
   const onBeforeMount: typeof import('vue')['onBeforeMount']
@@ -121,7 +131,10 @@ declare global {
   const parseColorString: typeof import('./composables/color')['parseColorString']
   const parseHexColor: typeof import('./composables/color')['parseHexColor']
   const parseRgbaColor: typeof import('./composables/color')['parseRgbaColor']
+  const parseTelemetryNumber: typeof import('./composables/meta2d/setPointData')['parseTelemetryNumber']
   const pausableWatch: typeof import('@vueuse/core')['pausableWatch']
+  const persistProjectsToStorage: typeof import('./composables/meta2d/projects')['persistProjectsToStorage']
+  const pickAnchorBySide: typeof import('./composables/meta2d/point/connect')['pickAnchorBySide']
   const provide: typeof import('vue')['provide']
   const provideLocal: typeof import('@vueuse/core')['provideLocal']
   const reactify: typeof import('@vueuse/core')['reactify']
@@ -131,6 +144,7 @@ declare global {
   const reactiveOmit: typeof import('@vueuse/core')['reactiveOmit']
   const reactivePick: typeof import('@vueuse/core')['reactivePick']
   const readonly: typeof import('vue')['readonly']
+  const rectsOverlap: typeof import('./composables/meta2d/point/layout')['rectsOverlap']
   const ref: typeof import('vue')['ref']
   const refAutoReset: typeof import('@vueuse/core')['refAutoReset']
   const refDebounced: typeof import('@vueuse/core')['refDebounced']
@@ -138,10 +152,13 @@ declare global {
   const refThrottled: typeof import('@vueuse/core')['refThrottled']
   const refWithControl: typeof import('@vueuse/core')['refWithControl']
   const registerMeta2dPlugins: typeof import('./composables/meta2d/register')['registerMeta2dPlugins']
+  const replaceTagBySuffix: typeof import('./composables/meta2d/point/layout')['replaceTagBySuffix']
   const resolveComponent: typeof import('vue')['resolveComponent']
   const resolveRef: typeof import('@vueuse/core')['resolveRef']
+  const resolveSelectionMode: typeof import('./composables/meta2d/selection')['resolveSelectionMode']
   const resolveUnref: typeof import('@vueuse/core')['resolveUnref']
   const rgbaToHex: typeof import('./composables/color')['rgbaToHex']
+  const runAsTelemetry: typeof import('./composables/meta2d/setPointData')['runAsTelemetry']
   const setActivePinia: typeof import('pinia')['setActivePinia']
   const setMapStoreSuffix: typeof import('pinia')['setMapStoreSuffix']
   const setPointData: typeof import('./composables/meta2d/setPointData')['setPointData']
@@ -225,6 +242,8 @@ declare global {
   const useDocumentVisibility: typeof import('@vueuse/core')['useDocumentVisibility']
   const useDraggable: typeof import('@vueuse/core')['useDraggable']
   const useDropZone: typeof import('@vueuse/core')['useDropZone']
+  const useEditorShortcuts: typeof import('./composables/meta2d/shortcuts')['useEditorShortcuts']
+  const useEditorState: typeof import('./composables/meta2d/editorState')['useEditorState']
   const useElementBounding: typeof import('@vueuse/core')['useElementBounding']
   const useElementByPoint: typeof import('@vueuse/core')['useElementByPoint']
   const useElementHover: typeof import('@vueuse/core')['useElementHover']
@@ -245,6 +264,7 @@ declare global {
   const useGamepad: typeof import('@vueuse/core')['useGamepad']
   const useGeolocation: typeof import('@vueuse/core')['useGeolocation']
   const useHead: typeof import('@vueuse/head')['useHead']
+  const useI18n: typeof import('./composables/i18n')['useI18n']
   const useId: typeof import('vue')['useId']
   const useIdle: typeof import('@vueuse/core')['useIdle']
   const useImage: typeof import('@vueuse/core')['useImage']
@@ -281,6 +301,7 @@ declare global {
   const usePageLeave: typeof import('@vueuse/core')['usePageLeave']
   const useParallax: typeof import('@vueuse/core')['useParallax']
   const useParentElement: typeof import('@vueuse/core')['useParentElement']
+  const usePenLifecycleEvents: typeof import('./composables/meta2d/penEvents')['usePenLifecycleEvents']
   const usePerformanceObserver: typeof import('@vueuse/core')['usePerformanceObserver']
   const usePermission: typeof import('@vueuse/core')['usePermission']
   const usePointer: typeof import('@vueuse/core')['usePointer']
@@ -294,6 +315,7 @@ declare global {
   const usePreferredReducedTransparency: typeof import('@vueuse/core')['usePreferredReducedTransparency']
   const usePreview: typeof import('./composables/meta2d/preview')['usePreview']
   const usePrevious: typeof import('@vueuse/core')['usePrevious']
+  const useProjects: typeof import('./composables/meta2d/projects')['useProjects']
   const useRafFn: typeof import('@vueuse/core')['useRafFn']
   const useRefHistory: typeof import('@vueuse/core')['useRefHistory']
   const useResizeObserver: typeof import('@vueuse/core')['useResizeObserver']
@@ -375,14 +397,26 @@ declare global {
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
+  export type { Locale } from './composables/i18n'
+  import('./composables/i18n')
+  // @ts-ignore
   export type { WebsocketConfig, MqttConfig, HttpConfig } from './composables/meta2d/communication'
   import('./composables/meta2d/communication')
+  // @ts-ignore
+  export type { AnchorSide } from './composables/meta2d/point/connect'
+  import('./composables/meta2d/point/connect')
+  // @ts-ignore
+  export type { PointLayoutMode, BoxRect, PointPlacement } from './composables/meta2d/point/layout'
+  import('./composables/meta2d/point/layout')
   // @ts-ignore
   export type { SelectionMode, Selections } from './composables/meta2d/selection'
   import('./composables/meta2d/selection')
   // @ts-ignore
-  export type { PointData } from './composables/meta2d/setPointData'
+  export type { PointData, AlertReason, AlertEvaluation, ActiveAlert } from './composables/meta2d/setPointData'
   import('./composables/meta2d/setPointData')
+  // @ts-ignore
+  export type { ShortcutItem } from './composables/meta2d/shortcuts'
+  import('./composables/meta2d/shortcuts')
   // @ts-ignore
   export type { ThemeColor } from './composables/theme'
   import('./composables/theme')
@@ -398,6 +432,7 @@ declare module 'vue' {
     readonly Message: UnwrapRef<typeof import('./composables/arco')['Message']>
     readonly Modal: UnwrapRef<typeof import('./composables/arco')['Modal']>
     readonly SelectionMode: UnwrapRef<typeof import('./composables/meta2d/selection')['SelectionMode']>
+    readonly activeAlerts: UnwrapRef<typeof import('./composables/meta2d/setPointData')['activeAlerts']>
     readonly addMeta2dShape: UnwrapRef<typeof import('./composables/meta2d/addShape')['addMeta2dShape']>
     readonly allGraphicsDataKey: UnwrapRef<typeof import('./composables/meta2d/graphics')['allGraphicsDataKey']>
     readonly allGraphicsDataNameMap: UnwrapRef<typeof import('./composables/meta2d/graphics')['allGraphicsDataNameMap']>
@@ -406,13 +441,16 @@ declare module 'vue' {
     readonly bindMeta2dActive: UnwrapRef<typeof import('./composables/meta2d/active')['bindMeta2dActive']>
     readonly bindSocketHandler: UnwrapRef<typeof import('./composables/meta2d/communication')['bindSocketHandler']>
     readonly checkImageBeforeUpload: UnwrapRef<typeof import('./composables/file')['checkImageBeforeUpload']>
+    readonly clearActiveAlerts: UnwrapRef<typeof import('./composables/meta2d/setPointData')['clearActiveAlerts']>
     readonly colors: UnwrapRef<typeof import('./composables/theme')['colors']>
     readonly commonGraphicsDataMap: UnwrapRef<typeof import('./composables/meta2d/graphics')['commonGraphicsDataMap']>
+    readonly computeSmartPointPositions: UnwrapRef<typeof import('./composables/meta2d/point/layout')['computeSmartPointPositions']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly computedAsync: UnwrapRef<typeof import('@vueuse/core')['computedAsync']>
     readonly computedEager: UnwrapRef<typeof import('@vueuse/core')['computedEager']>
     readonly computedInject: UnwrapRef<typeof import('@vueuse/core')['computedInject']>
     readonly computedWithControl: UnwrapRef<typeof import('@vueuse/core')['computedWithControl']>
+    readonly connectEquipToPoint: UnwrapRef<typeof import('./composables/meta2d/point/connect')['connectEquipToPoint']>
     readonly controlledComputed: UnwrapRef<typeof import('@vueuse/core')['controlledComputed']>
     readonly controlledRef: UnwrapRef<typeof import('@vueuse/core')['controlledRef']>
     readonly createApp: UnwrapRef<typeof import('vue')['createApp']>
@@ -434,9 +472,11 @@ declare module 'vue' {
     readonly defaultThemeColors: UnwrapRef<typeof import('./composables/theme')['defaultThemeColors']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
+    readonly dispatchTelemetryPayload: UnwrapRef<typeof import('./composables/meta2d/communication')['dispatchTelemetryPayload']>
     readonly dragStart: UnwrapRef<typeof import('./composables/meta2d/drag')['dragStart']>
     readonly eagerComputed: UnwrapRef<typeof import('@vueuse/core')['eagerComputed']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
+    readonly evaluatePointAlert: UnwrapRef<typeof import('./composables/meta2d/setPointData')['evaluatePointAlert']>
     readonly extendRef: UnwrapRef<typeof import('@vueuse/core')['extendRef']>
     readonly fixedGraphicsDataKey: UnwrapRef<typeof import('./composables/meta2d/graphics')['fixedGraphicsDataKey']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
@@ -448,14 +488,17 @@ declare module 'vue' {
     readonly getRandomBool: UnwrapRef<typeof import('./composables/random')['getRandomBool']>
     readonly getRandomInteger: UnwrapRef<typeof import('./composables/random')['getRandomInteger']>
     readonly getRandomStr: UnwrapRef<typeof import('./composables/random')['getRandomStr']>
+    readonly getShortcutList: UnwrapRef<typeof import('./composables/meta2d/shortcuts')['getShortcutList']>
     readonly getSignalTypeValue: UnwrapRef<typeof import('./composables/meta2d/point/signalType')['getSignalTypeValue']>
     readonly getToArrowInfo: UnwrapRef<typeof import('./composables/meta2d/arrow')['getToArrowInfo']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
     readonly ignorableWatch: UnwrapRef<typeof import('@vueuse/core')['ignorableWatch']>
     readonly inject: UnwrapRef<typeof import('vue')['inject']>
     readonly injectLocal: UnwrapRef<typeof import('@vueuse/core')['injectLocal']>
+    readonly isApplyingTelemetry: UnwrapRef<typeof import('./composables/meta2d/setPointData')['isApplyingTelemetry']>
     readonly isDark: UnwrapRef<typeof import('./composables/dark')['isDark']>
     readonly isDefined: UnwrapRef<typeof import('@vueuse/core')['isDefined']>
+    readonly isMacPlatform: UnwrapRef<typeof import('./composables/meta2d/shortcuts')['isMacPlatform']>
     readonly isProxy: UnwrapRef<typeof import('vue')['isProxy']>
     readonly isReactive: UnwrapRef<typeof import('vue')['isReactive']>
     readonly isReadonly: UnwrapRef<typeof import('vue')['isReadonly']>
@@ -464,6 +507,7 @@ declare module 'vue' {
     readonly loadMeta2dData: UnwrapRef<typeof import('./composables/meta2d/load')['loadMeta2dData']>
     readonly makeDestructurable: UnwrapRef<typeof import('@vueuse/core')['makeDestructurable']>
     readonly markRaw: UnwrapRef<typeof import('vue')['markRaw']>
+    readonly modKeyLabel: UnwrapRef<typeof import('./composables/meta2d/shortcuts')['modKeyLabel']>
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
     readonly onActivated: UnwrapRef<typeof import('vue')['onActivated']>
     readonly onBeforeMount: UnwrapRef<typeof import('vue')['onBeforeMount']>
@@ -484,7 +528,10 @@ declare module 'vue' {
     readonly onUnmounted: UnwrapRef<typeof import('vue')['onUnmounted']>
     readonly onUpdated: UnwrapRef<typeof import('vue')['onUpdated']>
     readonly onWatcherCleanup: UnwrapRef<typeof import('vue')['onWatcherCleanup']>
+    readonly parseTelemetryNumber: UnwrapRef<typeof import('./composables/meta2d/setPointData')['parseTelemetryNumber']>
     readonly pausableWatch: UnwrapRef<typeof import('@vueuse/core')['pausableWatch']>
+    readonly persistProjectsToStorage: UnwrapRef<typeof import('./composables/meta2d/projects')['persistProjectsToStorage']>
+    readonly pickAnchorBySide: UnwrapRef<typeof import('./composables/meta2d/point/connect')['pickAnchorBySide']>
     readonly provide: UnwrapRef<typeof import('vue')['provide']>
     readonly provideLocal: UnwrapRef<typeof import('@vueuse/core')['provideLocal']>
     readonly reactify: UnwrapRef<typeof import('@vueuse/core')['reactify']>
@@ -494,6 +541,7 @@ declare module 'vue' {
     readonly reactiveOmit: UnwrapRef<typeof import('@vueuse/core')['reactiveOmit']>
     readonly reactivePick: UnwrapRef<typeof import('@vueuse/core')['reactivePick']>
     readonly readonly: UnwrapRef<typeof import('vue')['readonly']>
+    readonly rectsOverlap: UnwrapRef<typeof import('./composables/meta2d/point/layout')['rectsOverlap']>
     readonly ref: UnwrapRef<typeof import('vue')['ref']>
     readonly refAutoReset: UnwrapRef<typeof import('@vueuse/core')['refAutoReset']>
     readonly refDebounced: UnwrapRef<typeof import('@vueuse/core')['refDebounced']>
@@ -501,9 +549,12 @@ declare module 'vue' {
     readonly refThrottled: UnwrapRef<typeof import('@vueuse/core')['refThrottled']>
     readonly refWithControl: UnwrapRef<typeof import('@vueuse/core')['refWithControl']>
     readonly registerMeta2dPlugins: UnwrapRef<typeof import('./composables/meta2d/register')['registerMeta2dPlugins']>
+    readonly replaceTagBySuffix: UnwrapRef<typeof import('./composables/meta2d/point/layout')['replaceTagBySuffix']>
     readonly resolveComponent: UnwrapRef<typeof import('vue')['resolveComponent']>
     readonly resolveRef: UnwrapRef<typeof import('@vueuse/core')['resolveRef']>
+    readonly resolveSelectionMode: UnwrapRef<typeof import('./composables/meta2d/selection')['resolveSelectionMode']>
     readonly resolveUnref: UnwrapRef<typeof import('@vueuse/core')['resolveUnref']>
+    readonly runAsTelemetry: UnwrapRef<typeof import('./composables/meta2d/setPointData')['runAsTelemetry']>
     readonly setPointData: UnwrapRef<typeof import('./composables/meta2d/setPointData')['setPointData']>
     readonly shallowReactive: UnwrapRef<typeof import('vue')['shallowReactive']>
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
@@ -579,6 +630,8 @@ declare module 'vue' {
     readonly useDocumentVisibility: UnwrapRef<typeof import('@vueuse/core')['useDocumentVisibility']>
     readonly useDraggable: UnwrapRef<typeof import('@vueuse/core')['useDraggable']>
     readonly useDropZone: UnwrapRef<typeof import('@vueuse/core')['useDropZone']>
+    readonly useEditorShortcuts: UnwrapRef<typeof import('./composables/meta2d/shortcuts')['useEditorShortcuts']>
+    readonly useEditorState: UnwrapRef<typeof import('./composables/meta2d/editorState')['useEditorState']>
     readonly useElementBounding: UnwrapRef<typeof import('@vueuse/core')['useElementBounding']>
     readonly useElementByPoint: UnwrapRef<typeof import('@vueuse/core')['useElementByPoint']>
     readonly useElementHover: UnwrapRef<typeof import('@vueuse/core')['useElementHover']>
@@ -598,6 +651,7 @@ declare module 'vue' {
     readonly useFullscreen: UnwrapRef<typeof import('@vueuse/core')['useFullscreen']>
     readonly useGamepad: UnwrapRef<typeof import('@vueuse/core')['useGamepad']>
     readonly useGeolocation: UnwrapRef<typeof import('@vueuse/core')['useGeolocation']>
+    readonly useI18n: UnwrapRef<typeof import('./composables/i18n')['useI18n']>
     readonly useId: UnwrapRef<typeof import('vue')['useId']>
     readonly useIdle: UnwrapRef<typeof import('@vueuse/core')['useIdle']>
     readonly useImage: UnwrapRef<typeof import('@vueuse/core')['useImage']>
@@ -633,6 +687,7 @@ declare module 'vue' {
     readonly usePageLeave: UnwrapRef<typeof import('@vueuse/core')['usePageLeave']>
     readonly useParallax: UnwrapRef<typeof import('@vueuse/core')['useParallax']>
     readonly useParentElement: UnwrapRef<typeof import('@vueuse/core')['useParentElement']>
+    readonly usePenLifecycleEvents: UnwrapRef<typeof import('./composables/meta2d/penEvents')['usePenLifecycleEvents']>
     readonly usePerformanceObserver: UnwrapRef<typeof import('@vueuse/core')['usePerformanceObserver']>
     readonly usePermission: UnwrapRef<typeof import('@vueuse/core')['usePermission']>
     readonly usePointer: UnwrapRef<typeof import('@vueuse/core')['usePointer']>
@@ -646,6 +701,7 @@ declare module 'vue' {
     readonly usePreferredReducedTransparency: UnwrapRef<typeof import('@vueuse/core')['usePreferredReducedTransparency']>
     readonly usePreview: UnwrapRef<typeof import('./composables/meta2d/preview')['usePreview']>
     readonly usePrevious: UnwrapRef<typeof import('@vueuse/core')['usePrevious']>
+    readonly useProjects: UnwrapRef<typeof import('./composables/meta2d/projects')['useProjects']>
     readonly useRafFn: UnwrapRef<typeof import('@vueuse/core')['useRafFn']>
     readonly useRefHistory: UnwrapRef<typeof import('@vueuse/core')['useRefHistory']>
     readonly useResizeObserver: UnwrapRef<typeof import('@vueuse/core')['useResizeObserver']>

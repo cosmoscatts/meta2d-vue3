@@ -1,9 +1,9 @@
-import type { Meta2d } from '@meta2d/core'
+import type { Meta2d, Meta2dData } from '@meta2d/core';
 
-export {}
+export {};
 declare global {
-  const meta2d: Meta2d
-  const C2S: any
+  const meta2d: Meta2d;
+  const C2S: any;
 
   interface SelectOption {
     value: string | number
@@ -15,6 +15,28 @@ declare global {
     image: string
     name: string
     data: any
+  }
+
+  interface CustomEquipItem {
+    id: string
+    name: string
+    image: string
+  }
+
+  interface PointAlertConfig {
+    enabled: boolean
+    min?: number
+    max?: number
+    alertColor?: string
+    normalColor?: string
+  }
+
+  interface ProjectRecord {
+    id: string
+    name: string
+    updatedAt: number
+    thumbnail?: string
+    data: Meta2dData
   }
 
   interface FileProps {

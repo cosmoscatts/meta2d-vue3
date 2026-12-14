@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core';
 
+const { t } = useI18n();
 const { selections } = useMeta2dSelection();
 
 // 是否选中图元
@@ -29,26 +30,18 @@ function setLockedState() {
     return;
   }
 
-  // 只有所有选中的都为锁定状态，才显示已锁定，存在部分锁定的情况则默认为未锁定
   hasLocked.value = pens.map(pen => pen.locked || 0).filter(i => i > 0).length === pens.length;
 }
 
 const showCombine = computed(() => isPens.value);
 const showUncombine = computed(() => {
-  if (!hasPen.value)
+  if (!hasPen.value || isPens.value)
     return false;
-  if (isPens.value)
-    return false;
-
-  const pen = selections.pen;
-  if (!pen?.children?.length)
-    return false;
-  return true;
+  return Boolean(selections.pen?.children?.length);
 });
 
 function remove() {
   closeContextMenu();
-
   if (!meta2d)
     return;
   const pens = selections.pens;
@@ -62,8 +55,8 @@ function remove() {
   }
 
   useConfirm({
-    title: '提示',
-    content: '当前选中存在锁定图元，确定要删除吗？',
+    title: t('msg.clearTitle'),
+    content: t('menu.deleteLockedConfirm'),
     ok() {
       meta2d.delete(pens as Pen[], true);
     },
@@ -72,35 +65,21 @@ function remove() {
 
 function redo() {
   closeContextMenu();
-
-  if (!meta2d)
-    return;
-  meta2d.redo();
+  meta2d?.redo();
 }
 
 function undo() {
   closeContextMenu();
-
-  if (!meta2d)
-    return;
-  meta2d.undo();
+  meta2d?.undo();
 }
 
 function lock() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || !hasPen.value)
     return;
-  if (!hasPen.value)
-    return;
-
-  // 将所有选中的图元锁定
   const pens = selections.pens || [];
   pens.forEach((pen) => {
-    meta2d.setValue({
-      id: pen?.id,
-      locked: 2,
-    });
+    meta2d.setValue({ id: pen?.id, locked: 2 });
   });
   hasLocked.value = true;
   meta2d.render();
@@ -108,19 +87,11 @@ function lock() {
 
 function unlock() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || !hasPen.value)
     return;
-  if (!hasPen.value)
-    return;
-
-  // 将所有选中的图元解锁
   const pens = selections.pens || [];
   pens.forEach((pen) => {
-    meta2d.setValue({
-      id: pen?.id,
-      locked: 0,
-    });
+    meta2d.setValue({ id: pen?.id, locked: 0 });
   });
   hasLocked.value = false;
   meta2d.render();
@@ -128,15 +99,11 @@ function unlock() {
 
 function lockFile() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || hasPen.value)
     return;
-  if (hasPen.value)
-    return;
-  // 没有选中则锁定整张图纸
   useConfirm({
-    title: '提示',
-    content: '确定要将整张图纸锁定吗？',
+    title: t('msg.clearTitle'),
+    content: t('menu.lockFileConfirm'),
     ok() {
       meta2d.lock(2);
       hasLockedFile.value = true;
@@ -146,15 +113,11 @@ function lockFile() {
 
 function unlockFile() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || hasPen.value)
     return;
-  if (hasPen.value)
-    return;
-  // 没有选中则锁定整张图纸
   useConfirm({
-    title: '提示',
-    content: '确定要将整张图纸解锁吗？',
+    title: t('msg.clearTitle'),
+    content: t('menu.unlockFileConfirm'),
     ok() {
       meta2d.lock(0);
       hasLockedFile.value = false;
@@ -164,99 +127,76 @@ function unlockFile() {
 
 function combine() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || !isPens.value)
     return;
-  if (!isPens.value)
-    return;
-
   meta2d.combine(selections.pens as Pen[]);
 }
 
 function uncombine() {
   closeContextMenu();
+  if (!meta2d || !selections.pen?.children?.length)
+    return;
+  meta2d.uncombine(selections.pen as Pen);
+}
 
-  if (!meta2d)
+function alignQuick(dir: 'left' | 'center' | 'right') {
+  closeContextMenu();
+  if (!meta2d || !isPens.value)
     return;
-  const pen = selections.pen;
-  if (!pen?.children?.length)
-    return;
-  meta2d.uncombine(pen as Pen);
+  meta2d.alignNodes(dir, selections.pens as Pen[]);
+  meta2d.render();
 }
 
 function cut() {
   closeContextMenu();
-
   if (!meta2d)
     return;
-  if (!hasPen.value) {
+  if (!hasPen.value)
     meta2d.cut();
-    return;
-  }
-  meta2d.cut(selections.pens as Pen[]);
+  else
+    meta2d.cut(selections.pens as Pen[]);
 }
 
 function copy() {
   closeContextMenu();
-
   if (!meta2d)
     return;
-  if (!hasPen.value) {
+  if (!hasPen.value)
     meta2d.copy();
-    return;
-  }
-  meta2d.copy(selections.pens as Pen[]);
+  else
+    meta2d.copy(selections.pens as Pen[]);
 }
 
 function paste() {
   closeContextMenu();
-
-  if (!meta2d)
-    return;
-  meta2d.paste();
+  meta2d?.paste();
 }
 
 function up() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || !hasPen.value || isPens.value)
     return;
-  if (!hasPen.value || isPens.value)
-    return;
-
   meta2d.up(selections.pen as Pen);
 }
 
 function down() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || !hasPen.value || isPens.value)
     return;
-  if (!hasPen.value || isPens.value)
-    return;
-
   meta2d.down(selections.pen as Pen);
 }
 
 function top() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || !hasPen.value || isPens.value)
     return;
-  if (!hasPen.value || isPens.value)
-    return;
-
   meta2d.top(selections.pen as Pen);
 }
 
 function bottom() {
   closeContextMenu();
-
-  if (!meta2d)
+  if (!meta2d || !hasPen.value || isPens.value)
     return;
-  if (!hasPen.value || isPens.value)
-    return;
-
   meta2d.bottom(selections.pen as Pen);
 }
 
@@ -267,9 +207,8 @@ const show = computed({
     return showContextMenu.value;
   },
   set(val) {
-    if (val && isTranslating.value) // 正在拖动画布，忽略状态改变
+    if (val && isTranslating.value)
       return false;
-
     showContextMenu.value = val;
   },
 });
@@ -295,89 +234,112 @@ onMounted(async () => {
   <a-trigger v-model:popup-visible="show" trigger="contextMenu" align-point @popup-visible-change="setLockedState">
     <slot />
     <template #content>
-      <div w-160px bg="[var(--color-bg-popup)]" border="1 base" py-2px shadow-lg>
+      <div w-190px bg="[var(--color-bg-popup)]" border="1 base" rounded-lg py-1 shadow-lg>
         <a-doption :disabled="!hasPen || isPens" @click="top">
-          置顶
+          {{ t('menu.top') }}
         </a-doption>
         <a-doption :disabled="!hasPen || isPens" @click="bottom">
-          置底
+          {{ t('menu.bottom') }}
         </a-doption>
         <a-doption :disabled="!hasPen || isPens" @click="up">
-          上一个图层
+          {{ t('menu.up') }}
         </a-doption>
         <a-doption :disabled="!hasPen || isPens" @click="down">
-          下一个图层
+          {{ t('menu.down') }}
         </a-doption>
 
-        <div my-2px border-t-1 border-base border-solid />
+        <template v-if="isPens">
+          <div my-1 border-t-1 border-base border-solid />
+          <a-doption @click="alignQuick('left')">
+            {{ t('menu.alignLeft') }}
+          </a-doption>
+          <a-doption @click="alignQuick('center')">
+            {{ t('menu.alignCenter') }}
+          </a-doption>
+          <a-doption @click="alignQuick('right')">
+            {{ t('menu.alignRight') }}
+          </a-doption>
+        </template>
+
+        <div my-1 border-t-1 border-base border-solid />
 
         <a-doption v-if="!hasLockedFile && !hasPen" @click="lockFile">
-          锁定图纸
+          {{ t('menu.lockFile') }}
         </a-doption>
         <a-doption v-if="hasLockedFile && !hasPen" @click="unlockFile">
-          取消锁定图纸
+          {{ t('menu.unlockFile') }}
         </a-doption>
         <a-doption v-if="!hasLocked && hasPen" :disabled="hasLockedFile" @click="lock">
-          锁定
+          {{ t('menu.lock') }}
         </a-doption>
         <a-doption v-if="hasLocked && hasPen" :disabled="hasLockedFile" @click="unlock">
-          取消锁定
+          {{ t('menu.unlock') }}
         </a-doption>
         <a-doption v-if="showCombine" @click="combine">
-          组合
+          <div w-full flex items-center justify-between>
+            <div>{{ t('menu.combine') }}</div>
+            <div font-mono text-xs op60>
+              {{ modKeyLabel }}+G
+            </div>
+          </div>
         </a-doption>
         <a-doption v-if="showUncombine" @click="uncombine">
-          取消组合
+          <div w-full flex items-center justify-between>
+            <div>{{ t('menu.uncombine') }}</div>
+            <div font-mono text-xs op60>
+              {{ modKeyLabel }}+⇧+G
+            </div>
+          </div>
         </a-doption>
 
-        <div my-2px border-t-1 border-base />
+        <div my-1 border-t-1 border-base border-solid />
 
         <a-doption :disabled="!hasPen" @click="remove">
-          删除
+          {{ t('menu.delete') }}
         </a-doption>
 
-        <div my-2px border-t-1 border-base border-solid />
+        <div my-1 border-t-1 border-base border-solid />
 
         <a-doption @click="undo">
           <div w-full flex items-center justify-between>
-            <div>撤销</div>
-            <div font-mono>
-              Ctrl + Z
+            <div>{{ t('menu.undo') }}</div>
+            <div font-mono text-xs op60>
+              {{ modKeyLabel }}+Z
             </div>
           </div>
         </a-doption>
         <a-doption @click="redo">
-          <div flex items-center justify-between>
-            <div>重做</div>
-            <div font-mono>
-              Shift + Z
+          <div w-full flex items-center justify-between>
+            <div>{{ t('menu.redo') }}</div>
+            <div font-mono text-xs op60>
+              {{ modKeyLabel }}+⇧+Z
             </div>
           </div>
         </a-doption>
 
-        <div my-2px border-t-1 border-base border-solid />
+        <div my-1 border-t-1 border-base border-solid />
 
         <a-doption @click="cut">
-          <div flex items-center justify-between>
-            <div>剪切</div>
-            <div font-mono>
-              Ctrl + X
+          <div w-full flex items-center justify-between>
+            <div>{{ t('menu.cut') }}</div>
+            <div font-mono text-xs op60>
+              {{ modKeyLabel }}+X
             </div>
           </div>
         </a-doption>
         <a-doption @click="copy">
-          <div flex items-center justify-between>
-            <div>复制</div>
-            <div font-mono>
-              Ctrl + C
+          <div w-full flex items-center justify-between>
+            <div>{{ t('menu.copy') }}</div>
+            <div font-mono text-xs op60>
+              {{ modKeyLabel }}+C
             </div>
           </div>
         </a-doption>
         <a-doption @click="paste">
-          <div flex items-center justify-between>
-            <div>粘贴</div>
-            <div font-mono>
-              Ctrl + V
+          <div w-full flex items-center justify-between>
+            <div>{{ t('menu.paste') }}</div>
+            <div font-mono text-xs op60>
+              {{ modKeyLabel }}+V
             </div>
           </div>
         </a-doption>

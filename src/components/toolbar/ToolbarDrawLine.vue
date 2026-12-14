@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n();
 const isDrawLine = ref(false);
 
 function drawLine() {
@@ -7,7 +8,8 @@ function drawLine() {
     meta2d.finishDrawLine();
     meta2d.drawLine();
     meta2d.store.options.disableAnchor = true;
-  } else {
+  }
+  else {
     isDrawLine.value = true;
     meta2d.drawLine(meta2d.store.options.drawingLineName);
     meta2d.store.options.disableAnchor = false;
@@ -16,11 +18,14 @@ function drawLine() {
 </script>
 
 <template>
-  <a-tooltip content="连线">
-    <div
-      :class="isDrawLine ? 'text-primary op100!' : ''"
-      i-ph:line-segment cursor-pointer text-lg op50 hover:op75
+  <a-tooltip :content="t('toolbar.drawLine')">
+    <button
+      type="button"
+      class="toolbar-btn"
+      :class="{ 'toolbar-btn-active': isDrawLine }"
       @click="drawLine"
-    />
+    >
+      <div i-lucide:spline w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n();
 const isViewMounted = inject('isViewMounted') as Ref<boolean>;
 
 const selected = ref(false);
@@ -33,12 +34,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <a-tooltip content="文本">
-    <div
-      :class="selected ? 'text-primary op100!' : ''"
-      i-ri-text cursor-pointer text-lg op50 hover:op75 :draggable="true"
+  <a-tooltip :content="t('toolbar.text')">
+    <button
+      type="button"
+      class="toolbar-btn"
+      :class="{ 'toolbar-btn-active': selected }"
+      :draggable="true"
       @dragstart="onDrag($event, 'text')"
       @click="onClick($event, 'text')"
-    />
+    >
+      <div i-lucide:type w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

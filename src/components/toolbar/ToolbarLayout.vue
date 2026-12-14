@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core';
 
+const { t } = useI18n();
 const { selections } = useMeta2dSelection();
 
 function layout() {
@@ -13,10 +14,9 @@ function layout() {
 </script>
 
 <template>
-  <a-tooltip content="排版">
-    <div
-      i-ph:layout cursor-pointer text-lg op50 hover:op75
-      @click="layout"
-    />
+  <a-tooltip :content="t('toolbar.layout')">
+    <button type="button" class="toolbar-btn" @click="layout">
+      <div i-lucide:layout-grid w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

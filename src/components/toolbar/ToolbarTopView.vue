@@ -1,14 +1,14 @@
 <script setup lang="ts">
+const { t } = useI18n();
 function topView() {
   meta2d.topView();
 }
 </script>
 
 <template>
-  <a-tooltip content="顶部对齐">
-    <div
-      i-ph:align-top-simple cursor-pointer text-lg op50 hover:op75
-      @click="topView"
-    />
+  <a-tooltip :content="t('toolbar.topView')">
+    <button type="button" class="toolbar-btn" @click="topView">
+      <div i-lucide:align-start-horizontal w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

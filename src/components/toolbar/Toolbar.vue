@@ -3,7 +3,7 @@ import ToolbarText from './ToolbarText.vue';
 
 const isViewMounted = inject('isViewMounted') as Ref<boolean>;
 
-const { scale, disableScale, updateDisableScale, getScaleByInterval } = useScale();
+const { updateDisableScale, getScaleByInterval } = useScale();
 
 onMounted(async () => {
   await until(isViewMounted);
@@ -13,60 +13,51 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div flex items-center justify-center gap-2 xl:gap-3>
-    <ToolbarUndo />
-
-    <ToolbarRedo />
-
-    <a-divider direction="vertical" />
-
-    <ToolbarText />
-
-    <ToolbarPen />
-
-    <ToolbarPencil />
-
-    <ToolbarLine />
-
-    <ToolbarDrawLine />
-
-    <ToolbarAnchor />
-
-    <a-divider direction="vertical" />
-
-    <ToolbarLineType />
-
-    <ToolbarFromArrow />
-
-    <ToolbarToArrow />
-
-    <a-divider direction="vertical" />
-
-    <ToolbarMiniMap />
-
-    <ToolbarMagnifier />
-
-    <ToolbarPreview />
-
-    <ToolbarFile />
-
-    <a-divider direction="vertical" />
-
-    <ToolbarScaleDefault />
-
-    <ToolbarFocus />
-
-    <ToolbarTopView />
-
-    <ToolbarLayout />
-
-    <a-divider direction="vertical" />
-
-    <div op-50 text-lg>
-      {{ scale }}%
+  <div
+    class="toolbar-track"
+    flex items-center gap-1 px-2 py-1 rounded-xl
+    bg-surface border="1 solid" border-base
+  >
+    <div class="toolbar-group">
+      <ToolbarUndo />
+      <ToolbarRedo />
     </div>
-    <div v-if="disableScale" text-sm op-30>
-      (已禁用缩放)
+
+    <div w-1px h-16px bg="[var(--c-border-base)]" mx-1 />
+
+    <div class="toolbar-group">
+      <ToolbarText />
+      <ToolbarPen />
+      <ToolbarPencil />
+      <ToolbarLine />
+      <ToolbarDrawLine />
+      <ToolbarAnchor />
+    </div>
+
+    <div w-1px h-16px bg="[var(--c-border-base)]" mx-1 />
+
+    <div class="toolbar-group">
+      <ToolbarLineType />
+      <ToolbarFromArrow />
+      <ToolbarToArrow />
+    </div>
+
+    <div w-1px h-16px bg="[var(--c-border-base)]" mx-1 />
+
+    <div class="toolbar-group">
+      <ToolbarMiniMap />
+      <ToolbarMagnifier />
+      <ToolbarPreview />
+      <ToolbarFile />
+    </div>
+
+    <div w-1px h-16px bg="[var(--c-border-base)]" mx-1 class="hidden xl:block" />
+
+    <div class="toolbar-group hidden! xl:inline-flex!">
+      <ToolbarScaleDefault />
+      <ToolbarFocus />
+      <ToolbarTopView />
+      <ToolbarLayout />
     </div>
   </div>
 </template>

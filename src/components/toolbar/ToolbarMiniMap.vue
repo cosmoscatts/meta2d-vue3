@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n();
 const showMiniMap = ref(false);
 
 function toggle() {
@@ -9,10 +10,11 @@ onMounted(() => {
   useTimeoutFn(() => {
     if (!meta2d)
       return;
-    if (showMiniMap.value) { meta2d.showMap(); }
-    else {
-      if (meta2d.map?.isShow)
-        meta2d.hideMap();
+    if (showMiniMap.value) {
+      meta2d.showMap();
+    }
+    else if (meta2d.map?.isShow) {
+      meta2d.hideMap();
     }
   }, 500);
 });
@@ -26,11 +28,14 @@ watch(showMiniMap, (n) => {
 </script>
 
 <template>
-  <a-tooltip content="缩略图">
-    <div
-      i-solar-point-on-map-outline cursor-pointer text-lg op50 hover:op75
-      :class="showMiniMap ? 'text-primary op100!' : ''"
+  <a-tooltip :content="t('toolbar.minimap')">
+    <button
+      type="button"
+      class="toolbar-btn"
+      :class="{ 'toolbar-btn-active': showMiniMap }"
       @click="toggle"
-    />
+    >
+      <div i-lucide:map w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

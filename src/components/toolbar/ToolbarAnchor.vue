@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n();
 const isViewMounted = inject('isViewMounted') as Ref<boolean>;
 
 const selected = ref(false);
@@ -26,11 +27,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <a-tooltip content="添加锚点">
-    <div
-      :class="selected ? 'text-primary op100!' : ''"
-      i-ph:anchor-simple cursor-pointer text-lg op50 hover:op75
+  <a-tooltip :content="t('toolbar.anchor')">
+    <button
+      type="button"
+      class="toolbar-btn"
+      :class="{ 'toolbar-btn-active': selected }"
       @click="onClick"
-    />
+    >
+      <div i-lucide:anchor w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

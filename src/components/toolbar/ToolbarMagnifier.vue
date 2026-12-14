@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n();
 const showMagnifier = ref(false);
 
 function toggle() {
@@ -14,11 +15,14 @@ watch(showMagnifier, (n) => {
 </script>
 
 <template>
-  <a-tooltip content="放大镜">
-    <div
-      i-ph-magnifying-glass-plus cursor-pointer text-lg op50 hover:op75
-      :class="showMagnifier ? 'text-primary op100!' : ''"
+  <a-tooltip :content="t('toolbar.magnifier')">
+    <button
+      type="button"
+      class="toolbar-btn"
+      :class="{ 'toolbar-btn-active': showMagnifier }"
       @click="toggle"
-    />
+    >
+      <div i-lucide:zoom-in w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

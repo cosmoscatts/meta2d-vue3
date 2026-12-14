@@ -2,6 +2,7 @@
 import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces';
 import type { Pen } from '@meta2d/core';
 
+const { t } = useI18n();
 const { selections } = useMeta2dSelection();
 
 const form = reactive<any>({
@@ -10,25 +11,26 @@ const form = reactive<any>({
   y: 0,
   width: 0,
   height: 0,
-  //
+  rotate: 0,
+  // 样式
   text: '',
-  color: '', // 边框颜色
-  textColor: '', // 文字颜色
-  fontFamily: '', // 文字字体
-  fontSize: 12, // 文字大小
-  lineHeight: 1.5, // 文字行高
+  color: '',
+  lineWidth: 1,
+  textColor: '',
+  fontFamily: '',
+  fontSize: 12,
+  lineHeight: 1.5,
   fontWeight: '',
-  fontStyle: '', // 是否倾斜
+  fontStyle: '',
   background: '',
   dash: 0,
   borderRadius: 0,
   globalAlpha: 1,
-  textAlign: '',
-  textBaseline: '',
-  image: '', // 图片
+  textAlign: 'center',
+  textBaseline: 'middle',
+  image: '',
 });
 
-// 特定基础类型可以添加背景图片
 const canAddBgImageNames = ['square', 'rectangle', 'circle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'pentagram'];
 const showAddBgImage = computed(() => {
   const pen = selections.pen;
@@ -44,32 +46,33 @@ function getPen() {
   form.id = pen.id || '';
   form.text = pen.text || '';
   form.color = pen.color || '';
-  form.textColor = pen.textColor || ''; // 文字颜色
-  form.fontFamily = pen.fontFamily || ''; // 文字字体
-  form.fontSize = pen.fontSize || 12; // 文字大小
-  form.lineHeight = pen.lineHeight || 1.5; // 文字行高
+  form.lineWidth = pen.lineWidth ?? 1;
+  form.rotate = Math.round(pen.rotate || 0);
+  form.textColor = pen.textColor || '';
+  form.fontFamily = pen.fontFamily || '';
+  form.fontSize = pen.fontSize || 12;
+  form.lineHeight = pen.lineHeight || 1.5;
   form.fontWeight = pen.fontWeight || '';
-  form.fontStyle = pen.fontStyle || ''; // 是否倾斜
+  form.fontStyle = pen.fontStyle || '';
   form.background = pen.background || '';
   form.dash = (pen as any).dash || 0;
   form.borderRadius = pen.borderRadius || 0;
-  form.globalAlpha = pen.globalAlpha || 1;
+  form.globalAlpha = pen.globalAlpha ?? 1;
   form.textAlign = pen.textAlign || 'center';
   form.textBaseline = pen.textBaseline || 'middle';
 
   const rect = meta2d.getPenRect(pen as Pen);
   if (rect) {
-    form.x = rect.x || 0;
-    form.y = rect.y || 0;
-    form.width = rect.width || 0;
-    form.height = rect.height || 0;
+    form.x = Math.round(rect.x || 0);
+    form.y = Math.round(rect.y || 0);
+    form.width = Math.round(rect.width || 0);
+    form.height = Math.round(rect.height || 0);
   }
 
   if (showAddBgImage.value)
     form.image = pen.image || '';
 }
 
-// 监听选中不同图元
 watch(() => selections.pen?.id, getPen);
 
 const lineDashs = [undefined, [5, 5]];
@@ -89,67 +92,130 @@ function changeRect(prop: string) {
   meta2d.setValue(v, { render: true });
 }
 
+function toggleBold() {
+  form.fontWeight = form.fontWeight === 'bold' ? '' : 'bold';
+  changeValue('fontWeight');
+}
+
+function toggleItalic() {
+  form.fontStyle = form.fontStyle === 'italic' ? '' : 'italic';
+  changeValue('fontStyle');
+}
+
+function setTextAlign(align: 'left' | 'center' | 'right') {
+  form.textAlign = align;
+  changeValue('textAlign');
+}
+
+function setTextBaseline(baseline: 'top' | 'middle' | 'bottom') {
+  form.textBaseline = baseline;
+  changeValue('textBaseline');
+}
+
 async function onBgImageChange(_: FileItem[], currentFile: FileItem) {
   const imageUrl = await getFileBase64(currentFile.file!);
   form.image = imageUrl;
   changeValue('image');
-  Message.success('添加背景图片成功');
+  Message.success(t('sidebar.uploadSuccess'));
 }
 
 function removeBgImage() {
   useConfirm({
-    title: '提示',
-    content: '确定要移除背景图片吗？',
+    title: t('msg.clearTitle'),
+    content: t('sidebar.deleteComponentConfirm'),
     ok() {
       form.image = '';
       changeValue('image');
-      Message.success('移除背景图片成功');
+      Message.success(t('sidebar.deleteSuccess'));
     },
   });
 }
 
-onMounted(() => {
-  getPen();
-  meta2d.on('update', getPen);
-  meta2d.on('resizePens', getPen);
-  meta2d.on('rotatePens', getPen);
-  meta2d.on('valueUpdate', getPen);
-});
+usePenLifecycleEvents(getPen);
 </script>
 
 <template>
-  <div px-10px py-15px>
-    <div mb-4 text-xl font-bold>
-      图元设置
+  <div py-3>
+    <div mb-3 text-sm font-bold flex items-center gap-2>
+      <div i-lucide:hexagon text-accent text-base />
+      <span>{{ t('props.penTitle') }}</span>
     </div>
 
-    <a-form :model="form" auto-label-width label-align="left" size="small">
-      <a-form-item label="边框颜色" name="color">
+    <!-- 位置与尺寸 2x2 紧凑网格 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionLayout') }}
+    </div>
+    <div grid="~ cols-2 gap-2" mb-2>
+      <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
+        <template #prefix>
+          <span op50 text-11px font-mono>X</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
+        <template #prefix>
+          <span op50 text-11px font-mono>Y</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.width" size="mini" hide-button :min="1" @change="changeRect('width')">
+        <template #prefix>
+          <span op50 text-11px font-mono>W</span>
+        </template>
+      </a-input-number>
+      <a-input-number v-model="form.height" size="mini" hide-button :min="1" @change="changeRect('height')">
+        <template #prefix>
+          <span op50 text-11px font-mono>H</span>
+        </template>
+      </a-input-number>
+    </div>
+    <div mb-3>
+      <a-input-number v-model="form.rotate" size="mini" hide-button @change="changeValue('rotate')">
+        <template #prefix>
+          <span op50 text-11px>{{ t('props.rotate') }}</span>
+        </template>
+        <template #suffix>
+          <span op50 text-11px>°</span>
+        </template>
+      </a-input-number>
+    </div>
+
+    <a-divider class="!my-2.5" />
+
+    <!-- 外观样式 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionStyle') }}
+    </div>
+    <a-form :model="form" auto-label-width label-align="left" size="mini">
+      <a-form-item :label="t('props.borderColor')" name="color">
         <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
       </a-form-item>
 
-      <a-form-item label="背景" name="background">
+      <a-form-item :label="t('props.fillBg')" name="background">
         <ColorPicker v-model="form.background" hide-reset @change="changeValue('background')" />
       </a-form-item>
 
-      <a-form-item label="线条" name="dash">
+      <a-form-item :label="t('props.lineWidth')" name="lineWidth">
+        <a-input-number v-model="form.lineWidth" :min="0" :max="20" hide-button @change="changeValue('lineWidth')" />
+      </a-form-item>
+
+      <a-form-item :label="t('props.lineStyle')" name="dash">
         <a-select v-model="form.dash" @change="changeValue('dash')">
-          <a-option :key="0" :value="0" label="实线" />
-          <a-option :key="1" :value="1" label="虚线" />
+          <a-option :key="0" :value="0" :label="t('props.solid')" />
+          <a-option :key="1" :value="1" :label="t('props.dashed')" />
         </a-select>
       </a-form-item>
 
-      <a-form-item label="圆角" name="borderRadius">
+      <a-form-item :label="t('props.borderRadius')" name="borderRadius">
         <a-input-number
           v-model="form.borderRadius"
           :min="0"
           :max="1"
+          :step="0.05"
           hide-button
           @change="changeValue('borderRadius')"
         />
       </a-form-item>
 
-      <a-form-item label="不透明度" name="globalAlpha">
+      <a-form-item :label="t('props.opacity')" name="globalAlpha">
         <a-slider
           v-model="form.globalAlpha"
           :min="0"
@@ -159,8 +225,8 @@ onMounted(() => {
         />
       </a-form-item>
 
-      <a-form-item v-if="showAddBgImage" label="背景图片" name="image">
-        <a-avatar :size="100" shape="square" trigger-type="mask" border="1.5 [var(--color-neutral-5)] dashed">
+      <a-form-item v-if="showAddBgImage" :label="t('props.bgImage')" name="image">
+        <a-avatar :size="84" shape="square" trigger-type="mask" border="1.5 [var(--color-neutral-5)] dashed">
           <template #trigger-icon>
             <a-upload
               :auto-upload="false"
@@ -170,93 +236,91 @@ onMounted(() => {
               @before-upload="checkImageBeforeUpload"
             >
               <template #upload-button>
-                <IconCamera mr4 text-18px hover:text-primary />
+                <IconCamera mr3 text-16px hover:text-primary />
               </template>
             </a-upload>
-            <IconDelete text-18px hover:text-primary @click="removeBgImage" />
+            <IconDelete text-16px hover:text-primary @click="removeBgImage" />
           </template>
           <img v-show="form.image" :src="form.image" h-full w-full>
         </a-avatar>
       </a-form-item>
+    </a-form>
 
-      <a-divider />
+    <a-divider class="!my-2.5" />
 
-      <a-form-item label="X" name="x">
-        <a-input-number v-model="form.x" hide-button @change="changeRect('x')" />
+    <!-- 文本样式 -->
+    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      {{ t('props.sectionText') }}
+    </div>
+    <a-form :model="form" auto-label-width label-align="left" size="mini">
+      <a-form-item :label="t('props.textContent')" name="text">
+        <a-textarea v-model="form.text" :auto-size="{ minRows: 2, maxRows: 4 }" @change="changeValue('text')" />
       </a-form-item>
 
-      <a-form-item label="Y" name="y">
-        <a-input-number v-model="form.y" hide-button @change="changeRect('y')" />
-      </a-form-item>
-
-      <a-form-item label="宽" name="width">
-        <a-input-number v-model="form.width" hide-button @change="changeRect('width')" />
-      </a-form-item>
-
-      <a-form-item label="高" name="height">
-        <a-input-number v-model="form.height" hide-button @change="changeRect('height')" />
-      </a-form-item>
-
-      <a-divider />
-
-      <a-form-item label="文本内容" name="text">
-        <a-textarea v-model="form.text" @change="changeValue('text')" />
-      </a-form-item>
-
-      <a-form-item label="文本颜色" name="textColor">
+      <a-form-item :label="t('props.textColor')" name="textColor">
         <ColorPicker v-model="form.textColor" hide-reset @change="changeValue('textColor')" />
       </a-form-item>
 
-      <a-form-item label="文字字体" name="fontFamily">
+      <a-form-item :label="t('props.fontFamily')" name="fontFamily">
         <a-select v-model="form.fontFamily" @change="changeValue('fontFamily')">
-          <a-option key="normal" value="" label="默认" />
+          <a-option key="normal" value="" :label="t('props.defaultFont')" />
+          <a-option key="Inter" value="Inter" label="Inter" />
           <a-option key="微软雅黑" value="微软雅黑" label="微软雅黑" />
           <a-option key="宋体" value="宋体" label="宋体" />
           <a-option key="黑体" value="黑体" label="黑体" />
           <a-option key="楷体" value="楷体" label="楷体" />
-          <a-option key="fangsong" value="fangsong" label="仿宋" />
         </a-select>
       </a-form-item>
 
-      <a-form-item label="文字大小" name="fontSize">
-        <a-input-number v-model="form.fontSize" hide-button @change="changeValue('fontSize')">
+      <a-form-item :label="t('props.fontSize')" name="fontSize">
+        <a-input-number v-model="form.fontSize" :min="8" :max="120" hide-button @change="changeValue('fontSize')">
           <template #suffix>
             px
           </template>
         </a-input-number>
       </a-form-item>
 
-      <a-form-item label="加粗" name="fontWeight">
-        <a-select v-model="form.fontWeight" @change="changeValue('fontWeight')">
-          <a-option key="nornal" value="" label="正常" />
-          <a-option key="italic" value="bold" label="加粗" />
-        </a-select>
-      </a-form-item>
-
-      <a-form-item label="倾斜" name="fontStyle">
-        <a-select v-model="form.fontStyle" @change="changeValue('fontStyle')">
-          <a-option key="nornal" value="" label="正常" />
-          <a-option key="italic" value="italic" label="倾斜" />
-        </a-select>
-      </a-form-item>
-
-      <a-form-item label="文字水平" name="textAlign">
-        <a-select v-model="form.textAlign" @change="changeValue('textAlign')">
-          <a-option key="left" value="left" label="左对齐" />
-          <a-option key="center" value="center" label="居中" />
-          <a-option key="right" value="right" label="右对齐" />
-        </a-select>
-      </a-form-item>
-
-      <a-form-item label="文字垂直" name="textBaseline">
-        <a-select
-          v-model="form.textBaseline"
-          @change="changeValue('textBaseline')"
-        >
-          <a-option key="top" value="top" label="顶部对齐" />
-          <a-option key="middle" value="middle" label="居中" />
-          <a-option key="bottom" value="bottom" label="底部对齐" />
-        </a-select>
+      <!-- 字重 + 水平/垂直对齐图标按钮组 -->
+      <a-form-item :label="t('props.fontStyle')">
+        <div flex="~ col" gap-1.5 w-full>
+          <div flex items-center gap-1>
+            <button
+              type="button" icon-button-sm px-2 font-bold
+              :class="{ 'bg-primary/15! text-primary border-primary!': form.fontWeight === 'bold' }"
+              @click="toggleBold"
+            >
+              B
+            </button>
+            <button
+              type="button" icon-button-sm px-2 italic font-serif
+              :class="{ 'bg-primary/15! text-primary border-primary!': form.fontStyle === 'italic' }"
+              @click="toggleItalic"
+            >
+              I
+            </button>
+            <div w-1px h-14px bg="gray/30" mx-0.5 />
+            <button
+              v-for="item in ([['left', 'i-lucide:align-left'], ['center', 'i-lucide:align-center'], ['right', 'i-lucide:align-right']] as const)"
+              :key="item[0]"
+              type="button" icon-button-sm flex items-center justify-center
+              :class="{ 'bg-primary/15! text-primary border-primary!': form.textAlign === item[0] }"
+              @click="setTextAlign(item[0])"
+            >
+              <div :class="item[1]" />
+            </button>
+          </div>
+          <div flex items-center gap-1>
+            <button
+              v-for="item in ([['top', 'i-lucide:align-start-horizontal'], ['middle', 'i-lucide:align-center-horizontal'], ['bottom', 'i-lucide:align-end-horizontal']] as const)"
+              :key="item[0]"
+              type="button" icon-button-sm flex items-center justify-center
+              :class="{ 'bg-primary/15! text-primary border-primary!': form.textBaseline === item[0] }"
+              @click="setTextBaseline(item[0])"
+            >
+              <div :class="item[1]" />
+            </button>
+          </div>
+        </div>
       </a-form-item>
     </a-form>
   </div>

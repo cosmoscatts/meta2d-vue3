@@ -9,6 +9,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "test": "vitest run",
     "typecheck": "vue-tsc --noEmit",
     "preview": "vite preview"
   },

@@ -5,6 +5,8 @@ export function toggleDark() {
 }
 
 export function createArcoTheme() {
+  if (typeof document === 'undefined')
+    return;
   if (isDark.value)
     document.body.setAttribute('arco-theme', 'dark');
   else document.body.removeAttribute('arco-theme');

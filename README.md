@@ -2,6 +2,7 @@
 
 English | [简体中文](./README.zh-CN.md)
 
+[![CI](https://github.com/cosmoscatts/meta2d-vue3/actions/workflows/ci.yml/badge.svg)](https://github.com/cosmoscatts/meta2d-vue3/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)](https://www.typescriptlang.org/)
@@ -15,19 +16,23 @@ A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top o
 
 ## Features
 
-- **Rich Diagram & Equipment Libraries**
+- **Out-of-the-Box Templates & Multi-Diagram Workspace**
+  - Ships with built-in **SCADA Thermal Monitor**, **Workflow**, and **IoT Edge Telemetry Topology** templates—first-time visitors immediately see animated pipelines and live telemetry points.
+  - Local **Multi-Diagram Workspace** (`ProjectModal`) supporting create, switch, inline rename, duplicate, delete, thumbnail preview, dirty tracking, and debounced **Auto-Save**.
+- **Modern Resizable Studio UI & Bilingual i18n (EN / 中文)**
+  - Drag-resizable & collapsible left/right sidebars, floating **Canvas Zoom Bar**, live **Editor Status Bar** (element count, selection count, cursor coordinates, auto-save & telemetry status indicators), and Light/Dark theme switching.
+  - Built-in **English / Chinese UI switching** with browser language auto-detection and OS-aware keyboard shortcuts (`⌘` on macOS / `Ctrl` on Windows/Linux, plus a `?` shortcut cheatsheet modal).
+- **Rich Libraries, Search & Layers Outline**
   - Built-in registration for Flow, Activity, Class, Sequence, Fault Tree Analysis (FTA), Form, ECharts, and Le5le Charts libraries (`@meta2d/*`).
-  - Categorized sidebar with **Basic Shapes** (with search/filter), **Equipment Library** (industrial SVG assets), and **Custom User Components** ("Save as Component" to `localStorage`).
-- **Full-Featured 2D Canvas Editor**
-  - Complete toolbar: Undo/Redo, Text, Pen (Bezier), Freehand Pencil, Connectors & Line Styles, Start/End Arrows, Anchor Mode, Mini-Map, Magnifier, Auto-Layout, Zoom/Fit View, and Live Preview Mode.
-  - Context menu with Z-index layering, Node/Canvas Locking, Grouping/Ungrouping, and Cut/Copy/Paste.
-- **Context-Aware Property Inspector**
-  - Dedicated property panels that automatically adapt to the current selection: Canvas/File, Generic Pen, Industrial Equipment (with batch measurement-point generation), Data Point, and Connector Line.
-- **Import, Export & Persistence**
-  - Save/restore diagrams locally, import/export standard Meta2d JSON files, upload custom images onto the canvas, and export diagrams as **PNG** or **SVG**.
-- **Real-Time Telemetry & Data Source Binding**
-  - Built-in **Communication Panel** (`PropsCommunication`) supporting **WebSocket**, **MQTT**, and **HTTP Polling** (GET/POST) directly from the canvas inspector, persisted with diagram JSON.
-  - Unified `socketFn` dispatcher (`useMeta2dCommunication`) that automatically updates both custom measurement points (`setPointData`) and native Meta2d bindings (`setValue` / `setDatas`), plus Light/Dark theme switching.
+  - Sidebar with real-time **Shape Search**, persistent **Equipment Library** (industrial SVG assets + custom uploads), **Custom Components**, and a **Layers Outline Tree** (select, focus, show/hide, lock/unlock, delete).
+- **Compact Context-Aware Inspector & Multi-Select Alignment**
+  - Figma-inspired compact panels adapting automatically to Canvas, Generic Shape (with rotation, stroke width, segmented typography toggles), Connector Line (with curve type, arrows, text & flow animation), Equipment, Telemetry Point, and **Multi-Select Alignment / Distribution** (`left/center/right/top/middle/bottom`, even spacing, same size, batch styling).
+- **Real-Time SCADA Telemetry, Threshold Alerts & Payload Debugger**
+  - Built-in **Communication Panel** (`PropsCommunication`) supporting **WebSocket**, **MQTT**, and **HTTP Polling** (GET/POST), persisted with diagram JSON.
+  - **Threshold Alert Rules** on telemetry points (`min` / `max` bounds) that automatically highlight breaching values and status indicators in real time.
+  - Fullscreen **Live SCADA Preview** with play/stop mock feed, adjustable refresh interval, floating active-alert banner, and an interactive **JSON Payload Debugger**.
+- **Drag-and-Drop Import & Multi-Format Export**
+  - Drag `.json` diagrams or image files directly onto the canvas to import; export as **JSON**, **PNG**, or **SVG**.
 
 ---
 
@@ -36,7 +41,7 @@ A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top o
 - **Core**: [Vue 3](https://vuejs.org/), [TypeScript](https://www.typescriptlang.org/), [Vite 6](https://vitejs.dev/)
 - **2D Engine**: [@meta2d/core](https://github.com/le5le-com/meta2d.js) and official Meta2d diagram plugins
 - **UI & Styling**: [Arco Design Vue](https://arco.design/vue), [UnoCSS](https://unocss.dev/), [VueUse](https://vueuse.org/)
-- **Tooling**: `unplugin-auto-import`, `unplugin-vue-components`, `unplugin-icons`, `@antfu/eslint-config`
+- **Quality & Testing**: [Vitest](https://vitest.dev/), `@antfu/eslint-config`, GitHub Actions CI & Pages deployment
 
 ---
 
@@ -46,17 +51,24 @@ A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top o
 src/
 ├── assets/               # Industrial equipment SVG assets
 ├── components/
-│   ├── graphics/         # Graphics filtering & search
-│   ├── props/            # Context-aware property panels (File, Pen, Equip, Point, Line)
+│   ├── graphics/         # Graphics library management filter
+│   ├── modals/           # Template gallery, local projects manager & shortcuts modal
+│   ├── props/            # Context-aware inspectors (File, Multi, Pen, Equip, Point, Line, Communication)
 │   ├── toolbar/          # Modular canvas toolbar controls & file I/O
-│   ├── ContextMenu.vue   # Canvas & node right-click actions
-│   ├── SideBar.vue       # Shapes, equipment library, and user components
+│   ├── CanvasZoomBar.vue # Floating canvas zoom & viewport controls
+│   ├── ContextMenu.vue   # OS-aware canvas & node right-click menu
+│   ├── Footer.vue        # Live editor status bar
+│   ├── Layers.vue        # Canvas elements outline tree
+│   ├── SideBar.vue       # Shapes, equipment library, custom components & layers
 │   ├── View.vue          # Main Meta2d canvas container
-│   └── Preview.vue       # Fullscreen / read-only preview mode
+│   └── Preview.vue       # Fullscreen SCADA runtime preview & payload debugger
 ├── composables/
-│   └── meta2d/           # Modular Meta2d composables (register, selection, drag, mqtt, scale, etc.)
+│   ├── i18n.ts           # Lightweight reactive ZH/EN localization
+│   └── meta2d/           # Modular composables (projects, alerts, communication, shortcuts, selection, etc.)
 └── const/
-    └── graphics/         # Built-in shape, equipment, and diagram definitions
+    ├── graphics/         # Built-in shape, equipment, and diagram definitions
+    └── templates.ts      # Built-in SCADA, flowchart, and IoT topology templates
+tests/                    # Vitest unit tests
 ```
 
 ---
@@ -85,6 +97,9 @@ pnpm dev
 ### Build & Quality Checks
 
 ```bash
+# Unit tests
+pnpm test
+
 # Type check
 pnpm typecheck
 

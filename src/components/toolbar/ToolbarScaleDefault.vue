@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n();
 function scaleDefault() {
   meta2d.scale(1);
   meta2d.centerView();
@@ -6,10 +7,9 @@ function scaleDefault() {
 </script>
 
 <template>
-  <a-tooltip content="恢复默认缩放">
-    <div
-      i-mingcute-refresh-2-line cursor-pointer text-lg op50 hover:op75
-      @click="scaleDefault"
-    />
+  <a-tooltip :content="t('toolbar.scaleDefault')">
+    <button type="button" class="toolbar-btn" @click="scaleDefault">
+      <div i-lucide:rotate-ccw w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

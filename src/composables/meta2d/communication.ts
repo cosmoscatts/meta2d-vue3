@@ -31,36 +31,37 @@ function parseJsonRecord(raw: string): Record<string, any> | undefined {
 }
 
 /**
- * 为 Meta2d 实例绑定统一通信回调：
- * - 命中自定义测点（`${id}__value` / `${id}__time`）时自动调用 `setPointData` 更新数值与时间
- * - 其余标准 Meta2d 消息（`{ id, text, ... }` 或 `{ dataId, value }`）透传给核心库默认逻辑处理
+ * 统一遥测消息分发器：
+ * - 命中自定义测点（`${id}__value` / `${id}__time`）时自动调用 `setPointData` 更新数值、时间与越限告警
+ * - 透传原始 value 给 setPointData 进行严格数值校验（防止 "offline" 等异常值被误判为正常）
+ * - 其余标准 Meta2d 消息（`{ id, text, ... }` 或 `{ dataId, value }`）返回供核心库默认逻辑处理
  */
-export function bindSocketHandler(instance: Meta2d = meta2d) {
-  if (!instance)
-    return;
+export function dispatchTelemetryPayload(
+  message: string | Record<string, any> | Record<string, any>[],
+  instance: Meta2d = meta2d,
+) {
+  let parsed: any;
+  try {
+    parsed = typeof message === 'string' ? JSON.parse(message) : message;
+  }
+  catch {
+    return true;
+  }
 
-  instance.socketFn = (message: string) => {
-    let parsed: any;
-    try {
-      parsed = typeof message === 'string' ? JSON.parse(message) : message;
-    }
-    catch {
-      return true;
-    }
+  if (!parsed)
+    return false;
 
-    if (!parsed)
-      return false;
+  const items = Array.isArray(parsed) ? parsed : [parsed];
+  const passthrough: any[] = [];
+  const now = dayjs().format('YY-MM-DD HH:mm:ss');
 
-    const items = Array.isArray(parsed) ? parsed : [parsed];
-    const passthrough: any[] = [];
-    const now = dayjs().format('YY-MM-DD HH:mm:ss');
-
+  runAsTelemetry(() => {
     for (const item of items) {
       if (item && typeof item === 'object' && item.id && item.value !== undefined) {
         const handled = setPointData(
           {
             id: String(item.id),
-            value: Number(item.value),
+            value: item.value,
             time: item.time ? String(item.time) : now,
           },
           instance,
@@ -72,12 +73,22 @@ export function bindSocketHandler(instance: Meta2d = meta2d) {
         passthrough.push(item);
       }
     }
+  });
 
-    if (!passthrough.length)
-      return false;
+  if (!passthrough.length)
+    return false;
 
-    return passthrough.length === 1 ? passthrough[0] : passthrough;
-  };
+  return passthrough.length === 1 ? passthrough[0] : passthrough;
+}
+
+/**
+ * 为 Meta2d 实例绑定统一通信回调
+ */
+export function bindSocketHandler(instance: Meta2d = meta2d) {
+  if (!instance)
+    return;
+
+  instance.socketFn = (message: string) => dispatchTelemetryPayload(message, instance);
 }
 
 const wsConnected = ref(false);
@@ -85,6 +96,9 @@ const mqttConnected = ref(false);
 const httpConnected = ref(false);
 
 export function useMeta2dCommunication() {
+  const { t } = useI18n();
+  const { markDirty } = useProjects();
+
   const wsForm = reactive<WebsocketConfig>({
     url: '',
     protocols: '',
@@ -151,7 +165,7 @@ export function useMeta2dCommunication() {
   function connectWebsocket() {
     const url = wsForm.url.trim();
     if (!url) {
-      Message.warning('请输入 WebSocket 地址');
+      Message.warning(t('comm.wsUrlRequired'));
       return;
     }
 
@@ -166,7 +180,8 @@ export function useMeta2dCommunication() {
     bindSocketHandler(meta2d);
     meta2d.connectWebsocket(url);
     wsConnected.value = true;
-    Message.success('WebSocket 配置已保存并发起连接');
+    markDirty();
+    Message.success(t('comm.wsConnected'));
   }
 
   function disconnectWebsocket() {
@@ -174,20 +189,21 @@ export function useMeta2dCommunication() {
     meta2d.store.data.websocket = '';
     meta2d.store.data.websocketProtocols = undefined;
     wsConnected.value = false;
-    Message.info('WebSocket 已断开');
+    markDirty();
+    Message.info(t('comm.wsDisconnected'));
   }
 
   function connectMqtt() {
     const url = mqttForm.url.trim();
     if (!url) {
-      Message.warning('请输入 MQTT Broker 地址');
+      Message.warning(t('comm.mqttUrlRequired'));
       return;
     }
 
     const hasUser = Boolean(mqttForm.username.trim());
     const hasPass = Boolean(mqttForm.password.trim());
     if (hasUser !== hasPass) {
-      Message.warning('MQTT 用户名和密码需同时填写或同时留空');
+      Message.warning(t('comm.mqttAuthPair'));
       return;
     }
 
@@ -203,7 +219,8 @@ export function useMeta2dCommunication() {
       },
     });
     mqttConnected.value = true;
-    Message.success('MQTT 配置已保存并发起连接');
+    markDirty();
+    Message.success(t('comm.mqttConnected'));
   }
 
   function disconnectMqtt() {
@@ -211,13 +228,14 @@ export function useMeta2dCommunication() {
     meta2d.store.data.mqtt = '';
     meta2d.store.data.mqttTopics = '';
     mqttConnected.value = false;
-    Message.info('MQTT 已断开');
+    markDirty();
+    Message.info(t('comm.mqttDisconnected'));
   }
 
   function connectHttp() {
     const url = httpForm.url.trim();
     if (!url) {
-      Message.warning('请输入 HTTP 接口地址');
+      Message.warning(t('comm.httpUrlRequired'));
       return;
     }
 
@@ -227,7 +245,7 @@ export function useMeta2dCommunication() {
       parsedHeaders = parseJsonRecord(httpForm.headers);
     }
     catch {
-      Message.error('HTTP Headers 必须是合法的 JSON 对象');
+      Message.error(t('comm.httpHeadersInvalid'));
       return;
     }
 
@@ -236,7 +254,7 @@ export function useMeta2dCommunication() {
         parsedBody = parseJsonRecord(httpForm.body);
       }
       catch {
-        Message.error('HTTP Body 必须是合法的 JSON 对象');
+        Message.error(t('comm.httpBodyInvalid'));
         return;
       }
     }
@@ -253,7 +271,8 @@ export function useMeta2dCommunication() {
     bindSocketHandler(meta2d);
     meta2d.connectHttp();
     httpConnected.value = true;
-    Message.success('HTTP 轮询配置已保存并启动');
+    markDirty();
+    Message.success(t('comm.httpConnected'));
   }
 
   function disconnectHttp() {
@@ -261,7 +280,8 @@ export function useMeta2dCommunication() {
     meta2d.store.data.https = undefined;
     meta2d.store.data.http = undefined;
     httpConnected.value = false;
-    Message.info('HTTP 轮询已停止');
+    markDirty();
+    Message.info(t('comm.httpDisconnected'));
   }
 
   return {

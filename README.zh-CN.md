@@ -2,6 +2,7 @@
 
 [English](./README.md) | 简体中文
 
+[![CI](https://github.com/cosmoscatts/meta2d-vue3/actions/workflows/ci.yml/badge.svg)](https://github.com/cosmoscatts/meta2d-vue3/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)](https://www.typescriptlang.org/)
@@ -15,19 +16,23 @@
 
 ## 核心特性
 
-- **丰富的图形库与工业设备图库**
-  - 内置注册流程图、活动图、类图、时序图、故障树（FTA）、表单、ECharts 与 Le5le Charts 等官方 `@meta2d/*` 扩展库。
-  - 左侧面板支持 **基本图元**（含筛选搜索）、**设备图库**（工业 SVG 设备资源）与 **我的组件**（支持将选中画布内容一键“另存为组件”并持久化到本地）。
-- **完整的 2D 画布编辑能力**
-  - 模块化工具栏：撤销/重做、文本、钢笔（贝塞尔曲线）、铅笔（自由绘制）、连线与线型切换、起止箭头、锚点模式、鹰眼小地图、放大镜、自动排版、缩放复位/居中自适应与实时预览模式。
-  - 完整右键菜单：置顶/置底/上下图层、图元与整图锁定/解锁、组合/取消组合、剪切/复制/粘贴与删除。
-- **上下文感知的属性配置面板**
-  - 根据当前选中状态自动切换对应属性面板：图纸属性、通用图元、工业设备（支持自动批量生成测点）、测点属性与连线属性。
-- **多格式导入导出与本地持久化**
-  - 支持图纸本地缓存保存、新建/导入/导出 JSON 图纸数据、本地图片上传插入，以及导出为 **PNG** 和 **SVG**。
-- **实时数据通信与数据源绑定**
-  - 画布属性面板内置 **通信配置**（`PropsCommunication`），支持可视化配置并启停 **WebSocket**、**MQTT** 与 **HTTP 轮询（GET/POST）**，配置随图纸 JSON 一同持久化。
-  - 统一 `socketFn` 消息分发（`useMeta2dCommunication`），自动兼容自定义测点更新（`setPointData`）与 Meta2d 原生数据绑定（`setValue` / `setDatas`），并支持亮色/暗色主题切换。
+- **开箱即用模板中心与多图纸工作空间**
+  - 内置 **工业热电 SCADA 监控**、**智能产线流程图**、**IoT 边缘采集拓扑** 三套示例模板，首次打开即展示带管道流动画与实时测点的工业组态大屏。
+  - 支持本地 **多图纸管理**（新建、切换、重命名、复制、删除、缩略图预览）、未保存状态追踪与防抖 **自动保存**。
+- **现代化工作台 UI 与中英文国际化（中 / EN）**
+  - 支持左右侧边栏 **拖拽调宽与一键折叠**、画布右下角 **浮动缩放条**、实时 **底部状态栏**（图元计数、已选数、画布坐标、自动保存与通信状态指示灯）及亮/暗主题切换。
+  - 支持一键切换 **中/英文界面**（默认跟随浏览器语言），内置跨平台快捷键体系（自动识别 macOS `⌘` / Windows `Ctrl`）及 `?` 快捷键速查面板。
+- **图元实时搜索、持久化图库与图层大纲树**
+  - 内置流程图、活动图、类图、时序图、故障树（FTA）、表单、ECharts 与 Le5le Charts 等官方 `@meta2d/*` 扩展库，支持关键词即时搜索。
+  - 左侧面板集成 **设备图库**（自定义上传持久化）、**我的组件** 与 **图层大纲树**（快速选中、双击定位、显隐切换、锁定解锁与删除）。
+- **紧凑型属性面板与多选对齐分布**
+  - Figma 风格 2×2 紧凑布局与分段图标按钮，根据选中对象自动切换：图纸属性、通用图元（支持旋转角度与边框线宽）、连线（支持单线线型、起止箭头、文字与流动动画）、设备、测点及 **多选排版面板**（六向对齐、水平/垂直等距分布、等宽等高、批量改色与一键组合）。
+- **SCADA 实时通信、阈值告警与预览调试台**
+  - 内置 **WebSocket**、**MQTT**、**HTTP 轮询（GET/POST）** 通信配置，统一 `socketFn` 分发兼容自定义测点与 Meta2d 原生数据更新。
+  - 测点支持 **高/低限阈值告警规则**，实时数值越限时自动变色告警并在预览大屏顶部浮层展示告警列表。
+  - 全屏预览模式提供 **可启停/调频的模拟数据流** 与 **手动 JSON 遥测注入调试台**，无真实后端也能直接调试数据联动。
+- **拖放导入与多格式导出**
+  - 支持直接拖拽 `.json` 图纸或图片文件到画布自动导入，并支持导出为 **JSON**、**PNG** 与 **SVG**。
 
 ---
 
@@ -36,7 +41,7 @@
 - **核心框架**：[Vue 3](https://vuejs.org/)、[TypeScript](https://www.typescriptlang.org/)、[Vite 6](https://vitejs.dev/)
 - **2D 渲染引擎**：[@meta2d/core](https://github.com/le5le-com/meta2d.js) 及系列官方图形插件
 - **UI 与样式**：[Arco Design Vue](https://arco.design/vue)、[UnoCSS](https://unocss.dev/)、[VueUse](https://vueuse.org/)
-- **工程化工具**：`unplugin-auto-import`、`unplugin-vue-components`、`unplugin-icons`、`@antfu/eslint-config`
+- **测试与工程化**：[Vitest](https://vitest.dev/)、`@antfu/eslint-config`、GitHub Actions CI & Pages 自动部署
 
 ---
 
@@ -46,17 +51,24 @@
 src/
 ├── assets/               # 工业设备 SVG 图标资源
 ├── components/
-│   ├── graphics/         # 图元筛选与过滤组件
-│   ├── props/            # 属性配置面板（图纸 / 图元 / 设备 / 测点 / 连线）
-│   ├── toolbar/          # 模块化画布工具栏与文件导入导出
-│   ├── ContextMenu.vue   # 画布与图元右键菜单
-│   ├── SideBar.vue       # 基本图元、设备图库与自定义组件面板
+│   ├── graphics/         # 图元分类管理弹窗
+│   ├── modals/           # 模板中心、本地图纸管理与快捷键速查弹窗
+│   ├── props/            # 属性面板（图纸 / 多选 / 图元 / 设备 / 测点 / 连线 / 通信）
+│   ├── toolbar/          # 模块化工具栏与文件导入导出
+│   ├── CanvasZoomBar.vue # 画布右下角浮动缩放与视图控制条
+│   ├── ContextMenu.vue   # 跨平台右键菜单
+│   ├── Footer.vue        # 编辑器底部实时状态栏
+│   ├── Layers.vue        # 画布图层大纲树
+│   ├── SideBar.vue       # 图元、设备、组件与图层侧边栏
 │   ├── View.vue          # Meta2d 主画布容器
-│   └── Preview.vue       # 只读预览模式
+│   └── Preview.vue       # 全屏实时监控预览与遥测数据调试台
 ├── composables/
-│   └── meta2d/           # Meta2d 核心逻辑复用（注册、选中、拖拽、MQTT、缩放等）
+│   ├── i18n.ts           # 轻量级响应式双语国际化
+│   └── meta2d/           # 核心 composables（多图纸、告警、通信、快捷键、选区等）
 └── const/
-    └── graphics/         # 内置图元、设备与各类图形定义
+    ├── graphics/         # 内置图元、设备与各类图形定义
+    └── templates.ts      # 内置工业 SCADA、流程图与 IoT 拓扑模板
+tests/                    # Vitest 单元测试
 ```
 
 ---
@@ -85,6 +97,9 @@ pnpm dev
 ### 构建与检查
 
 ```bash
+# 单元测试
+pnpm test
+
 # TypeScript 类型检查
 pnpm typecheck
 

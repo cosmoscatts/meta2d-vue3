@@ -1,11 +1,14 @@
 <script setup lang="ts">
+const { t } = useI18n();
 function undo() {
   meta2d.undo();
 }
 </script>
 
 <template>
-  <a-tooltip content="撤销">
-    <div i-ion-ios-undo cursor-pointer text-lg op50 hover:op75 @click="undo" />
+  <a-tooltip :content="`${t('toolbar.undo')} (${modKeyLabel}+Z)`">
+    <button type="button" class="toolbar-btn" @click="undo">
+      <div i-lucide:undo-2 w-15px h-15px />
+    </button>
   </a-tooltip>
 </template>

@@ -25,7 +25,7 @@ export const signalInfoMap = {
   },
   T: {
     nameText: '温度',
-    valueText: '测点值（°C）',
+    valueText: '测点值（℃）',
   },
 } as any;
 
@@ -83,6 +83,12 @@ export function createBaseCombinePoint(
       height: 100,
       name: parentName,
       children: [s1, s2, s3, s4, s5, s6, s7],
+      anchors: [
+        { id: s8(), x: 0.5, y: 0 },
+        { id: s8(), x: 1, y: 0.5 },
+        { id: s8(), x: 0.5, y: 1 },
+        { id: s8(), x: 0, y: 0.5 },
+      ],
     },
     {
       id: s1,
@@ -100,6 +106,7 @@ export function createBaseCombinePoint(
       height: 1,
       name: 'rectangle',
       disableInput: true,
+      disableAnchor: true,
       borderRadius: 0.05,
       background: '#FFB65D',
       globalAlpha: 0.75,
@@ -192,10 +199,10 @@ export function createBaseCombinePoint(
       disableAnchor: true,
     },
     {
-      x: 0.15,
-      y: 0.325,
-      width: 0.1,
-      height: 0.1,
+      x: 0.16,
+      y: 0.33,
+      width: 0.075,
+      height: 0.09,
       id: s7,
       tags: [createTag('signalBackground')],
       name: 'circle',
@@ -218,28 +225,28 @@ export const point = {
   list: [
     {
       name: '加速度',
-      icon: 'i-fluent:fast-acceleration-20-regular',
+      icon: 'i-lucide:gauge',
       id: s8(),
       point: true,
       data: createBaseCombinePoint('测点名称', signalInfoMap.A.nameText, signalInfoMap.A.valueText, '时间'),
     },
     {
       name: '速度',
-      icon: 'i-fluent:top-speed-20-regular',
+      icon: 'i-lucide:wind',
       id: s8(),
       point: true,
       data: createBaseCombinePoint('测点名称', signalInfoMap.V.nameText, signalInfoMap.V.valueText, '时间'),
     },
     {
       name: '位移',
-      icon: 'i-fluent:location-ripple-16-regular',
+      icon: 'i-lucide:waves',
       id: s8(),
       point: true,
       data: createBaseCombinePoint('测点名称', signalInfoMap.D.nameText, signalInfoMap.D.valueText, '时间'),
     },
     {
       name: '温度',
-      icon: 'i-fluent:temperature-16-regular',
+      icon: 'i-lucide:thermometer',
       id: s8(),
       point: true,
       data: createBaseCombinePoint('测点名称', signalInfoMap.T.nameText, signalInfoMap.T.valueText, '时间'),
