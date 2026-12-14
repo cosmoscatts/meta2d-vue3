@@ -1,9 +1,9 @@
 {
   "name": "meta2d-vue3",
   "type": "module",
-  "version": "0.2.0",
-  "license": "MIT",
+  "version": "0.3.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "vite --port=7777 --open",
     "build": "vite build",
