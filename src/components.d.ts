@@ -17,6 +17,7 @@ declare module 'vue' {
     ListEquip: typeof import('./components/ListEquip.vue')['default']
     Preview: typeof import('./components/Preview.vue')['default']
     Props: typeof import('./components/props/Props.vue')['default']
+    PropsCommunication: typeof import('./components/props/PropsCommunication.vue')['default']
     PropsEquip: typeof import('./components/props/PropsEquip.vue')['default']
     PropsEquipAutoCreatePoints: typeof import('./components/props/PropsEquipAutoCreatePoints.vue')['default']
     PropsFile: typeof import('./components/props/PropsFile.vue')['default']

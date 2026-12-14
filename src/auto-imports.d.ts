@@ -25,6 +25,7 @@ declare global {
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const autoResetRef: typeof import('@vueuse/core')['autoResetRef']
   const bindMeta2dActive: typeof import('./composables/meta2d/active')['bindMeta2dActive']
+  const bindSocketHandler: typeof import('./composables/meta2d/communication')['bindSocketHandler']
   const checkImageBeforeUpload: typeof import('./composables/file')['checkImageBeforeUpload']
   const colors: typeof import('./composables/theme')['colors']
   const commonGraphicsDataMap: typeof import('./composables/meta2d/graphics')['commonGraphicsDataMap']
@@ -262,6 +263,7 @@ declare global {
   const useMediaQuery: typeof import('@vueuse/core')['useMediaQuery']
   const useMemoize: typeof import('@vueuse/core')['useMemoize']
   const useMemory: typeof import('@vueuse/core')['useMemory']
+  const useMeta2dCommunication: typeof import('./composables/meta2d/communication')['useMeta2dCommunication']
   const useMeta2dMqtt: typeof import('./composables/meta2d/mqtt')['useMeta2dMqtt']
   const useMeta2dSelection: typeof import('./composables/meta2d/selection')['useMeta2dSelection']
   const useModel: typeof import('vue')['useModel']
@@ -373,6 +375,9 @@ declare global {
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
+  export type { WebsocketConfig, MqttConfig, HttpConfig } from './composables/meta2d/communication'
+  import('./composables/meta2d/communication')
+  // @ts-ignore
   export type { SelectionMode, Selections } from './composables/meta2d/selection'
   import('./composables/meta2d/selection')
   // @ts-ignore
@@ -399,6 +404,7 @@ declare module 'vue' {
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly autoResetRef: UnwrapRef<typeof import('@vueuse/core')['autoResetRef']>
     readonly bindMeta2dActive: UnwrapRef<typeof import('./composables/meta2d/active')['bindMeta2dActive']>
+    readonly bindSocketHandler: UnwrapRef<typeof import('./composables/meta2d/communication')['bindSocketHandler']>
     readonly checkImageBeforeUpload: UnwrapRef<typeof import('./composables/file')['checkImageBeforeUpload']>
     readonly colors: UnwrapRef<typeof import('./composables/theme')['colors']>
     readonly commonGraphicsDataMap: UnwrapRef<typeof import('./composables/meta2d/graphics')['commonGraphicsDataMap']>
@@ -609,6 +615,7 @@ declare module 'vue' {
     readonly useMediaQuery: UnwrapRef<typeof import('@vueuse/core')['useMediaQuery']>
     readonly useMemoize: UnwrapRef<typeof import('@vueuse/core')['useMemoize']>
     readonly useMemory: UnwrapRef<typeof import('@vueuse/core')['useMemory']>
+    readonly useMeta2dCommunication: UnwrapRef<typeof import('./composables/meta2d/communication')['useMeta2dCommunication']>
     readonly useMeta2dMqtt: UnwrapRef<typeof import('./composables/meta2d/mqtt')['useMeta2dMqtt']>
     readonly useMeta2dSelection: UnwrapRef<typeof import('./composables/meta2d/selection')['useMeta2dSelection']>
     readonly useModel: UnwrapRef<typeof import('vue')['useModel']>

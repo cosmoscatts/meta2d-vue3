@@ -25,8 +25,9 @@
   - 根据当前选中状态自动切换对应属性面板：图纸属性、通用图元、工业设备（支持自动批量生成测点）、测点属性与连线属性。
 - **多格式导入导出与本地持久化**
   - 支持图纸本地缓存保存、新建/导入/导出 JSON 图纸数据、本地图片上传插入，以及导出为 **PNG** 和 **SVG**。
-- **实时数据通信与主题适配**
-  - 内置 **MQTT** 连接封装（`useMeta2dMqtt`）与自定义 `socketFn` 数据解析钩子、测点数据更新工具（`setPointData`），并支持亮色/暗色主题切换。
+- **实时数据通信与数据源绑定**
+  - 画布属性面板内置 **通信配置**（`PropsCommunication`），支持可视化配置并启停 **WebSocket**、**MQTT** 与 **HTTP 轮询（GET/POST）**，配置随图纸 JSON 一同持久化。
+  - 统一 `socketFn` 消息分发（`useMeta2dCommunication`），自动兼容自定义测点更新（`setPointData`）与 Meta2d 原生数据绑定（`setValue` / `setDatas`），并支持亮色/暗色主题切换。
 
 ---
 

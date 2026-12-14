@@ -25,8 +25,9 @@ A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top o
   - Dedicated property panels that automatically adapt to the current selection: Canvas/File, Generic Pen, Industrial Equipment (with batch measurement-point generation), Data Point, and Connector Line.
 - **Import, Export & Persistence**
   - Save/restore diagrams locally, import/export standard Meta2d JSON files, upload custom images onto the canvas, and export diagrams as **PNG** or **SVG**.
-- **Real-Time Telemetry Ready**
-  - Includes composable hooks for **MQTT** connectivity (`useMeta2dMqtt`) with custom `socketFn` message handling and data-point binding utilities (`setPointData`), plus Light/Dark theme switching.
+- **Real-Time Telemetry & Data Source Binding**
+  - Built-in **Communication Panel** (`PropsCommunication`) supporting **WebSocket**, **MQTT**, and **HTTP Polling** (GET/POST) directly from the canvas inspector, persisted with diagram JSON.
+  - Unified `socketFn` dispatcher (`useMeta2dCommunication`) that automatically updates both custom measurement points (`setPointData`) and native Meta2d bindings (`setValue` / `setDatas`), plus Light/Dark theme switching.
 
 ---
 

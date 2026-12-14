@@ -99,51 +99,55 @@ function onChangeOptions() {
 </script>
 
 <template>
-  <div px-10px py-15px>
-    <div mb-4 text-xl font-bold>
-      图纸设置
-    </div>
+  <div px-10px py-10px>
+    <a-tabs default-active-key="canvas" size="small">
+      <a-tab-pane key="canvas" title="图纸设置">
+        <a-form :model="form" label-align="left" auto-label-width>
+          <a-form-item label="网格" name="grid">
+            <a-switch v-model="form.grid" @change="onChangeOptions" />
+          </a-form-item>
 
-    <a-form :model="form" label-align="left" auto-label-width>
-      <a-form-item label="网格" name="grid">
-        <a-switch v-model="form.grid" @change="onChangeOptions" />
-      </a-form-item>
+          <a-form-item label="网格大小" name="gridSize">
+            <a-input-number v-model="form.gridSize" hide-button w-100px @change="onChangeOptions" />
+          </a-form-item>
 
-      <a-form-item label="网格大小" name="gridSize">
-        <a-input-number v-model="form.gridSize" hide-button w-100px @change="onChangeOptions" />
-      </a-form-item>
+          <a-form-item label="网格颜色" name="gridColor">
+            <ColorPicker v-model="form.gridColor" @change="onChangeOptions" @reset="form.gridColor = getDefaultGridColor().toUpperCase()" />
+          </a-form-item>
 
-      <a-form-item label="网格颜色" name="gridColor">
-        <ColorPicker v-model="form.gridColor" @change="onChangeOptions" @reset="form.gridColor = getDefaultGridColor().toUpperCase()" />
-      </a-form-item>
+          <a-divider />
 
-      <a-divider />
+          <a-form-item label="标尺" name="rule">
+            <a-switch v-model="form.rule" @change="onChangeOptions" />
+          </a-form-item>
 
-      <a-form-item label="标尺" name="rule">
-        <a-switch v-model="form.rule" @change="onChangeOptions" />
-      </a-form-item>
+          <a-form-item label="标尺颜色" name="ruleColor">
+            <ColorPicker v-model="form.ruleColor" @change="onChangeOptions" @reset="form.ruleColor = getDefaultRuleColor().toUpperCase()" />
+          </a-form-item>
 
-      <a-form-item label="标尺颜色" name="ruleColor">
-        <ColorPicker v-model="form.ruleColor" @change="onChangeOptions" @reset="form.ruleColor = getDefaultRuleColor().toUpperCase()" />
-      </a-form-item>
+          <a-form-item label="图纸缩放" name="disableScale">
+            <a-switch v-model="form.disableScale" :checked-value="false" :unchecked-value="true" @change="onChangeOptions" />
+          </a-form-item>
 
-      <a-form-item label="图纸缩放" name="disableScale">
-        <a-switch v-model="form.disableScale" :checked-value="false" :unchecked-value="true" @change="onChangeOptions" />
-      </a-form-item>
+          <a-divider />
 
-      <a-divider />
+          <a-form-item label="背景颜色" name="background">
+            <ColorPicker v-model="form.background" @change="onChangeBackground" @reset="form.background = getDefaultBackgroundColor().toUpperCase()" />
+          </a-form-item>
 
-      <a-form-item label="背景颜色" name="background">
-        <ColorPicker v-model="form.background" @change="onChangeBackground" @reset="form.background = getDefaultBackgroundColor().toUpperCase()" />
-      </a-form-item>
+          <a-form-item label="选中颜色" name="activeColor">
+            <ColorPicker v-model="form.activeColor" @change="onChangeOptions" @reset="form.activeColor = '#722ED1'.toUpperCase()" />
+          </a-form-item>
 
-      <a-form-item label="选中颜色" name="activeColor">
-        <ColorPicker v-model="form.activeColor" @change="onChangeOptions" @reset="form.activeColor = '#722ED1'.toUpperCase()" />
-      </a-form-item>
+          <a-form-item label="悬浮颜色" name="hoverColor">
+            <ColorPicker v-model="form.hoverColor" @change="onChangeOptions" @reset="form.hoverColor = '#A871E3'.toUpperCase()" />
+          </a-form-item>
+        </a-form>
+      </a-tab-pane>
 
-      <a-form-item label="悬浮颜色" name="hoverColor">
-        <ColorPicker v-model="form.hoverColor" @change="onChangeOptions" @reset="form.hoverColor = '#A871E3'.toUpperCase()" />
-      </a-form-item>
-    </a-form>
+      <a-tab-pane key="comm" title="通信配置">
+        <PropsCommunication />
+      </a-tab-pane>
+    </a-tabs>
   </div>
 </template>

@@ -16,6 +16,7 @@ onMounted(() => {
   // eslint-disable-next-line no-new
   new Meta2d('meta2d', { ...getDefaultOptions(), disableScale: snapshotDisableScale.value });
   registerMeta2dPlugins();
+  bindSocketHandler(meta2d);
   loadMeta2dData();
   bindMeta2dActive();
   listenDarkModeChange();
