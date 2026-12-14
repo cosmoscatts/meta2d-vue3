@@ -6,6 +6,14 @@ import { getDefaultOptions } from '~/const';
 const visible = defineModel<boolean>('visible');
 
 let previewMeta2d: Meta2d | null = null;
+let initTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearInitTimer() {
+  if (!initTimer)
+    return;
+  clearTimeout(initTimer);
+  initTimer = null;
+}
 
 function loadData() {
   if (!previewMeta2d)
@@ -15,13 +23,15 @@ function loadData() {
   if (json) {
     const data = JSON.parse(json) as Meta2dData;
     data.locked = 1;
-    previewMeta2d.open(data!);
+    previewMeta2d.open(data);
     previewMeta2d.centerView();
   }
 }
 
 function checkHasPointData() {
-  const pens = meta2d.find('hasPointId');
+  if (!previewMeta2d)
+    return false;
+  const pens = previewMeta2d.find('hasPointId');
   return pens && pens.length > 0;
 }
 
@@ -38,15 +48,18 @@ function updatePointValue() {
   if (timer.value)
     clearTimer();
   timer.value = setInterval(() => {
-    if (!checkHasPointData()) {
+    if (!previewMeta2d || !checkHasPointData()) {
       clearTimer();
       return;
     }
-    const pointPenKeys = meta2d.find('hasPointId')
+    const pointPenKeys = previewMeta2d.find('hasPointId')
       .map((pen: any) => pen.dataId)
       .filter(Boolean) || [];
     pointPenKeys.forEach((tag) => {
-      setPointData({ id: tag, value: getRandomInteger(30, 100), time: dayjs().format('YY-MM-DD HH:mm:ss') });
+      setPointData(
+        { id: tag, value: getRandomInteger(30, 100), time: dayjs().format('YY-MM-DD HH:mm:ss') },
+        previewMeta2d!,
+      );
     });
   }, 500);
 }
@@ -59,26 +72,46 @@ function mock() {
   updatePointValue();
 }
 
+function destroyInstance() {
+  clearInitTimer();
+  clearTimer();
+  if (previewMeta2d) {
+    previewMeta2d.closeWebsocket();
+    previewMeta2d.closeMqtt();
+    previewMeta2d.closeHttp();
+    previewMeta2d.destroy();
+    previewMeta2d = null;
+  }
+}
+
 function createInstance() {
+  destroyInstance();
   previewMeta2d = getExtraMeta2d(
     'meta2d-preview',
     { ...getDefaultOptions(), disableScale: false },
   );
   registerMeta2dPlugins();
+  bindSocketHandler(previewMeta2d);
 }
 
 watch(visible, (n) => {
   if (n) {
-    useTimeoutFn(() => {
+    clearInitTimer();
+    initTimer = setTimeout(() => {
+      initTimer = null;
+      if (!visible.value)
+        return;
       createInstance();
       loadData();
     }, 100);
   }
   else {
-    clearTimer();
-    if (previewMeta2d)
-      previewMeta2d.destroy();
+    destroyInstance();
   }
+});
+
+onUnmounted(() => {
+  destroyInstance();
 });
 </script>
 
