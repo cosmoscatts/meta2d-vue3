@@ -1,17 +1,23 @@
 <script setup lang="ts">
-const { t } = useI18n();
-const showMagnifier = ref(false);
+defineOptions({ name: 'ToolbarMagnifier' })
+
+const { t } = useI18n()
+const showMagnifier = ref(false)
 
 function toggle() {
-  showMagnifier.value = !showMagnifier.value;
+  showMagnifier.value = !showMagnifier.value
 }
 
 watch(showMagnifier, (n) => {
-  if (n)
-    meta2d.showMagnifier();
-  else
-    meta2d.hideMagnifier();
-});
+  if (!meta2d) {
+    return
+  }
+  if (n) {
+    meta2d.showMagnifier()
+  } else {
+    meta2d.hideMagnifier()
+  }
+})
 </script>
 
 <template>

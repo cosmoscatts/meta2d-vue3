@@ -1,93 +1,87 @@
 /**
- * 连线左右箭头
+ * 连线起止箭头选择
  */
+import { PenType } from '@meta2d/core'
 
-import { PenType } from '@meta2d/core';
+export interface ArrowOption {
+  icon: string
+  value: string
+}
 
-export function getFormArrowInfo() {
-  const currentFromArrow = ref('');
-  const fromArrows = [
+const ARROW_TYPES = [
+  'triangle',
+  'diamond',
+  'circle',
+  'lineDown',
+  'lineUp',
+  'triangleSolid',
+  'diamondSolid',
+  'circleSolid',
+  'line',
+] as const
+
+function createArrowOptions(direction: 'from' | 'to'): ArrowOption[] {
+  return [
     { icon: '#l-line', value: '' },
-    { icon: '#l-from-triangle', value: 'triangle' },
-    { icon: '#l-from-diamond', value: 'diamond' },
-    { icon: '#l-from-circle', value: 'circle' },
-    { icon: '#l-from-lineDown', value: 'lineDown' },
-    { icon: '#l-from-lineUp', value: 'lineUp' },
-    { icon: '#l-from-triangleSolid', value: 'triangleSolid' },
-    { icon: '#l-from-diamondSolid', value: 'diamondSolid' },
-    { icon: '#l-from-circleSolid', value: 'circleSolid' },
-    { icon: '#l-from-line', value: 'line' },
-  ];
+    ...ARROW_TYPES.map(value => ({
+      icon: `#l-${direction}-${value}`,
+      value,
+    })),
+  ]
+}
+
+const FROM_ARROWS = createArrowOptions('from')
+const TO_ARROWS = createArrowOptions('to')
+
+function applyArrowToActiveLines(field: 'fromArrow' | 'toArrow', value: string) {
+  if (!meta2d) {
+    return
+  }
+  meta2d.store.data[field] = value
+  if (!meta2d.store.active?.length) {
+    return
+  }
+  meta2d.store.active.forEach((pen) => {
+    if (pen.type === PenType.Line) {
+      pen[field] = value
+      meta2d.setValue(
+        {
+          id: pen.id,
+          [field]: value,
+        },
+        { render: false },
+      )
+    }
+  })
+  meta2d.render()
+}
+
+export function useFromArrow() {
+  const currentFromArrow = ref('')
 
   function changeFromArrow(value: string) {
-    currentFromArrow.value = value;
-    meta2d.store.data.fromArrow = value;
-    if (meta2d.store.active) {
-      meta2d.store.active.forEach((pen) => {
-        if (pen.type === PenType.Line) {
-          pen.fromArrow = value;
-          meta2d.setValue(
-            {
-              id: pen.id,
-              fromArrow: pen.fromArrow,
-            },
-            {
-              render: false,
-            },
-          );
-        }
-      });
-      meta2d.render();
-    }
+    currentFromArrow.value = value
+    applyArrowToActiveLines('fromArrow', value)
   }
 
   return {
     currentFromArrow,
-    fromArrows,
+    fromArrows: FROM_ARROWS,
     changeFromArrow,
-  };
+  }
 }
 
-export function getToArrowInfo() {
-  const currentToArrow = ref('');
-  const toArrows = [
-    { icon: '#l-line', value: '' },
-    { icon: '#l-to-triangle', value: 'triangle' },
-    { icon: '#l-to-diamond', value: 'diamond' },
-    { icon: '#l-to-circle', value: 'circle' },
-    { icon: '#l-to-lineDown', value: 'lineDown' },
-    { icon: '#l-to-lineUp', value: 'lineUp' },
-    { icon: '#l-to-triangleSolid', value: 'triangleSolid' },
-    { icon: '#l-to-diamondSolid', value: 'diamondSolid' },
-    { icon: '#l-to-circleSolid', value: 'circleSolid' },
-    { icon: '#l-to-line', value: 'line' },
-  ];
+export function useToArrow() {
+  const currentToArrow = ref('')
 
   function changeToArrow(value: string) {
-    currentToArrow.value = value;
-    meta2d.store.data.toArrow = value;
-    if (meta2d.store.active) {
-      meta2d.store.active.forEach((pen) => {
-        if (pen.type === PenType.Line) {
-          pen.toArrow = value;
-          meta2d.setValue(
-            {
-              id: pen.id,
-              toArrow: pen.toArrow,
-            },
-            {
-              render: false,
-            },
-          );
-        }
-      });
-      meta2d.render();
-    }
+    currentToArrow.value = value
+    applyArrowToActiveLines('toArrow', value)
   }
 
   return {
     currentToArrow,
-    toArrows,
+    toArrows: TO_ARROWS,
     changeToArrow,
-  };
+  }
 }

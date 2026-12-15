@@ -1,29 +1,43 @@
 <script setup lang="ts">
-const { t } = useI18n();
-const isViewMounted = inject('isViewMounted') as Ref<boolean>;
+import type { Ref } from 'vue'
 
-const selected = ref(false);
+defineOptions({ name: 'ToolbarAnchor' })
+
+const { t } = useI18n()
+const isViewMounted = inject('isViewMounted') as Ref<boolean>
+
+const selected = ref(false)
+let bound = false
 
 function clear() {
-  if (!selected.value)
-    return;
-
-  selected.value = false;
+  if (!selected.value) {
+    return
+  }
+  selected.value = false
 }
 
 function onClick() {
-  if (selected.value) {
-    clear();
-    return;
+  if (!meta2d) {
+    return
   }
-  selected.value = true;
-  meta2d.toggleAnchorMode();
+  selected.value = !selected.value
+  meta2d.toggleAnchorMode()
 }
 
 onMounted(async () => {
-  await until(isViewMounted);
-  meta2d.on('click', clear);
-});
+  await until(isViewMounted).toBe(true)
+  if (meta2d) {
+    meta2d.on('click', clear)
+    bound = true
+  }
+})
+
+onUnmounted(() => {
+  if (bound && meta2d) {
+    meta2d.off('click', clear)
+    bound = false
+  }
+})
 </script>
 
 <template>

@@ -1,14 +1,20 @@
 <script setup lang="ts">
-const { t } = useI18n();
-const selected = ref(false);
+defineOptions({ name: 'ToolbarPencil' })
+
+const { t } = useI18n()
+const selected = ref(false)
 
 function onClick() {
-  selected.value = !selected.value;
+  if (!meta2d) {
+    return
+  }
+  selected.value = !selected.value
 
-  if (selected.value)
-    meta2d.drawingPencil();
-  else
-    meta2d.stopPencil();
+  if (selected.value) {
+    meta2d.drawingPencil()
+  } else {
+    meta2d.stopPencil()
+  }
 }
 </script>
 

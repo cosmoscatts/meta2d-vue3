@@ -1,7 +1,9 @@
 <script setup lang="ts">
-const { t } = useI18n();
+defineOptions({ name: 'ToolbarTopView' })
+
+const { t } = useI18n()
 function topView() {
-  meta2d.topView();
+  meta2d?.topView()
 }
 </script>
 

@@ -1,11 +1,15 @@
 <script lang="ts" setup>
-import type { Pen } from '@meta2d/core';
+import type { Pen } from '@meta2d/core'
 
-const { t } = useI18n();
-const { selections } = useMeta2dSelection();
+import type { ExtendedPen } from '~/types'
 
-const lineDashs = [undefined, [5, 5]];
-const animateLineDash = [undefined, [5, 5], undefined]; // 虚线段，lineAnimateType : 1 有效
+defineOptions({ name: 'PropsLine' })
+
+const { t } = useI18n()
+const { selections } = useMeta2dSelection()
+
+const lineDashes = [undefined, [5, 5]]
+const animateLineDash = [undefined, [5, 5], undefined] // 虚线段，lineAnimateType : 1 有效
 
 const arrowOptions = [
   { label: '无 / None', value: '' },
@@ -16,9 +20,34 @@ const arrowOptions = [
   { label: '实心圆', value: 'circleSolid' },
   { label: '空心圆', value: 'circle' },
   { label: '单线箭头', value: 'line' },
-];
+]
 
-const form = reactive<any>({
+interface LineForm {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  lineName: string
+  fromArrow: string
+  toArrow: string
+  color: string
+  lineWidth: number
+  dash: number
+  globalAlpha: number
+  text: string
+  textColor: string
+  lineAnimateType?: number
+  animateSpan?: number
+  animateColor: string
+  animateLineWidth?: number
+  animateDotSize?: number
+  animateReverse?: boolean
+  animateCycle?: number
+  autoPlay?: boolean
+}
+
+const form = reactive<LineForm>({
   id: '',
   x: 0,
   y: 0,
@@ -43,101 +72,125 @@ const form = reactive<any>({
   animateReverse: undefined,
   animateCycle: undefined,
   autoPlay: undefined,
-});
+})
 
 function getPen() {
-  const pen = selections.pen;
-  if (!pen)
-    return;
+  const pen = selections.pen
+  if (!pen) {
+    return
+  }
 
-  form.id = pen.id || '';
-  form.lineName = pen.lineName || 'curve';
-  form.fromArrow = pen.fromArrow || '';
-  form.toArrow = pen.toArrow || '';
-  form.color = pen.color || '';
-  form.lineWidth = pen.lineWidth ?? 1;
-  form.dash = (pen as any).dash || (pen.lineDash?.length ? 1 : 0);
-  form.globalAlpha = pen.globalAlpha ?? 1;
-  form.text = pen.text || '';
-  form.textColor = pen.textColor || '';
+  form.id = pen.id || ''
+  form.lineName = pen.lineName || 'curve'
+  form.fromArrow = pen.fromArrow || ''
+  form.toArrow = pen.toArrow || ''
+  form.color = pen.color || ''
+  form.lineWidth = pen.lineWidth ?? 1
+  form.dash = (pen as ExtendedPen).dash || (pen.lineDash?.length ? 1 : 0)
+  form.globalAlpha = pen.globalAlpha ?? 1
+  form.text = pen.text || ''
+  form.textColor = pen.textColor || ''
   // 动画
-  form.lineAnimateType = pen.lineAnimateType;
-  form.animateSpan = pen.animateSpan || 1;
-  form.animateColor = pen.animateColor || '';
-  form.animateDotSize = pen.animateDotSize;
-  form.animateReverse = pen.animateReverse ?? false;
-  form.animateCycle = pen.animateCycle === Number.POSITIVE_INFINITY ? undefined : pen.animateCycle;
-  form.animateLineWidth = pen.animateLineWidth;
-  form.autoPlay = pen.autoPlay ?? false;
+  form.lineAnimateType = pen.lineAnimateType
+  form.animateSpan = pen.animateSpan || 1
+  form.animateColor = pen.animateColor || ''
+  form.animateDotSize = pen.animateDotSize
+  form.animateReverse = pen.animateReverse ?? false
+  form.animateCycle = pen.animateCycle === Number.POSITIVE_INFINITY ? undefined : pen.animateCycle
+  form.animateLineWidth = pen.animateLineWidth
+  form.autoPlay = pen.autoPlay ?? false
 
-  const rect = meta2d.getPenRect(pen as Pen);
+  const rect = meta2d.getPenRect(pen as Pen)
   if (rect) {
-    form.x = Math.round(rect.x || 0);
-    form.y = Math.round(rect.y || 0);
-    form.width = Math.round(rect.width || 0);
-    form.height = Math.round(rect.height || 0);
+    form.x = Math.round(rect.x || 0)
+    form.y = Math.round(rect.y || 0)
+    form.width = Math.round(rect.width || 0)
+    form.height = Math.round(rect.height || 0)
   }
 }
 
-watch(() => selections.pen?.id, getPen);
+watch(() => selections.pen?.id, getPen)
 
 function changeLineType() {
-  if (!selections.pen || !meta2d)
-    return;
-  meta2d.updateLineType(selections.pen as Pen, form.lineName);
-  meta2d.render();
+  if (!selections.pen || !meta2d) {
+    return
+  }
+  meta2d.updateLineType(selections.pen as Pen, form.lineName)
+  meta2d.render()
 }
 
-function changeValue(prop: string) {
-  const v: any = { id: form.id };
-  v[prop] = form[prop];
+function changeValue(prop: keyof LineForm) {
+  const v: Record<string, unknown> = { id: form.id }
+  v[prop] = form[prop]
 
-  if (prop === 'dash')
-    v.lineDash = lineDashs[v[prop]];
-
-  if (prop === 'lineAnimateType') {
-    if (v[prop] === 2) // 圆点需要清除动画线宽，不然会影响圆点大小
-      v.animateLineWidth = undefined;
-
-    v.animateLineDash = animateLineDash[v[prop]];
+  if (prop === 'dash') {
+    v.lineDash = lineDashes[form.dash]
   }
 
-  meta2d.setValue(v, { render: true });
+  if (prop === 'lineAnimateType') {
+    // 圆点需要清除动画线宽，不然会影响圆点大小
+    if (form.lineAnimateType === 2) {
+      v.animateLineWidth = undefined
+    }
+
+    if (form.lineAnimateType !== undefined) {
+      v.animateLineDash = animateLineDash[form.lineAnimateType]
+    }
+  }
+
+  meta2d.setValue(v as Pen, { render: true })
 }
 
-function changeRect(prop: string) {
-  const v: any = { id: form.id };
-  v[prop] = form[prop];
-  meta2d.setValue(v, { render: true });
+function changeRect(prop: keyof LineForm) {
+  const v: Record<string, unknown> = { id: form.id }
+  v[prop] = form[prop]
+  meta2d.setValue(v as Pen, { render: true })
 }
 
 function startAnimate() {
-  if (selections.pen)
-    meta2d.startAnimate(selections.pen.id);
+  if (selections.pen) {
+    meta2d.startAnimate(selections.pen.id)
+  }
 }
 
 function pauseAnimate() {
-  if (selections.pen)
-    meta2d.pauseAnimate(selections.pen.id);
+  if (selections.pen) {
+    meta2d.pauseAnimate(selections.pen.id)
+  }
 }
 
 function stopAnimate() {
-  if (selections.pen)
-    meta2d.stopAnimate(selections.pen.id);
+  if (selections.pen) {
+    meta2d.stopAnimate(selections.pen.id)
+  }
 }
 
-usePenLifecycleEvents(getPen);
+usePenLifecycleEvents(getPen)
 </script>
 
 <template>
   <div py-3>
-    <div mb-3 text-sm font-bold flex items-center gap-2>
+    <div
+      mb-3
+      text-sm
+      font-bold
+      flex
+      items-center
+      gap-2
+    >
       <div i-lucide:spline text-accent text-base />
       <span>{{ t('props.lineTitle') }}</span>
     </div>
 
     <!-- 连线样式 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionLine') }}
     </div>
     <a-form :model="form" auto-label-width label-align="left" size="mini">
@@ -174,7 +227,13 @@ usePenLifecycleEvents(getPen);
       </a-form-item>
 
       <a-form-item :label="t('props.lineWidth')" name="lineWidth">
-        <a-input-number v-model="form.lineWidth" hide-button :min="0" :max="20" @change="changeRect('lineWidth')" />
+        <a-input-number
+          v-model="form.lineWidth"
+          hide-button
+          :min="0"
+          :max="20"
+          @change="changeRect('lineWidth')"
+        />
       </a-form-item>
 
       <a-form-item :label="t('props.opacity')" name="globalAlpha">
@@ -198,7 +257,14 @@ usePenLifecycleEvents(getPen);
       <a-divider class="!my-2.5" />
 
       <!-- 流动动画 -->
-      <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      <div
+        text-11px
+        font-semibold
+        op60
+        mb-2
+        uppercase
+        tracking-wider
+      >
         {{ t('props.sectionAnimate') }}
       </div>
 
@@ -211,7 +277,13 @@ usePenLifecycleEvents(getPen);
       </a-form-item>
 
       <a-form-item v-if="form.lineAnimateType === 2" :label="t('props.dotSize')" name="animateDotSize">
-        <a-input-number v-model="form.animateDotSize" hide-button :min="6" placeholder=">= 6" @change="changeRect('animateDotSize')" />
+        <a-input-number
+          v-model="form.animateDotSize"
+          hide-button
+          :min="6"
+          placeholder=">= 6"
+          @change="changeRect('animateDotSize')"
+        />
       </a-form-item>
 
       <a-form-item v-else :label="t('props.animateLineWidth')" name="animateLineWidth">
@@ -237,7 +309,13 @@ usePenLifecycleEvents(getPen);
       </a-form-item>
 
       <a-form-item :label="t('props.animateCycle')" name="animateCycle">
-        <a-input-number v-model="form.animateCycle" hide-button :min="0" :placeholder="t('props.animateCyclePlaceholder')" @change="changeRect('animateCycle')" />
+        <a-input-number
+          v-model="form.animateCycle"
+          hide-button
+          :min="0"
+          :placeholder="t('props.animateCyclePlaceholder')"
+          @change="changeRect('animateCycle')"
+        />
       </a-form-item>
 
       <a-form-item :label="t('props.autoPlay')" name="autoPlay">
@@ -260,7 +338,14 @@ usePenLifecycleEvents(getPen);
     <a-divider class="!my-2.5" />
 
     <!-- 位置与尺寸 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionLayout') }}
     </div>
     <div grid="~ cols-2 gap-2">

@@ -1,18 +1,22 @@
 <script setup lang="ts">
-const { t } = useI18n();
-const isDrawLine = ref(false);
+defineOptions({ name: 'ToolbarDrawLine' })
+
+const { t } = useI18n()
+const isDrawLine = ref(false)
 
 function drawLine() {
-  if (isDrawLine.value) {
-    isDrawLine.value = false;
-    meta2d.finishDrawLine();
-    meta2d.drawLine();
-    meta2d.store.options.disableAnchor = true;
+  if (!meta2d) {
+    return
   }
-  else {
-    isDrawLine.value = true;
-    meta2d.drawLine(meta2d.store.options.drawingLineName);
-    meta2d.store.options.disableAnchor = false;
+  if (isDrawLine.value) {
+    isDrawLine.value = false
+    meta2d.finishDrawLine()
+    meta2d.drawLine()
+    meta2d.store.options.disableAnchor = true
+  } else {
+    isDrawLine.value = true
+    meta2d.drawLine(meta2d.store.options.drawingLineName)
+    meta2d.store.options.disableAnchor = false
   }
 }
 </script>

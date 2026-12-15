@@ -51,23 +51,23 @@
 src/
 ├── assets/               # 工业设备 SVG 图标资源
 ├── components/
-│   ├── graphics/         # 图元分类管理弹窗
+│   ├── canvas/           # 主画布容器、浮动缩放条、右键菜单与全屏实时预览弹窗
+│   ├── common/           # 通用基础组件（ColorPicker）
+│   ├── layout/           # 顶部栏、底部状态栏与左侧边栏框架
 │   ├── modals/           # 模板中心、本地图纸管理与快捷键速查弹窗
 │   ├── props/            # 属性面板（图纸 / 多选 / 图元 / 设备 / 测点 / 连线 / 通信）
-│   ├── toolbar/          # 模块化工具栏与文件导入导出
-│   ├── CanvasZoomBar.vue # 画布右下角浮动缩放与视图控制条
-│   ├── ContextMenu.vue   # 跨平台右键菜单
-│   ├── Footer.vue        # 编辑器底部实时状态栏
-│   ├── Layers.vue        # 画布图层大纲树
-│   ├── SideBar.vue       # 图元、设备、组件与图层侧边栏
-│   ├── View.vue          # Meta2d 主画布容器
-│   └── Preview.vue       # 全屏实时监控预览与遥测数据调试台
+│   ├── sidebar/          # 图元库、图元管理、设备列表、自定义组件与图层树
+│   └── toolbar/          # 模块化工具栏与文件导入导出
 ├── composables/
 │   ├── i18n.ts           # 轻量级响应式双语国际化
-│   └── meta2d/           # 核心 composables（多图纸、告警、通信、快捷键、选区等）
-└── const/
-    ├── graphics/         # 内置图元、设备与各类图形定义
-    └── templates.ts      # 内置工业 SCADA、流程图与 IoT 拓扑模板
+│   └── meta2d/           # 响应式核心 composables（多图纸、遥测告警、通信、快捷键、选区等）
+├── constants/
+│   ├── graphics/         # 内置图元、设备与各类图形定义
+│   ├── mockEquip.ts      # 演示用设备与测点选项数据
+│   ├── options.ts        # 亮/暗主题默认画布配置
+│   └── templates.ts      # 内置工业 SCADA、流程图与 IoT 拓扑模板
+└── utils/
+    └── meta2d/           # 纯工具函数（插件注册、拖拽/图元置入、测点布局与锚点连线）
 tests/                    # Vitest 单元测试
 ```
 
@@ -77,7 +77,7 @@ tests/                    # Vitest 单元测试
 
 ### 环境要求
 
-- Node.js >= 18
+- Node.js >= 22.14（或 >= 24.0）
 - 推荐使用 [pnpm](https://pnpm.io/)
 
 ### 安装与启动

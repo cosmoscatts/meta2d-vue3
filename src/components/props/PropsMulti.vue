@@ -1,93 +1,116 @@
 <script setup lang="ts">
-import type { Pen } from '@meta2d/core';
+import type { Pen } from '@meta2d/core'
 
-const { t } = useI18n();
-const { selections } = useMeta2dSelection();
+defineOptions({ name: 'PropsMulti' })
 
-const count = computed(() => selections.pens?.length || 0);
+const { t } = useI18n()
+const { selections } = useMeta2dSelection()
+
+const count = computed(() => selections.pens?.length || 0)
 
 const batchForm = reactive({
   color: '',
   background: '',
   globalAlpha: 1,
-});
+})
 
 function getPens(): Pen[] {
-  return (selections.pens || []) as Pen[];
+  return (selections.pens || []) as Pen[]
 }
 
 function align(direction: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') {
-  const pens = getPens();
-  if (pens.length < 2 || !meta2d)
-    return;
-  meta2d.alignNodes(direction, pens);
-  meta2d.render();
+  const pens = getPens()
+  if (pens.length < 2 || !meta2d) {
+    return
+  }
+  meta2d.alignNodes(direction, pens)
+  meta2d.render()
 }
 
 function distribute(axis: 'horizontal' | 'vertical') {
-  const pens = getPens();
-  if (pens.length < 3 || !meta2d)
-    return;
-  if (axis === 'horizontal')
-    meta2d.spaceBetween(pens);
-  else
-    meta2d.spaceBetweenColumn(pens);
-  meta2d.render();
+  const pens = getPens()
+  if (pens.length < 3 || !meta2d) {
+    return
+  }
+  if (axis === 'horizontal') {
+    meta2d.spaceBetween(pens)
+  } else {
+    meta2d.spaceBetweenColumn(pens)
+  }
+  meta2d.render()
 }
 
 function sameSize(attr?: 'width' | 'height') {
-  const pens = getPens();
-  if (pens.length < 2 || !meta2d)
-    return;
-  meta2d.beSameByFirst(pens, attr);
-  meta2d.render();
+  const pens = getPens()
+  if (pens.length < 2 || !meta2d) {
+    return
+  }
+  meta2d.beSameByFirst(pens, attr)
+  meta2d.render()
 }
 
 function applyBatchStyle(prop: 'color' | 'background' | 'globalAlpha') {
-  const pens = getPens();
-  if (!pens.length || !meta2d)
-    return;
+  const pens = getPens()
+  if (!pens.length || !meta2d) {
+    return
+  }
   pens.forEach((pen) => {
-    meta2d.setValue({ id: pen.id, [prop]: batchForm[prop] }, { render: false });
-  });
-  meta2d.render();
+    meta2d.setValue({ id: pen.id, [prop]: batchForm[prop] }, { render: false })
+  })
+  meta2d.render()
 }
 
 function combineSelected() {
-  const pens = getPens();
-  if (pens.length < 2 || !meta2d)
-    return;
-  meta2d.combine(pens);
+  const pens = getPens()
+  if (pens.length < 2 || !meta2d) {
+    return
+  }
+  meta2d.combine(pens)
 }
 
 function setLockAll(locked: number) {
-  const pens = getPens();
-  if (!pens.length || !meta2d)
-    return;
+  const pens = getPens()
+  if (!pens.length || !meta2d) {
+    return
+  }
   pens.forEach((pen) => {
-    meta2d.setValue({ id: pen.id, locked }, { render: false });
-  });
-  meta2d.render();
+    meta2d.setValue({ id: pen.id, locked }, { render: false })
+  })
+  meta2d.render()
 }
 
 function deleteSelected() {
-  const pens = getPens();
-  if (!pens.length || !meta2d)
-    return;
-  meta2d.delete(pens, true);
+  const pens = getPens()
+  if (!pens.length || !meta2d) {
+    return
+  }
+  meta2d.delete(pens, true)
 }
 </script>
 
 <template>
   <div py-3 flex="~ col" gap-4>
-    <div text-sm font-bold flex items-center gap-2>
+    <div
+      text-sm
+      font-bold
+      flex
+      items-center
+      gap-2
+    >
       <div i-lucide:group text-accent text-base />
       <span>{{ t('props.multiTitle', { count }) }}</span>
     </div>
 
     <!-- 对齐方式 -->
     <div>
-      <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      <div
+        text-11px
+        font-semibold
+        op60
+        mb-2
+        uppercase
+        tracking-wider
+      >
         {{ t('props.sectionAlign') }}
       </div>
       <div grid="~ cols-6 gap-1">
@@ -126,7 +149,14 @@ function deleteSelected() {
 
     <!-- 等距分布与等尺寸 -->
     <div>
-      <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      <div
+        text-11px
+        font-semibold
+        op60
+        mb-2
+        uppercase
+        tracking-wider
+      >
         {{ t('props.sectionDistribute') }}
       </div>
       <div grid="~ cols-2 gap-1.5" mb-1.5>
@@ -152,7 +182,14 @@ function deleteSelected() {
 
     <!-- 批量样式 -->
     <div>
-      <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+      <div
+        text-11px
+        font-semibold
+        op60
+        mb-2
+        uppercase
+        tracking-wider
+      >
         {{ t('props.sectionBatchStyle') }}
       </div>
       <a-form :model="batchForm" auto-label-width label-align="left" size="small">
@@ -175,7 +212,13 @@ function deleteSelected() {
     </div>
 
     <!-- 快捷操作 -->
-    <div flex="~ col" gap-2 pt-2 border-t="1 solid" border-base>
+    <div
+      flex="~ col"
+      gap-2
+      pt-2
+      border-t="1 solid"
+      border-base
+    >
       <a-button type="primary" size="small" long @click="combineSelected">
         {{ t('multi.combine') }} ({{ modKeyLabel }}+G)
       </a-button>
@@ -187,7 +230,13 @@ function deleteSelected() {
           {{ t('multi.unlockAll') }}
         </a-button>
       </div>
-      <a-button status="danger" size="small" type="outline" long @click="deleteSelected">
+      <a-button
+        status="danger"
+        size="small"
+        type="outline"
+        long
+        @click="deleteSelected"
+      >
         {{ t('multi.deleteAll') }}
       </a-button>
     </div>

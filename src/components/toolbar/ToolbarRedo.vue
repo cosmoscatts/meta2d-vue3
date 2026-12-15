@@ -1,7 +1,9 @@
 <script setup lang="ts">
-const { t } = useI18n();
+defineOptions({ name: 'ToolbarRedo' })
+
+const { t } = useI18n()
 function redo() {
-  meta2d.redo();
+  meta2d?.redo()
 }
 </script>
 

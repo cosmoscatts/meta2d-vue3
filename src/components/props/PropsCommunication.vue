@@ -1,8 +1,10 @@
 <script setup lang="ts">
-defineOptions({ name: 'PropsCommunication' });
+import type { Ref } from 'vue'
 
-const { t } = useI18n();
-const isViewMounted = inject('isViewMounted') as Ref<boolean>;
+defineOptions({ name: 'PropsCommunication' })
+
+const { t } = useI18n()
+const isViewMounted = inject('isViewMounted') as Ref<boolean>
 
 const {
   wsForm,
@@ -18,21 +20,21 @@ const {
   disconnectMqtt,
   connectHttp,
   disconnectHttp,
-} = useMeta2dCommunication();
+} = useMeta2dCommunication()
 
 function onOpened() {
-  syncFromStore();
+  syncFromStore()
 }
 
 onMounted(async () => {
-  await until(isViewMounted);
-  syncFromStore();
-  meta2d.on('opened', onOpened);
-});
+  await until(isViewMounted).toBe(true)
+  syncFromStore()
+  meta2d?.on('opened', onOpened)
+})
 
 onUnmounted(() => {
-  meta2d?.off('opened', onOpened);
-});
+  meta2d?.off('opened', onOpened)
+})
 </script>
 
 <template>

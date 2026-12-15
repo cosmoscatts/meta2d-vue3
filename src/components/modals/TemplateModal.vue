@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { diagramTemplates } from '~/const/templates';
+import { diagramTemplates } from '~/constants/templates'
 
-const { t } = useI18n();
-const { templateModalVisible } = useEditorState();
-const { applyTemplate } = useProjects();
+defineOptions({ name: 'TemplateModal' })
+
+const { t } = useI18n()
+const { templateModalVisible } = useEditorState()
+const { applyTemplate } = useProjects()
 
 function selectTemplate(id: string) {
-  applyTemplate(id);
-  templateModalVisible.value = false;
+  applyTemplate(id)
+  templateModalVisible.value = false
 }
 </script>
 
@@ -26,13 +28,26 @@ function selectTemplate(id: string) {
       <div
         v-for="tpl in diagramTemplates"
         :key="tpl.id"
-        border-box p-4 flex="~ col" justify-between gap-3
-        hover:border-primary hover:bg="primary/5" transition cursor-pointer
+        border-box
+        p-4
+        flex="~ col"
+        justify-between
+        gap-3
+        hover:border-primary
+        hover:bg="primary/5"
+        transition
+        cursor-pointer
         @click="selectTemplate(tpl.id)"
       >
         <div>
           <div
-            w-40px h-40px rounded-lg flex items-center justify-center mb-3
+            w-40px
+            h-40px
+            rounded-lg
+            flex
+            items-center
+            justify-center
+            mb-3
             :style="{ backgroundColor: `${tpl.accent}1a`, color: tpl.accent }"
           >
             <div :class="tpl.icon" text-2xl />

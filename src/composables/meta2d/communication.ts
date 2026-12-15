@@ -1,5 +1,5 @@
-import type { HttpOptions, Meta2d } from '@meta2d/core';
-import dayjs from 'dayjs';
+import type { HttpOptions, Meta2d } from '@meta2d/core'
+import dayjs from 'dayjs'
 
 export interface WebsocketConfig {
   url: string
@@ -23,11 +23,12 @@ export interface HttpConfig {
   body: string
 }
 
-function parseJsonRecord(raw: string): Record<string, any> | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed)
-    return undefined;
-  return JSON.parse(trimmed) as Record<string, any>;
+function parseJsonRecord(raw: string): Record<string, unknown> | undefined {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return undefined
+  }
+  return JSON.parse(trimmed) as Record<string, unknown>
 }
 
 /**
@@ -37,72 +38,75 @@ function parseJsonRecord(raw: string): Record<string, any> | undefined {
  * - 其余标准 Meta2d 消息（`{ id, text, ... }` 或 `{ dataId, value }`）返回供核心库默认逻辑处理
  */
 export function dispatchTelemetryPayload(
-  message: string | Record<string, any> | Record<string, any>[],
+  message: string | Record<string, unknown> | Record<string, unknown>[],
   instance: Meta2d = meta2d,
 ) {
-  let parsed: any;
+  let parsed: unknown
   try {
-    parsed = typeof message === 'string' ? JSON.parse(message) : message;
-  }
-  catch {
-    return true;
+    parsed = typeof message === 'string' ? JSON.parse(message) : message
+  } catch {
+    return true
   }
 
-  if (!parsed)
-    return false;
+  if (!parsed) {
+    return false
+  }
 
-  const items = Array.isArray(parsed) ? parsed : [parsed];
-  const passthrough: any[] = [];
-  const now = dayjs().format('YY-MM-DD HH:mm:ss');
+  const items = Array.isArray(parsed) ? parsed : [parsed]
+  const passthrough: unknown[] = []
+  const now = dayjs().format('YY-MM-DD HH:mm:ss')
 
   runAsTelemetry(() => {
     for (const item of items) {
-      if (item && typeof item === 'object' && item.id && item.value !== undefined) {
+      if (item && typeof item === 'object' && 'id' in item && item.id && 'value' in item && item.value !== undefined) {
+        const record = item as Record<string, unknown>
         const handled = setPointData(
           {
-            id: String(item.id),
-            value: item.value,
-            time: item.time ? String(item.time) : now,
+            id: String(record.id),
+            value: record.value,
+            time: record.time ? String(record.time) : now,
           },
           instance,
-        );
-        if (!handled)
-          passthrough.push(item);
-      }
-      else {
-        passthrough.push(item);
+        )
+        if (!handled) {
+          passthrough.push(item)
+        }
+      } else {
+        passthrough.push(item)
       }
     }
-  });
+  })
 
-  if (!passthrough.length)
-    return false;
+  if (!passthrough.length) {
+    return false
+  }
 
-  return passthrough.length === 1 ? passthrough[0] : passthrough;
+  return passthrough.length === 1 ? passthrough[0] : passthrough
 }
 
 /**
  * 为 Meta2d 实例绑定统一通信回调
  */
 export function bindSocketHandler(instance: Meta2d = meta2d) {
-  if (!instance)
-    return;
+  if (!instance) {
+    return
+  }
 
-  instance.socketFn = (message: string) => dispatchTelemetryPayload(message, instance);
+  instance.socketFn = (message: string) => dispatchTelemetryPayload(message, instance) as string | boolean
 }
 
-const wsConnected = ref(false);
-const mqttConnected = ref(false);
-const httpConnected = ref(false);
+const wsConnected = ref(false)
+const mqttConnected = ref(false)
+const httpConnected = ref(false)
 
 export function useMeta2dCommunication() {
-  const { t } = useI18n();
-  const { markDirty } = useProjects();
+  const { t } = useI18n()
+  const { markDirty } = useProjects()
 
   const wsForm = reactive<WebsocketConfig>({
     url: '',
     protocols: '',
-  });
+  })
 
   const mqttForm = reactive<MqttConfig>({
     url: '',
@@ -111,7 +115,7 @@ export function useMeta2dCommunication() {
     username: '',
     password: '',
     customClientId: false,
-  });
+  })
 
   const httpForm = reactive<HttpConfig>({
     url: '',
@@ -119,95 +123,95 @@ export function useMeta2dCommunication() {
     interval: 3000,
     headers: '',
     body: '',
-  });
+  })
 
   function syncFromStore(instance: Meta2d = meta2d) {
-    if (!instance?.store?.data)
-      return;
+    if (!instance?.store?.data) {
+      return
+    }
 
-    const data = instance.store.data;
+    const data = instance.store.data
 
-    wsForm.url = data.websocket || '';
+    wsForm.url = data.websocket || ''
     wsForm.protocols = Array.isArray(data.websocketProtocols)
       ? data.websocketProtocols.join(',')
-      : (data.websocketProtocols || '');
+      : (data.websocketProtocols || '')
 
-    mqttForm.url = data.mqtt || '';
-    mqttForm.topics = data.mqttTopics || '';
-    mqttForm.clientId = data.mqttOptions?.clientId || '';
-    mqttForm.username = data.mqttOptions?.username || '';
-    mqttForm.password = data.mqttOptions?.password || '';
-    mqttForm.customClientId = Boolean(data.mqttOptions?.customClientId);
+    mqttForm.url = data.mqtt || ''
+    mqttForm.topics = data.mqttTopics || ''
+    mqttForm.clientId = data.mqttOptions?.clientId || ''
+    mqttForm.username = data.mqttOptions?.username || ''
+    mqttForm.password = data.mqttOptions?.password || ''
+    mqttForm.customClientId = Boolean(data.mqttOptions?.customClientId)
 
-    const firstHttp = data.https?.[0];
+    const firstHttp = data.https?.[0]
     if (firstHttp) {
-      httpForm.url = firstHttp.http || '';
-      httpForm.method = (firstHttp.method?.toUpperCase() === 'POST' ? 'POST' : 'GET');
-      httpForm.interval = firstHttp.httpTimeInterval ?? 3000;
-      httpForm.headers = firstHttp.httpHeaders ? JSON.stringify(firstHttp.httpHeaders, null, 2) : '';
+      httpForm.url = firstHttp.http || ''
+      httpForm.method = (firstHttp.method?.toUpperCase() === 'POST' ? 'POST' : 'GET')
+      httpForm.interval = firstHttp.httpTimeInterval ?? 3000
+      httpForm.headers = firstHttp.httpHeaders ? JSON.stringify(firstHttp.httpHeaders, null, 2) : ''
       httpForm.body = firstHttp.body
         ? (typeof firstHttp.body === 'string' ? firstHttp.body : JSON.stringify(firstHttp.body, null, 2))
-        : '';
-    }
-    else {
-      httpForm.url = data.http || '';
-      httpForm.method = 'GET';
-      httpForm.interval = data.httpTimeInterval ?? 3000;
-      httpForm.headers = data.httpHeaders ? JSON.stringify(data.httpHeaders, null, 2) : '';
-      httpForm.body = '';
+        : ''
+    } else {
+      httpForm.url = data.http || ''
+      httpForm.method = 'GET'
+      httpForm.interval = data.httpTimeInterval ?? 3000
+      httpForm.headers = data.httpHeaders ? JSON.stringify(data.httpHeaders, null, 2) : ''
+      httpForm.body = ''
     }
 
-    wsConnected.value = Boolean((instance as any).websocket);
-    mqttConnected.value = Boolean((instance as any).mqttClient);
-    httpConnected.value = Boolean((instance as any).httpTimer || (instance as any).httpTimerList?.some(Boolean));
+    wsConnected.value = Boolean(instance.websocket)
+    mqttConnected.value = Boolean(instance.mqttClient)
+    httpConnected.value = Boolean(instance.httpTimer || instance.httpTimerList?.some(Boolean))
   }
 
   function connectWebsocket() {
-    const url = wsForm.url.trim();
+    const url = wsForm.url.trim()
     if (!url) {
-      Message.warning(t('comm.wsUrlRequired'));
-      return;
+      Message.warning(t('comm.wsUrlRequired'))
+      return
     }
 
     const protocols = wsForm.protocols
       .split(',')
       .map(s => s.trim())
-      .filter(Boolean);
+      .filter(Boolean)
 
-    meta2d.store.data.websocket = url;
-    meta2d.store.data.websocketProtocols = protocols.length > 1 ? protocols : (protocols[0] || undefined);
+    meta2d.store.data.websocket = url
+    meta2d.store.data.websocketProtocols = protocols.length > 1 ? protocols : (protocols[0] || undefined)
 
-    bindSocketHandler(meta2d);
-    meta2d.connectWebsocket(url);
-    wsConnected.value = true;
-    markDirty();
-    Message.success(t('comm.wsConnected'));
+    bindSocketHandler(meta2d)
+    meta2d.connectWebsocket(url)
+    wsConnected.value = true
+    markDirty()
+    Message.success(t('comm.wsConnected'))
   }
 
   function disconnectWebsocket() {
-    meta2d.closeWebsocket();
-    meta2d.store.data.websocket = '';
-    meta2d.store.data.websocketProtocols = undefined;
-    wsConnected.value = false;
-    markDirty();
-    Message.info(t('comm.wsDisconnected'));
+    meta2d.closeWebsocket()
+    meta2d.store.data.websocket = ''
+    meta2d.store.data.websocketProtocols = undefined
+    wsConnected.value = false
+    markDirty()
+    Message.info(t('comm.wsDisconnected'))
   }
 
   function connectMqtt() {
-    const url = mqttForm.url.trim();
+    const url = mqttForm.url.trim()
     if (!url) {
-      Message.warning(t('comm.mqttUrlRequired'));
-      return;
+      Message.warning(t('comm.mqttUrlRequired'))
+      return
     }
 
-    const hasUser = Boolean(mqttForm.username.trim());
-    const hasPass = Boolean(mqttForm.password.trim());
+    const hasUser = Boolean(mqttForm.username.trim())
+    const hasPass = Boolean(mqttForm.password.trim())
     if (hasUser !== hasPass) {
-      Message.warning(t('comm.mqttAuthPair'));
-      return;
+      Message.warning(t('comm.mqttAuthPair'))
+      return
     }
 
-    bindSocketHandler(meta2d);
+    bindSocketHandler(meta2d)
     meta2d.connectMqtt({
       mqtt: url,
       mqttTopics: mqttForm.topics.trim(),
@@ -217,45 +221,43 @@ export function useMeta2dCommunication() {
         password: mqttForm.password.trim() || undefined,
         customClientId: mqttForm.customClientId,
       },
-    });
-    mqttConnected.value = true;
-    markDirty();
-    Message.success(t('comm.mqttConnected'));
+    })
+    mqttConnected.value = true
+    markDirty()
+    Message.success(t('comm.mqttConnected'))
   }
 
   function disconnectMqtt() {
-    meta2d.closeMqtt();
-    meta2d.store.data.mqtt = '';
-    meta2d.store.data.mqttTopics = '';
-    mqttConnected.value = false;
-    markDirty();
-    Message.info(t('comm.mqttDisconnected'));
+    meta2d.closeMqtt()
+    meta2d.store.data.mqtt = ''
+    meta2d.store.data.mqttTopics = ''
+    mqttConnected.value = false
+    markDirty()
+    Message.info(t('comm.mqttDisconnected'))
   }
 
   function connectHttp() {
-    const url = httpForm.url.trim();
+    const url = httpForm.url.trim()
     if (!url) {
-      Message.warning(t('comm.httpUrlRequired'));
-      return;
+      Message.warning(t('comm.httpUrlRequired'))
+      return
     }
 
-    let parsedHeaders: Record<string, any> | undefined;
-    let parsedBody: Record<string, any> | undefined;
+    let parsedHeaders: Record<string, unknown> | undefined
+    let parsedBody: Record<string, unknown> | undefined
     try {
-      parsedHeaders = parseJsonRecord(httpForm.headers);
-    }
-    catch {
-      Message.error(t('comm.httpHeadersInvalid'));
-      return;
+      parsedHeaders = parseJsonRecord(httpForm.headers)
+    } catch {
+      Message.error(t('comm.httpHeadersInvalid'))
+      return
     }
 
     if (httpForm.method === 'POST') {
       try {
-        parsedBody = parseJsonRecord(httpForm.body);
-      }
-      catch {
-        Message.error(t('comm.httpBodyInvalid'));
-        return;
+        parsedBody = parseJsonRecord(httpForm.body)
+      } catch {
+        Message.error(t('comm.httpBodyInvalid'))
+        return
       }
     }
 
@@ -263,25 +265,25 @@ export function useMeta2dCommunication() {
       http: url,
       method: httpForm.method,
       httpTimeInterval: Math.max(500, Number(httpForm.interval) || 3000),
-      httpHeaders: parsedHeaders,
-      body: parsedBody as any,
-    };
+      httpHeaders: parsedHeaders as HttpOptions['httpHeaders'],
+      body: parsedBody as HttpOptions['body'],
+    }
 
-    meta2d.store.data.https = [httpOption];
-    bindSocketHandler(meta2d);
-    meta2d.connectHttp();
-    httpConnected.value = true;
-    markDirty();
-    Message.success(t('comm.httpConnected'));
+    meta2d.store.data.https = [httpOption]
+    bindSocketHandler(meta2d)
+    meta2d.connectHttp()
+    httpConnected.value = true
+    markDirty()
+    Message.success(t('comm.httpConnected'))
   }
 
   function disconnectHttp() {
-    meta2d.closeHttp();
-    meta2d.store.data.https = undefined;
-    meta2d.store.data.http = undefined;
-    httpConnected.value = false;
-    markDirty();
-    Message.info(t('comm.httpDisconnected'));
+    meta2d.closeHttp()
+    meta2d.store.data.https = undefined
+    meta2d.store.data.http = undefined
+    httpConnected.value = false
+    markDirty()
+    Message.info(t('comm.httpDisconnected'))
   }
 
   return {
@@ -298,5 +300,5 @@ export function useMeta2dCommunication() {
     disconnectMqtt,
     connectHttp,
     disconnectHttp,
-  };
+  }
 }

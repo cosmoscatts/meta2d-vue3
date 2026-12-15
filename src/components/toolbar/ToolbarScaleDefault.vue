@@ -1,8 +1,10 @@
 <script setup lang="ts">
-const { t } = useI18n();
+defineOptions({ name: 'ToolbarScaleDefault' })
+
+const { t } = useI18n()
 function scaleDefault() {
-  meta2d.scale(1);
-  meta2d.centerView();
+  meta2d?.scale(1)
+  meta2d?.centerView()
 }
 </script>
 

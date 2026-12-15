@@ -1,13 +1,48 @@
 <script setup lang="ts">
-import type { Pen } from '@meta2d/core';
-import { signalInfoMap } from '~/const';
-import { createPointOptions, equipOptions } from './mock';
+import type { Pen } from '@meta2d/core'
 
-const { t } = useI18n();
-const { selections } = useMeta2dSelection();
-const { copy: copyText } = useClipboard();
+import { createPointOptions, equipOptions, signalInfoMap } from '~/constants'
+import type { ExtendedPen, PointAlertConfig, SelectOption } from '~/types'
 
-const form: any = reactive({
+defineOptions({ name: 'PropsPoint' })
+
+const { t } = useI18n()
+const { selections } = useMeta2dSelection()
+const { copy: copyText } = useClipboard()
+
+interface PointForm {
+  pointId: string
+  equipId: string
+  signalType: string
+  pointLabel: string
+  dataId: string
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  color: string
+  textColor: string
+  fontFamily: string
+  fontSize: number
+  fontWeight: string
+  fontStyle: string
+  textAlign: string
+  textBaseline: string
+  background: string
+  dash: number
+  borderRadius: number
+  globalAlpha: number
+  signalBackground: string
+  valueTextColor: string
+  hasBorder?: boolean
+  alertEnabled: boolean
+  alertMin?: number
+  alertMax?: number
+  alertColor: string
+}
+
+const form = reactive<PointForm>({
   pointId: '',
   equipId: '',
   signalType: '',
@@ -40,101 +75,109 @@ const form: any = reactive({
   alertMin: undefined as number | undefined,
   alertMax: undefined as number | undefined,
   alertColor: '#F53F3F',
-});
+})
 
 function getPen() {
-  const pen = selections.pen;
-  if (!pen)
-    return;
-
-  form.equipId = '';
-  form.pointId = '';
-
-  const tags = pen.tags || [];
-  if (tags.length && tags[0]) {
-    if (equipOptions.map(i => i.value).includes(tags[0]))
-      form.equipId = tags[0];
+  const pen = selections.pen
+  if (!pen) {
+    return
   }
-  if (tags.includes('hasPointId') && tags.length > 2)
-    form.pointId = tags[1] || '';
 
-  form.id = pen.id || '';
-  form.dataId = (pen as any).dataId || '';
-  const rect = meta2d.getPenRect(pen as Pen);
+  form.equipId = ''
+  form.pointId = ''
+
+  const tags = pen.tags || []
+  if (tags.length && tags[0]) {
+    if (equipOptions.some(i => i.value === tags[0])) {
+      form.equipId = tags[0]
+    }
+  }
+  if (tags.includes('hasPointId') && tags.length > 2) {
+    form.pointId = tags[1] || ''
+  }
+
+  form.id = pen.id || ''
+  form.dataId = (pen as ExtendedPen).dataId || ''
+  const rect = meta2d.getPenRect(pen as Pen)
   if (rect) {
-    form.x = Math.round(rect.x || 0);
-    form.y = Math.round(rect.y || 0);
-    form.width = Math.round(rect.width || 0);
-    form.height = Math.round(rect.height || 0);
+    form.x = Math.round(rect.x || 0)
+    form.y = Math.round(rect.y || 0)
+    form.width = Math.round(rect.width || 0)
+    form.height = Math.round(rect.height || 0)
   }
 
   // 读取告警规则
-  const alertCfg = (pen as any).alertConfig as PointAlertConfig | undefined;
-  form.alertEnabled = Boolean(alertCfg?.enabled);
-  form.alertMin = alertCfg?.min;
-  form.alertMax = alertCfg?.max;
-  form.alertColor = alertCfg?.alertColor || '#F53F3F';
+  const alertCfg = (pen as ExtendedPen).alertConfig
+  form.alertEnabled = Boolean(alertCfg?.enabled)
+  form.alertMin = alertCfg?.min
+  form.alertMax = alertCfg?.max
+  form.alertColor = alertCfg?.alertColor || '#F53F3F'
 
-  const childIds = pen.children;
-  if (!childIds?.length || childIds.length !== 7)
-    return;
+  const childIds = pen.children
+  if (!childIds?.length || childIds.length !== 7) {
+    return
+  }
 
-  const child = childIds.map(id => meta2d.findOne(id));
+  const child = childIds.map(id => meta2d.findOne(id))
 
-  form.pointLabel = child[1]?.text || '';
-  form.color = child[0]?.color;
-  form.textColor = child[1]?.textColor;
-  form.fontFamily = child[1]?.fontFamily || '';
-  form.fontSize = child[1]?.fontSize || 12;
-  form.fontWeight = child[1]?.fontWeight || '';
-  form.fontStyle = child[1]?.fontStyle || '';
-  form.background = child[0]?.background;
-  form.dash = (child[0] as any)?.dash || 0;
-  form.borderRadius = child[0]?.borderRadius || 0;
-  form.globalAlpha = child[0]?.globalAlpha ?? 1;
-  form.textAlign = child[1]?.textAlign || 'center';
-  form.textBaseline = child[1]?.textBaseline || 'middle';
-  form.signalBackground = child[6]?.background || '#00B42A';
-  form.valueTextColor = child[3]?.textColor || '';
-  form.signalType = signalOptions.find(i => i.label === child[2]?.text)?.value || '';
+  form.pointLabel = child[1]?.text || ''
+  form.color = child[0]?.color || ''
+  form.textColor = child[1]?.textColor || ''
+  form.fontFamily = child[1]?.fontFamily || ''
+  form.fontSize = child[1]?.fontSize || 12
+  form.fontWeight = child[1]?.fontWeight || ''
+  form.fontStyle = child[1]?.fontStyle || ''
+  form.background = child[0]?.background || ''
+  form.dash = (child[0] as ExtendedPen | undefined)?.dash || 0
+  form.borderRadius = child[0]?.borderRadius || 0
+  form.globalAlpha = child[0]?.globalAlpha ?? 1
+  form.textAlign = child[1]?.textAlign || 'center'
+  form.textBaseline = child[1]?.textBaseline || 'middle'
+  form.signalBackground = child[6]?.background || '#00B42A'
+  form.valueTextColor = child[3]?.textColor || ''
+  form.signalType = signalOptions.find(i => i.label === child[2]?.text)?.value || ''
 
-  form.hasBorder = child[0]?.lineWidth !== 0;
+  form.hasBorder = child[0]?.lineWidth !== 0
 }
 
-watch(() => selections.pen?.id, getPen);
+watch(() => selections.pen?.id, getPen)
 
-const pointOptions = ref<SelectOption[]>([]);
+const pointOptions = ref<SelectOption[]>([])
 watch(() => form.equipId, (n, o) => {
-  if (equipOptions.map(i => i.value).includes(n)) {
-    pointOptions.value = createPointOptions(n) as SelectOption[];
-    if (n && o)
-      form.pointId = '';
+  if (equipOptions.some(i => i.value === n)) {
+    pointOptions.value = createPointOptions(n) as SelectOption[]
+    if (n && o) {
+      form.pointId = ''
+    }
   }
-}, { immediate: true });
+}, { immediate: true })
 
-const hasSeletedEquip = computed(() => {
-  const equipId = form.equipId || '';
-  if (equipId === '')
-    return false;
-  return equipOptions.map(i => i.value).includes(equipId);
-});
+const hasSelectedEquip = computed(() => {
+  const equipId = form.equipId || ''
+  if (equipId === '') {
+    return false
+  }
+  return equipOptions.some(i => i.value === equipId)
+})
 
-const lineDashs = [undefined, [5, 5]];
+const lineDashes = [undefined, [5, 5]]
 
 function copyDataId() {
-  if (!form.dataId)
-    return;
-  copyText(form.dataId);
-  Message.success(t('props.dataIdCopied', { id: form.dataId }));
+  if (!form.dataId) {
+    return
+  }
+  copyText(form.dataId)
+  Message.success(t('props.dataIdCopied', { id: form.dataId }))
 }
 
 function updatePointLabel() {
-  const childIds = selections.pen?.children;
-  if (!childIds || childIds.length !== 7)
-    return;
-  const label = form.pointLabel.trim();
-  meta2d.setValue({ id: childIds[1], text: label }, { render: false });
-  meta2d.setValue({ id: form.id, layerName: label } as any, { render: true });
+  const childIds = selections.pen?.children
+  if (!childIds || childIds.length !== 7) {
+    return
+  }
+  const label = form.pointLabel.trim()
+  meta2d.setValue({ id: childIds[1], text: label }, { render: false })
+  meta2d.setValue({ id: form.id, layerName: label } as ExtendedPen, { render: true })
 }
 
 function updateAlertConfig() {
@@ -144,126 +187,150 @@ function updateAlertConfig() {
     max: typeof form.alertMax === 'number' ? form.alertMax : undefined,
     alertColor: form.alertColor || '#F53F3F',
     normalColor: form.signalBackground || '#00B42A',
-  };
-  meta2d.setValue({ id: form.id, alertConfig } as any, { render: false });
+  }
+  meta2d.setValue({ id: form.id, alertConfig } as ExtendedPen, { render: false })
 }
 
-function updatePropByTag(prop: string) {
-  const pen = selections.pen!;
-  const tagName = `__${pen.name}_${prop}`;
-  const pens = meta2d.find(tagName);
-  if (!pens.length)
-    return;
+function updatePropByTag(prop: keyof PointForm) {
+  const pen = selections.pen
+  if (!pen) {
+    return
+  }
+  const tagName = `__${pen.name}_${prop}`
+  const pens = meta2d.find(tagName)
+  if (!pens.length) {
+    return
+  }
   pens.forEach((p) => {
-    const v = { id: p.id } as any;
-    if (prop === 'signalBackground')
-      v.background = form[prop];
-    else if (prop === 'valueTextColor')
-      v.textColor = form[prop];
-    else
-      v[prop] = form[prop];
+    const v: Record<string, unknown> = { id: p.id }
+    if (prop === 'signalBackground') {
+      v.background = form[prop]
+    } else if (prop === 'valueTextColor') {
+      v.textColor = form[prop]
+    } else {
+      v[prop] = form[prop]
+    }
 
-    if (prop === 'dash')
-      v.lineDash = lineDashs[v[prop]];
+    if (prop === 'dash') {
+      v.lineDash = lineDashes[form.dash]
+    }
 
-    meta2d.setValue(v);
-  });
-  meta2d.render();
+    meta2d.setValue(v as Pen)
+  })
+  meta2d.render()
 }
 
 function updateBorder(hasBorder: boolean) {
-  const pen = selections.pen!;
-  const [tagName] = [`__${pen.name}_border`];
-  const pens = meta2d.find(tagName);
+  const pen = selections.pen
+  if (!pen) {
+    return
+  }
+  const tagName = `__${pen.name}_border`
+  const pens = meta2d.find(tagName)
   if (pens.length) {
     pens.forEach((p) => {
-      const v = { id: p.id, lineWidth: hasBorder ? 1 : 0 };
-      meta2d.setValue(v);
-    });
+      const v = { id: p.id, lineWidth: hasBorder ? 1 : 0 }
+      meta2d.setValue(v)
+    })
   }
-  meta2d.render();
+  meta2d.render()
 }
 
-function changeValue(prop: string) {
-  const childIds = selections.pen!.children;
-  const child = childIds!.map(id => meta2d.findOne(id));
+function changeValue(prop: keyof PointForm) {
+  const childIds = selections.pen?.children
+  const child = (childIds ?? []).map(id => meta2d.findOne(id))
   if (prop === 'equipId') {
-    meta2d.setValue({ id: form.id, tags: [form.equipId] }, { render: true });
-    return;
+    meta2d.setValue({ id: form.id, tags: [form.equipId] }, { render: true })
+    return
   }
   if (prop === 'hasBorder') {
-    updateBorder(form.hasBorder);
-    return;
+    updateBorder(Boolean(form.hasBorder))
+    return
   }
   if (prop === 'pointId') {
-    const nextDataId = `${form.pointId}-${form.signalType}`;
-    form.dataId = nextDataId;
-    const label = pointOptions.value.find(i => i.value === form.pointId)?.label || '';
-    form.pointLabel = label;
+    const nextDataId = `${form.pointId}-${form.signalType}`
+    form.dataId = nextDataId
+    const label = pointOptions.value.find(i => i.value === form.pointId)?.label || ''
+    form.pointLabel = label
     meta2d.setValue({
       id: form.id,
       dataId: nextDataId,
       layerName: label,
       tags: [form.equipId, form.pointId, 'hasPointId'],
-    } as any);
-    if (child.length === 7) {
-      meta2d.setValue({ id: child[1]!.id, text: label });
+    } as ExtendedPen)
+    const labelChild = child[1]
+    const valueChild = child[3]
+    const timeChild = child[4]
+    if (child.length === 7 && labelChild && valueChild && timeChild) {
+      meta2d.setValue({ id: labelChild.id, text: label })
       meta2d.setValue({
-        id: child[3]!.id,
-        tags: replaceTagBySuffix(child[3]!.tags, '__value', `${nextDataId}__value`),
-      });
+        id: valueChild.id,
+        tags: replaceTagBySuffix(valueChild.tags, '__value', `${nextDataId}__value`),
+      })
       meta2d.setValue({
-        id: child[4]!.id,
-        tags: replaceTagBySuffix(child[4]!.tags, '__time', `${nextDataId}__time`),
-      });
+        id: timeChild.id,
+        tags: replaceTagBySuffix(timeChild.tags, '__time', `${nextDataId}__time`),
+      })
     }
-    meta2d.render();
-    return;
+    meta2d.render()
+    return
   }
   if (prop === 'signalType') {
-    if (child.length !== 7)
-      return;
-    const nextDataId = `${form.pointId}-${form.signalType}`;
-    form.dataId = nextDataId;
-    meta2d.setValue({ id: child[2]!.id, text: signalInfoMap[form.signalType].nameText });
+    const signalChild = child[2]
+    const valueChild = child[3]
+    const timeChild = child[4]
+    const signalInfo = signalInfoMap[form.signalType]
+    if (child.length !== 7 || !signalChild || !valueChild || !timeChild || !signalInfo) {
+      return
+    }
+    const nextDataId = `${form.pointId}-${form.signalType}`
+    form.dataId = nextDataId
+    meta2d.setValue({ id: signalChild.id, text: signalInfo.nameText })
     meta2d.setValue({
-      id: child[3]!.id,
-      text: signalInfoMap[form.signalType].valueText,
-      tags: replaceTagBySuffix(child[3]!.tags, '__value', `${nextDataId}__value`),
-    });
+      id: valueChild.id,
+      text: signalInfo.valueText,
+      tags: replaceTagBySuffix(valueChild.tags, '__value', `${nextDataId}__value`),
+    })
     meta2d.setValue({
-      id: child[4]!.id,
-      tags: replaceTagBySuffix(child[4]!.tags, '__time', `${nextDataId}__time`),
-    });
-    meta2d.setValue({ id: form.id, dataId: nextDataId });
-    meta2d.render();
-    return;
+      id: timeChild.id,
+      tags: replaceTagBySuffix(timeChild.tags, '__time', `${nextDataId}__time`),
+    })
+    meta2d.setValue({ id: form.id, dataId: nextDataId } as ExtendedPen)
+    meta2d.render()
+    return
   }
-  updatePropByTag(prop);
+  updatePropByTag(prop)
 }
 
-function changeRect(prop: string) {
-  const v = { id: form.id } as any;
-  v[prop] = form[prop];
-  meta2d.setValue(v, { render: true });
+function changeRect(prop: 'x' | 'y' | 'width' | 'height') {
+  const v: Record<string, unknown> = { id: form.id }
+  v[prop] = form[prop]
+  meta2d.setValue(v as Pen, { render: true })
 }
 
 function toggleBold() {
-  form.fontWeight = form.fontWeight === 'bold' ? '' : 'bold';
-  changeValue('fontWeight');
+  form.fontWeight = form.fontWeight === 'bold' ? '' : 'bold'
+  changeValue('fontWeight')
 }
 
 function toggleItalic() {
-  form.fontStyle = form.fontStyle === 'italic' ? '' : 'italic';
-  changeValue('fontStyle');
+  form.fontStyle = form.fontStyle === 'italic' ? '' : 'italic'
+  changeValue('fontStyle')
 }
 
-usePenLifecycleEvents(getPen);
+usePenLifecycleEvents(getPen)
 </script>
 
 <template>
   <div py-3>
-    <div mb-3 text-sm font-bold flex items-center gap-2>
+    <div
+      mb-3
+      text-sm
+      font-bold
+      flex
+      items-center
+      gap-2
+    >
       <div i-lucide:activity text-accent text-base />
       <span>{{ t('props.pointTitle') }}</span>
     </div>
@@ -271,26 +338,56 @@ usePenLifecycleEvents(getPen);
     <!-- 实时绑定标识（一键复制对接后端 WS/MQTT/HTTP） -->
     <div
       v-if="form.dataId"
-      mb-3 px-2.5 py-2 rounded-lg border="1 solid" border-base bg-surface
-      flex items-center justify-between gap-2
+      mb-3
+      px-2.5
+      py-2
+      rounded-lg
+      border="1 solid"
+      border-base
+      bg-surface
+      flex
+      items-center
+      justify-between
+      gap-2
     >
       <div min-w-0>
         <div text-10px op50 uppercase tracking-wider>
           dataId
         </div>
-        <div font-mono text-11px text-accent font-medium truncate :title="form.dataId">
+        <div
+          font-mono
+          text-11px
+          text-accent
+          font-medium
+          truncate
+          :title="form.dataId"
+        >
           {{ form.dataId }}
         </div>
       </div>
       <a-tooltip :content="t('props.copyDataId')">
-        <button type="button" icon-button-sm shrink-0 op70 hover:op100 @click="copyDataId">
+        <button
+          type="button"
+          icon-button-sm
+          shrink-0
+          op70
+          hover:op100
+          @click="copyDataId"
+        >
           <div i-lucide:copy text-xs />
         </button>
       </a-tooltip>
     </div>
 
     <!-- 数据绑定 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionBinding') }}
     </div>
     <a-form :model="form" auto-label-width label-align="left" size="mini">
@@ -304,7 +401,7 @@ usePenLifecycleEvents(getPen);
         </a-select>
       </a-form-item>
 
-      <a-form-item v-if="hasSeletedEquip" :label="t('props.point')" name="pointId">
+      <a-form-item v-if="hasSelectedEquip" :label="t('props.point')" name="pointId">
         <a-select v-model="form.pointId" @change="changeValue('pointId')">
           <a-option v-for="item in pointOptions" :key="item.value" :value="item.value" :label="item.label" />
         </a-select>
@@ -319,11 +416,20 @@ usePenLifecycleEvents(getPen);
 
     <!-- 阈值告警规则 -->
     <div
-      my-3 p-2.5 rounded-lg border="1 solid"
+      my-3
+      p-2.5
+      rounded-lg
+      border="1 solid"
       :class="form.alertEnabled ? 'border-red-500/40 bg-red-500/5' : 'border-base bg-surface'"
     >
       <div flex items-center justify-between mb-2>
-        <span text-xs font-semibold flex items-center gap-1.5>
+        <span
+          text-xs
+          font-semibold
+          flex
+          items-center
+          gap-1.5
+        >
           <span i-lucide:circle-alert :class="form.alertEnabled ? 'text-red-500' : 'op50'" />
           {{ t('props.sectionAlert') }}
         </span>
@@ -332,19 +438,38 @@ usePenLifecycleEvents(getPen);
 
       <template v-if="form.alertEnabled">
         <div grid="~ cols-2 gap-2" mb-2>
-          <a-input-number v-model="form.alertMin" size="mini" hide-button :placeholder="t('props.alertMin')" @change="updateAlertConfig">
+          <a-input-number
+            v-model="form.alertMin"
+            size="mini"
+            hide-button
+            :placeholder="t('props.alertMin')"
+            @change="updateAlertConfig"
+          >
             <template #prefix>
               <span op50 text-10px>Min</span>
             </template>
           </a-input-number>
-          <a-input-number v-model="form.alertMax" size="mini" hide-button :placeholder="t('props.alertMax')" @change="updateAlertConfig">
+          <a-input-number
+            v-model="form.alertMax"
+            size="mini"
+            hide-button
+            :placeholder="t('props.alertMax')"
+            @change="updateAlertConfig"
+          >
             <template #prefix>
               <span op50 text-10px>Max</span>
             </template>
           </a-input-number>
         </div>
 
-        <div flex items-center justify-between gap-3 text-xs mb-2>
+        <div
+          flex
+          items-center
+          justify-between
+          gap-3
+          text-xs
+          mb-2
+        >
           <span op70 whitespace-nowrap shrink-0>{{ t('props.alertColor') }}</span>
           <ColorPicker v-model="form.alertColor" hide-reset @change="updateAlertConfig" />
         </div>
@@ -358,7 +483,14 @@ usePenLifecycleEvents(getPen);
     <a-divider class="!my-2.5" />
 
     <!-- 外观样式 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionStyle') }}
     </div>
     <a-form :model="form" auto-label-width label-align="left" size="mini">
@@ -383,18 +515,38 @@ usePenLifecycleEvents(getPen);
       </a-form-item>
 
       <a-form-item :label="t('props.borderRadius')" name="borderRadius">
-        <a-input-number v-model="form.borderRadius" :min="0" :max="1" :step="0.05" hide-button @change="changeValue('borderRadius')" />
+        <a-input-number
+          v-model="form.borderRadius"
+          :min="0"
+          :max="1"
+          :step="0.05"
+          hide-button
+          @change="changeValue('borderRadius')"
+        />
       </a-form-item>
 
       <a-form-item :label="t('props.opacity')" name="globalAlpha">
-        <a-slider v-model="form.globalAlpha" :min="0" :max="1" :step="0.01" @change="changeValue('globalAlpha')" />
+        <a-slider
+          v-model="form.globalAlpha"
+          :min="0"
+          :max="1"
+          :step="0.01"
+          @change="changeValue('globalAlpha')"
+        />
       </a-form-item>
     </a-form>
 
     <a-divider class="!my-2.5" />
 
     <!-- 位置与尺寸 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionLayout') }}
     </div>
     <div grid="~ cols-2 gap-2" mb-3>
@@ -408,12 +560,24 @@ usePenLifecycleEvents(getPen);
           <span op50 text-11px font-mono>Y</span>
         </template>
       </a-input-number>
-      <a-input-number v-model="form.width" size="mini" hide-button :min="1" @change="changeRect('width')">
+      <a-input-number
+        v-model="form.width"
+        size="mini"
+        hide-button
+        :min="1"
+        @change="changeRect('width')"
+      >
         <template #prefix>
           <span op50 text-11px font-mono>W</span>
         </template>
       </a-input-number>
-      <a-input-number v-model="form.height" size="mini" hide-button :min="1" @change="changeRect('height')">
+      <a-input-number
+        v-model="form.height"
+        size="mini"
+        hide-button
+        :min="1"
+        @change="changeRect('height')"
+      >
         <template #prefix>
           <span op50 text-11px font-mono>H</span>
         </template>
@@ -423,7 +587,14 @@ usePenLifecycleEvents(getPen);
     <a-divider class="!my-2.5" />
 
     <!-- 文本样式 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionText') }}
     </div>
     <a-form :model="form" auto-label-width label-align="left" size="mini">
@@ -432,7 +603,13 @@ usePenLifecycleEvents(getPen);
       </a-form-item>
 
       <a-form-item :label="t('props.fontSize')" name="fontSize">
-        <a-input-number v-model="form.fontSize" :min="8" :max="72" hide-button @change="changeValue('fontSize')">
+        <a-input-number
+          v-model="form.fontSize"
+          :min="8"
+          :max="72"
+          hide-button
+          @change="changeValue('fontSize')"
+        >
           <template #suffix>
             px
           </template>
@@ -442,14 +619,21 @@ usePenLifecycleEvents(getPen);
       <a-form-item :label="t('props.fontStyle')">
         <div flex items-center gap-1>
           <button
-            type="button" icon-button-sm px-2 font-bold
+            type="button"
+            icon-button-sm
+            px-2
+            font-bold
             :class="{ 'bg-primary/15! text-primary border-primary!': form.fontWeight === 'bold' }"
             @click="toggleBold"
           >
             B
           </button>
           <button
-            type="button" icon-button-sm px-2 italic font-serif
+            type="button"
+            icon-button-sm
+            px-2
+            italic
+            font-serif
             :class="{ 'bg-primary/15! text-primary border-primary!': form.fontStyle === 'italic' }"
             @click="toggleItalic"
           >

@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import type { Pen } from '@meta2d/core';
+import type { Pen } from '@meta2d/core'
 
-const { t } = useI18n();
-const { selections } = useMeta2dSelection();
+defineOptions({ name: 'ToolbarLayout' })
+
+const { t } = useI18n()
+const { selections } = useMeta2dSelection()
 
 function layout() {
-  if (selections.pens?.length && selections.pens.length > 1) {
-    meta2d.layout(selections.pens as Pen[]);
-    return;
+  if (!meta2d) {
+    return
   }
-  meta2d.layout();
+  if (selections.pens?.length && selections.pens.length > 1) {
+    meta2d.layout(selections.pens as Pen[])
+    return
+  }
+  meta2d.layout()
 }
 </script>
 

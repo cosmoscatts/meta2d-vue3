@@ -6,7 +6,7 @@ import {
   presetWind3,
   transformerDirectives,
   transformerVariantGroup,
-} from 'unocss';
+} from 'unocss'
 
 export default defineConfig({
   shortcuts: [
@@ -85,4 +85,4 @@ export default defineConfig({
     'i-lucide:lock',
     'i-lucide:lock-open',
   ],
-});
+})

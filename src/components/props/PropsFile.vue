@@ -1,15 +1,20 @@
 <script lang="ts" setup>
+import type { Ref } from 'vue'
+
 import {
   getDefaultBackgroundColor,
   getDefaultGridColor,
   getDefaultRuleColor,
-} from '~/const';
+} from '~/constants'
+import type { ExtendedMeta2dStore, FileProps } from '~/types'
 
-const { t } = useI18n();
-const isViewMounted = inject('isViewMounted') as Ref<boolean>;
+defineOptions({ name: 'PropsFile' })
 
-const { updateDisableScale } = useScale();
-const { activeProjectId, markDirty } = useProjects();
+const { t } = useI18n()
+const isViewMounted = inject('isViewMounted') as Ref<boolean>
+
+const { updateDisableScale } = useScale()
+const { activeProjectId, markDirty } = useProjects()
 
 const form = reactive<FileProps>({
   grid: undefined,
@@ -21,55 +26,69 @@ const form = reactive<FileProps>({
   disableScale: undefined,
   activeColor: '', // 选中颜色
   hoverColor: '', // 悬浮颜色
-});
+})
 
 function setForm() {
-  if (!meta2d)
-    return;
-  const options = meta2d.getOptions();
-  form.disableScale = options.disableScale;
-  form.hoverColor = options.hoverColor;
-  form.activeColor = options.activeColor;
+  if (!meta2d) {
+    return
+  }
+  const options = meta2d.getOptions()
+  form.disableScale = options.disableScale
+  form.hoverColor = options.hoverColor
+  form.activeColor = options.activeColor
 
-  const data = meta2d.store.data;
-  let gridColor = data.gridColor;
-  if (gridColor && ['#AAAAAA', '#AAA3'].includes(gridColor.toUpperCase())) // 初次加载时覆盖默认颜色
-    gridColor = options.gridColor;
-  form.grid = data.grid;
-  form.gridSize = data.gridSize;
-  form.background = data.background;
-  form.rule = data.rule;
-  form.ruleColor = data.ruleColor;
-  form.gridColor = gridColor;
+  const data = meta2d.store.data
+  let gridColor = data.gridColor
+  // 初次加载时覆盖默认颜色
+  if (gridColor && ['#AAAAAA', '#AAA3'].includes(gridColor.toUpperCase())) {
+    gridColor = options.gridColor
+  }
+  form.grid = data.grid
+  form.gridSize = data.gridSize
+  form.background = data.background
+  form.rule = data.rule
+  form.ruleColor = data.ruleColor
+  form.gridColor = gridColor
 }
 
-onMounted(async () => {
-  await until(isViewMounted);
+let syncTimer: ReturnType<typeof setTimeout> | null = null
 
-  setForm();
-  meta2d?.on('opened', setForm);
-});
+onMounted(async () => {
+  await until(isViewMounted).toBe(true)
+
+  setForm()
+  meta2d?.on('opened', setForm)
+})
 
 onUnmounted(() => {
-  meta2d?.off('opened', setForm);
-});
+  if (syncTimer) {
+    clearTimeout(syncTimer)
+    syncTimer = null
+  }
+  meta2d?.off('opened', setForm)
+})
 
 watch([isDark, activeProjectId], () => {
-  setTimeout(setForm, 80);
-});
+  if (syncTimer) {
+    clearTimeout(syncTimer)
+  }
+  syncTimer = setTimeout(() => {
+    syncTimer = null
+    setForm()
+  }, 80)
+})
 
 function onChangeBackground() {
   if (form.background
     && meta2d.store.data.background
-    && form.background.toLowerCase() === meta2d.store.data.background.toLowerCase()
-  ) {
-    return;
+    && form.background.toLowerCase() === meta2d.store.data.background.toLowerCase()) {
+    return
   }
 
-  meta2d.setBackgroundColor(form.background);
-  (meta2d.store as any).patchFlagsBackground = true;
-  meta2d.render();
-  markDirty();
+  meta2d.setBackgroundColor(form.background)
+  ;(meta2d.store as ExtendedMeta2dStore).patchFlagsBackground = true
+  meta2d.render()
+  markDirty()
 }
 
 function onChangeOptions() {
@@ -82,32 +101,32 @@ function onChangeOptions() {
     disableScale,
     activeColor,
     hoverColor,
-  } = form;
+  } = form
   const changeRuleColor = !(form.ruleColor
     && meta2d.store.data.ruleColor
-    && form.ruleColor.toLowerCase() === meta2d.store.data.ruleColor.toLowerCase());
+    && form.ruleColor.toLowerCase() === meta2d.store.data.ruleColor.toLowerCase())
   const changeGridColor = !(form.gridColor
     && meta2d.store.data.gridColor
-    && form.gridColor.toLowerCase() === meta2d.store.data.gridColor.toLowerCase());
+    && form.gridColor.toLowerCase() === meta2d.store.data.gridColor.toLowerCase())
   meta2d.setRule({
     rule,
     ruleColor: changeRuleColor ? ruleColor : undefined,
-  });
+  })
   meta2d.setOptions({
     disableScale,
     activeColor,
     hoverColor,
-  });
+  })
   meta2d.setGrid({
     grid,
     gridSize,
     gridColor: changeGridColor ? gridColor : undefined,
-  });
-  meta2d.store.patchFlagsTop = true;
-  (meta2d.store as any).patchFlagsBackground = true;
-  meta2d.render();
-  updateDisableScale(isViewMounted);
-  markDirty();
+  })
+  meta2d.store.patchFlagsTop = true
+  ;(meta2d.store as ExtendedMeta2dStore).patchFlagsBackground = true
+  meta2d.render()
+  updateDisableScale(isViewMounted)
+  markDirty()
 }
 </script>
 
@@ -115,7 +134,13 @@ function onChangeOptions() {
   <div py-2>
     <a-tabs default-active-key="canvas" size="small">
       <a-tab-pane key="canvas" :title="t('props.canvas')">
-        <a-form :model="form" label-align="left" auto-label-width size="small" pt-2>
+        <a-form
+          :model="form"
+          label-align="left"
+          auto-label-width
+          size="small"
+          pt-2
+        >
           <a-form-item :label="t('props.grid')" name="grid">
             <a-switch v-model="form.grid" size="small" @change="onChangeOptions" />
           </a-form-item>
@@ -139,7 +164,13 @@ function onChangeOptions() {
           </a-form-item>
 
           <a-form-item :label="t('props.enableScale')" name="disableScale">
-            <a-switch v-model="form.disableScale" size="small" :checked-value="false" :unchecked-value="true" @change="onChangeOptions" />
+            <a-switch
+              v-model="form.disableScale"
+              size="small"
+              :checked-value="false"
+              :unchecked-value="true"
+              @change="onChangeOptions"
+            />
           </a-form-item>
 
           <a-divider class="!my-2" />

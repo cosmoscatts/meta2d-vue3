@@ -1,8 +1,8 @@
 <script setup lang="ts">
-defineOptions({ name: 'ToolbarPreview' });
+defineOptions({ name: 'ToolbarPreview' })
 
-const { t } = useI18n();
-const { visible, preview } = usePreview();
+const { t } = useI18n()
+const { visible, preview } = usePreview()
 </script>
 
 <template>
@@ -11,5 +11,5 @@ const { visible, preview } = usePreview();
       <div i-lucide:eye w-15px h-15px />
     </button>
   </a-tooltip>
-  <Preview v-model:visible="visible" />
+  <PreviewModal v-model:visible="visible" />
 </template>

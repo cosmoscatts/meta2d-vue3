@@ -1,7 +1,9 @@
 <script setup lang="ts">
-const { t } = useI18n();
+defineOptions({ name: 'ToolbarFocus' })
+
+const { t } = useI18n()
 function focus() {
-  meta2d.fitView();
+  meta2d?.fitView()
 }
 </script>
 

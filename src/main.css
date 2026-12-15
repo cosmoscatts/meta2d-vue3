@@ -4,12 +4,12 @@
   box-sizing: border-box;
 }
 
-:where(button:not([class*="arco-"])) {
+:where(button:not([class*='arco-'])) {
+  padding: 0;
+  font: inherit;
+  color: inherit;
   background: transparent;
   border: 0;
-  color: inherit;
-  font: inherit;
-  padding: 0;
 }
 
 html,
@@ -20,36 +20,43 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 html.dark {
-  background: #0f172a;
   color: #f1f5f9;
+  background: #0f172a;
   color-scheme: dark;
 }
 
-:root, :root::selection {
-  --c-bg-base: #ffffff;
+:root,
+:root::selection {
+  --c-bg-base: #fff;
   --c-bg-surface: #f8fafc;
-  --c-border-base: rgba(15, 23, 42, 0.08);
-  --c-accent: #722ED1;
-  --c-accent-soft: rgba(114, 46, 209, 0.09);
-  --c-accent-border: rgba(114, 46, 209, 0.28);
-  --c-scrollbar: rgba(15, 23, 42, 0.16);
-  --c-scrollbar-hover: rgba(15, 23, 42, 0.3);
+  --c-border-base: rgb(15 23 42 / 8%);
+  --c-accent: #722ed1;
+  --c-accent-soft: rgb(114 46 209 / 9%);
+  --c-accent-border: rgb(114 46 209 / 28%);
+  --c-scrollbar: rgb(15 23 42 / 16%);
+  --c-scrollbar-hover: rgb(15 23 42 / 30%);
 }
 
 .dark {
   --c-bg-base: #0f172a;
   --c-bg-surface: #162033;
-  --c-border-base: rgba(255, 255, 255, 0.08);
+  --c-border-base: rgb(255 255 255 / 8%);
   --c-accent: #c084fc;
-  --c-accent-soft: rgba(168, 85, 247, 0.16);
-  --c-accent-border: rgba(192, 132, 252, 0.34);
-  --c-scrollbar: rgba(255, 255, 255, 0.16);
-  --c-scrollbar-hover: rgba(255, 255, 255, 0.32);
+  --c-accent-soft: rgb(168 85 247 / 16%);
+  --c-accent-border: rgb(192 132 252 / 34%);
+  --c-scrollbar: rgb(255 255 255 / 16%);
+  --c-scrollbar-hover: rgb(255 255 255 / 32%);
 }
 
 ::-webkit-scrollbar {
@@ -85,32 +92,35 @@ html.dark {
   width: 28px;
   height: 28px;
   padding: 0;
+  color: inherit;
+  background: transparent;
   border: 0;
   border-radius: 6px;
-  background: transparent;
-  color: inherit;
   cursor: pointer;
   opacity: 0.72;
-  transition: background-color 0.15s ease, opacity 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease,
+    color 0.15s ease;
 }
 
 .toolbar-btn:hover {
+  background-color: rgb(148 163 184 / 14%);
   opacity: 1;
-  background-color: rgba(148, 163, 184, 0.14);
 }
 
 .toolbar-btn-active {
-  opacity: 1 !important;
   color: var(--c-accent) !important;
   background-color: var(--c-accent-soft) !important;
+  opacity: 1 !important;
 }
 
 .meta2d-map {
+  overflow: hidden;
+  background: #f5f7fb !important;
   border: 1px solid var(--c-border-base) !important;
   border-radius: 10px !important;
-  overflow: hidden;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
-  background: #f5f7fb !important;
+  box-shadow: 0 10px 28px rgb(15 23 42 / 12%) !important;
 }
 
 .meta2d-map div {
@@ -120,22 +130,22 @@ html.dark {
 
 html.dark .meta2d-map {
   background: #131c2e !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 50%) !important;
 }
 
 .meta2d-tooltip {
-  background: rgba(15, 23, 42, 0.92) !important;
-  color: #f8fafc !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 8px !important;
   padding: 6px 10px !important;
   font-size: 12px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+  color: #f8fafc !important;
+  background: rgb(15 23 42 / 92%) !important;
+  border: 1px solid rgb(255 255 255 / 10%) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%) !important;
 }
 
 /* Arco Tabs */
 .arco-tabs-content {
-  padding-top: 0px !important;
+  padding-top: 0 !important;
 }
 
 .arco-tabs-nav::before {
@@ -162,11 +172,11 @@ html.dark .meta2d-map {
 }
 
 .arco-collapse-item-header {
-  background-color: transparent !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
   padding-top: 8px !important;
   padding-bottom: 8px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  background-color: transparent !important;
 }
 
 /* Compact Inspector Form Items */
@@ -187,26 +197,27 @@ html.dark .meta2d-map {
 
 /* Dropdown */
 .arco-dropdown {
+  padding: 4px;
   background-color: var(--c-bg-base);
   border-color: var(--c-border-base);
   border-radius: 10px;
-  padding: 4px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 14%);
 }
 
 html.dark .arco-dropdown {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 55%);
+}
+
+.arco-dropdown-option {
+  --at-apply: text-base;
+
+  font-size: 12px;
+  border-radius: 6px;
 }
 
 .arco-dropdown-option-active,
 .arco-dropdown-option:not(.arco-dropdown-option-disabled):hover {
   --at-apply: bg-active;
-}
-
-.arco-dropdown-option {
-  --at-apply: text-base;
-  font-size: 12px;
-  border-radius: 6px;
 }
 
 /* Divider */
@@ -218,9 +229,10 @@ html.dark .arco-dropdown {
 /* Tooltip */
 .arco-tooltip-content {
   --at-apply: bg-base text-base text-xs border-box;
+
   padding: 5px 9px;
   border-radius: 6px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 6px 20px rgb(15 23 42 / 16%);
 }
 
 .arco-trigger-arrow {
@@ -236,9 +248,9 @@ html.dark .arco-dropdown {
 
 /* Modal */
 .arco-modal {
+  overflow: hidden;
   background-color: var(--c-bg-base);
   border-radius: 12px;
-  overflow: hidden;
 }
 
 .arco-modal-fullscreen {

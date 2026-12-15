@@ -1,11 +1,40 @@
 <script lang="ts" setup>
-import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces';
-import type { Pen } from '@meta2d/core';
+import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces'
+import type { Pen } from '@meta2d/core'
 
-const { t } = useI18n();
-const { selections } = useMeta2dSelection();
+import type { ExtendedPen } from '~/types'
 
-const form = reactive<any>({
+defineOptions({ name: 'PropsPen' })
+
+const { t } = useI18n()
+const { selections } = useMeta2dSelection()
+
+interface PenForm {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  rotate: number
+  text: string
+  color: string
+  lineWidth: number
+  textColor: string
+  fontFamily: string
+  fontSize: number
+  lineHeight: number
+  fontWeight: string
+  fontStyle: string
+  background: string
+  dash: number
+  borderRadius: number
+  globalAlpha: number
+  textAlign: 'left' | 'center' | 'right'
+  textBaseline: 'top' | 'middle' | 'bottom'
+  image: string
+}
+
+const form = reactive<PenForm>({
   id: '',
   x: 0,
   y: 0,
@@ -29,94 +58,101 @@ const form = reactive<any>({
   textAlign: 'center',
   textBaseline: 'middle',
   image: '',
-});
+})
 
-const canAddBgImageNames = ['square', 'rectangle', 'circle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'pentagram'];
+const canAddBgImageNames = ['square', 'rectangle', 'circle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'pentagram']
 const showAddBgImage = computed(() => {
-  const pen = selections.pen;
-  if (!pen || !pen.name?.length)
-    return false;
-  return canAddBgImageNames.includes(pen.name);
-});
+  const pen = selections.pen
+  if (!pen || !pen.name?.length) {
+    return false
+  }
+  return canAddBgImageNames.includes(pen.name)
+})
 
 function getPen() {
-  const pen = selections.pen;
-  if (!pen)
-    return;
-  form.id = pen.id || '';
-  form.text = pen.text || '';
-  form.color = pen.color || '';
-  form.lineWidth = pen.lineWidth ?? 1;
-  form.rotate = Math.round(pen.rotate || 0);
-  form.textColor = pen.textColor || '';
-  form.fontFamily = pen.fontFamily || '';
-  form.fontSize = pen.fontSize || 12;
-  form.lineHeight = pen.lineHeight || 1.5;
-  form.fontWeight = pen.fontWeight || '';
-  form.fontStyle = pen.fontStyle || '';
-  form.background = pen.background || '';
-  form.dash = (pen as any).dash || 0;
-  form.borderRadius = pen.borderRadius || 0;
-  form.globalAlpha = pen.globalAlpha ?? 1;
-  form.textAlign = pen.textAlign || 'center';
-  form.textBaseline = pen.textBaseline || 'middle';
+  const pen = selections.pen
+  if (!pen) {
+    return
+  }
+  form.id = pen.id || ''
+  form.text = pen.text || ''
+  form.color = pen.color || ''
+  form.lineWidth = pen.lineWidth ?? 1
+  form.rotate = Math.round(pen.rotate || 0)
+  form.textColor = pen.textColor || ''
+  form.fontFamily = pen.fontFamily || ''
+  form.fontSize = pen.fontSize || 12
+  form.lineHeight = pen.lineHeight || 1.5
+  form.fontWeight = pen.fontWeight || ''
+  form.fontStyle = pen.fontStyle || ''
+  form.background = pen.background || ''
+  form.dash = (pen as ExtendedPen).dash || 0
+  form.borderRadius = pen.borderRadius || 0
+  form.globalAlpha = pen.globalAlpha ?? 1
+  form.textAlign = (pen.textAlign as PenForm['textAlign']) || 'center'
+  form.textBaseline = (pen.textBaseline as PenForm['textBaseline']) || 'middle'
 
-  const rect = meta2d.getPenRect(pen as Pen);
+  const rect = meta2d.getPenRect(pen as Pen)
   if (rect) {
-    form.x = Math.round(rect.x || 0);
-    form.y = Math.round(rect.y || 0);
-    form.width = Math.round(rect.width || 0);
-    form.height = Math.round(rect.height || 0);
+    form.x = Math.round(rect.x || 0)
+    form.y = Math.round(rect.y || 0)
+    form.width = Math.round(rect.width || 0)
+    form.height = Math.round(rect.height || 0)
   }
 
-  if (showAddBgImage.value)
-    form.image = pen.image || '';
+  if (showAddBgImage.value) {
+    form.image = pen.image || ''
+  }
 }
 
-watch(() => selections.pen?.id, getPen);
+watch(() => selections.pen?.id, getPen)
 
-const lineDashs = [undefined, [5, 5]];
+const lineDashes = [undefined, [5, 5]]
 
-function changeValue(prop: string) {
-  const v: any = { id: form.id };
-  v[prop] = form[prop];
-  if (prop === 'dash')
-    v.lineDash = lineDashs[v[prop]];
+function changeValue(prop: keyof PenForm) {
+  const v: Record<string, unknown> = { id: form.id }
+  v[prop] = form[prop]
+  if (prop === 'dash') {
+    v.lineDash = lineDashes[form.dash]
+  }
 
-  meta2d.setValue(v, { render: true });
+  meta2d.setValue(v as Pen, { render: true })
 }
 
-function changeRect(prop: string) {
-  const v: any = { id: form.id };
-  v[prop] = form[prop];
-  meta2d.setValue(v, { render: true });
+function changeRect(prop: 'x' | 'y' | 'width' | 'height') {
+  const v: Record<string, unknown> = { id: form.id }
+  v[prop] = form[prop]
+  meta2d.setValue(v as Pen, { render: true })
 }
 
 function toggleBold() {
-  form.fontWeight = form.fontWeight === 'bold' ? '' : 'bold';
-  changeValue('fontWeight');
+  form.fontWeight = form.fontWeight === 'bold' ? '' : 'bold'
+  changeValue('fontWeight')
 }
 
 function toggleItalic() {
-  form.fontStyle = form.fontStyle === 'italic' ? '' : 'italic';
-  changeValue('fontStyle');
+  form.fontStyle = form.fontStyle === 'italic' ? '' : 'italic'
+  changeValue('fontStyle')
 }
 
 function setTextAlign(align: 'left' | 'center' | 'right') {
-  form.textAlign = align;
-  changeValue('textAlign');
+  form.textAlign = align
+  changeValue('textAlign')
 }
 
 function setTextBaseline(baseline: 'top' | 'middle' | 'bottom') {
-  form.textBaseline = baseline;
-  changeValue('textBaseline');
+  form.textBaseline = baseline
+  changeValue('textBaseline')
 }
 
 async function onBgImageChange(_: FileItem[], currentFile: FileItem) {
-  const imageUrl = await getFileBase64(currentFile.file!);
-  form.image = imageUrl;
-  changeValue('image');
-  Message.success(t('sidebar.uploadSuccess'));
+  if (!currentFile.file) {
+    return
+  }
+  const imageUrl = await getFileBase64(currentFile.file)
+  form.image = imageUrl
+  changeValue('image')
+  Message.success(t('sidebar.uploadSuccess'))
 }
 
 function removeBgImage() {
@@ -124,25 +160,39 @@ function removeBgImage() {
     title: t('msg.clearTitle'),
     content: t('sidebar.deleteComponentConfirm'),
     ok() {
-      form.image = '';
-      changeValue('image');
-      Message.success(t('sidebar.deleteSuccess'));
+      form.image = ''
+      changeValue('image')
+      Message.success(t('sidebar.deleteSuccess'))
     },
-  });
+  })
 }
 
-usePenLifecycleEvents(getPen);
+usePenLifecycleEvents(getPen)
 </script>
 
 <template>
   <div py-3>
-    <div mb-3 text-sm font-bold flex items-center gap-2>
+    <div
+      mb-3
+      text-sm
+      font-bold
+      flex
+      items-center
+      gap-2
+    >
       <div i-lucide:hexagon text-accent text-base />
       <span>{{ t('props.penTitle') }}</span>
     </div>
 
     <!-- 位置与尺寸 2x2 紧凑网格 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionLayout') }}
     </div>
     <div grid="~ cols-2 gap-2" mb-2>
@@ -156,12 +206,24 @@ usePenLifecycleEvents(getPen);
           <span op50 text-11px font-mono>Y</span>
         </template>
       </a-input-number>
-      <a-input-number v-model="form.width" size="mini" hide-button :min="1" @change="changeRect('width')">
+      <a-input-number
+        v-model="form.width"
+        size="mini"
+        hide-button
+        :min="1"
+        @change="changeRect('width')"
+      >
         <template #prefix>
           <span op50 text-11px font-mono>W</span>
         </template>
       </a-input-number>
-      <a-input-number v-model="form.height" size="mini" hide-button :min="1" @change="changeRect('height')">
+      <a-input-number
+        v-model="form.height"
+        size="mini"
+        hide-button
+        :min="1"
+        @change="changeRect('height')"
+      >
         <template #prefix>
           <span op50 text-11px font-mono>H</span>
         </template>
@@ -181,7 +243,14 @@ usePenLifecycleEvents(getPen);
     <a-divider class="!my-2.5" />
 
     <!-- 外观样式 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionStyle') }}
     </div>
     <a-form :model="form" auto-label-width label-align="left" size="mini">
@@ -194,7 +263,13 @@ usePenLifecycleEvents(getPen);
       </a-form-item>
 
       <a-form-item :label="t('props.lineWidth')" name="lineWidth">
-        <a-input-number v-model="form.lineWidth" :min="0" :max="20" hide-button @change="changeValue('lineWidth')" />
+        <a-input-number
+          v-model="form.lineWidth"
+          :min="0"
+          :max="20"
+          hide-button
+          @change="changeValue('lineWidth')"
+        />
       </a-form-item>
 
       <a-form-item :label="t('props.lineStyle')" name="dash">
@@ -249,7 +324,14 @@ usePenLifecycleEvents(getPen);
     <a-divider class="!my-2.5" />
 
     <!-- 文本样式 -->
-    <div text-11px font-semibold op60 mb-2 uppercase tracking-wider>
+    <div
+      text-11px
+      font-semibold
+      op60
+      mb-2
+      uppercase
+      tracking-wider
+    >
       {{ t('props.sectionText') }}
     </div>
     <a-form :model="form" auto-label-width label-align="left" size="mini">
@@ -273,7 +355,13 @@ usePenLifecycleEvents(getPen);
       </a-form-item>
 
       <a-form-item :label="t('props.fontSize')" name="fontSize">
-        <a-input-number v-model="form.fontSize" :min="8" :max="120" hide-button @change="changeValue('fontSize')">
+        <a-input-number
+          v-model="form.fontSize"
+          :min="8"
+          :max="120"
+          hide-button
+          @change="changeValue('fontSize')"
+        >
           <template #suffix>
             px
           </template>
@@ -285,14 +373,21 @@ usePenLifecycleEvents(getPen);
         <div flex="~ col" gap-1.5 w-full>
           <div flex items-center gap-1>
             <button
-              type="button" icon-button-sm px-2 font-bold
+              type="button"
+              icon-button-sm
+              px-2
+              font-bold
               :class="{ 'bg-primary/15! text-primary border-primary!': form.fontWeight === 'bold' }"
               @click="toggleBold"
             >
               B
             </button>
             <button
-              type="button" icon-button-sm px-2 italic font-serif
+              type="button"
+              icon-button-sm
+              px-2
+              italic
+              font-serif
               :class="{ 'bg-primary/15! text-primary border-primary!': form.fontStyle === 'italic' }"
               @click="toggleItalic"
             >
@@ -302,7 +397,11 @@ usePenLifecycleEvents(getPen);
             <button
               v-for="item in ([['left', 'i-lucide:align-left'], ['center', 'i-lucide:align-center'], ['right', 'i-lucide:align-right']] as const)"
               :key="item[0]"
-              type="button" icon-button-sm flex items-center justify-center
+              type="button"
+              icon-button-sm
+              flex
+              items-center
+              justify-center
               :class="{ 'bg-primary/15! text-primary border-primary!': form.textAlign === item[0] }"
               @click="setTextAlign(item[0])"
             >
@@ -313,7 +412,11 @@ usePenLifecycleEvents(getPen);
             <button
               v-for="item in ([['top', 'i-lucide:align-start-horizontal'], ['middle', 'i-lucide:align-center-horizontal'], ['bottom', 'i-lucide:align-end-horizontal']] as const)"
               :key="item[0]"
-              type="button" icon-button-sm flex items-center justify-center
+              type="button"
+              icon-button-sm
+              flex
+              items-center
+              justify-center
               :class="{ 'bg-primary/15! text-primary border-primary!': form.textBaseline === item[0] }"
               @click="setTextBaseline(item[0])"
             >

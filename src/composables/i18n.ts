@@ -1,17 +1,19 @@
-export type Locale = 'zh-CN' | 'en-US';
+export type Locale = 'zh-CN' | 'en-US'
 
-const STORAGE_KEY = 'meta2d-locale';
+const STORAGE_KEY = 'meta2d-locale'
 
 function detectInitialLocale(): Locale {
-  if (typeof window === 'undefined')
-    return 'zh-CN';
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved === 'zh-CN' || saved === 'en-US')
-    return saved;
-  return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
+  if (typeof window === 'undefined') {
+    return 'zh-CN'
+  }
+  const saved = localStorage.getItem(STORAGE_KEY)
+  if (saved === 'zh-CN' || saved === 'en-US') {
+    return saved
+  }
+  return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US'
 }
 
-const locale = ref<Locale>(detectInitialLocale());
+const locale = ref<Locale>(detectInitialLocale())
 
 const messages: Record<Locale, Record<string, string>> = {
   'zh-CN': {
@@ -702,29 +704,31 @@ const messages: Record<Locale, Record<string, string>> = {
     'shortcuts.pan': 'Hold & drag to pan canvas',
     'shortcuts.help': 'Toggle shortcuts help',
   },
-};
+}
 
 export function useI18n() {
-  const isZh = computed(() => locale.value === 'zh-CN');
+  const isZh = computed(() => locale.value === 'zh-CN')
 
   function setLocale(next: Locale) {
-    locale.value = next;
-    if (typeof window !== 'undefined')
-      localStorage.setItem(STORAGE_KEY, next);
+    locale.value = next
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STORAGE_KEY, next)
+    }
   }
 
   function toggleLocale() {
-    setLocale(locale.value === 'zh-CN' ? 'en-US' : 'zh-CN');
+    setLocale(locale.value === 'zh-CN' ? 'en-US' : 'zh-CN')
   }
 
   function t(key: string, params?: Record<string, string | number>): string {
-    const dict = messages[locale.value] || messages['zh-CN'];
-    let text = dict[key] ?? messages['zh-CN'][key] ?? key;
+    const dict = messages[locale.value] || messages['zh-CN']
+    let text = dict[key] ?? messages['zh-CN'][key] ?? key
     if (params) {
-      for (const [k, v] of Object.entries(params))
-        text = text.replaceAll(`{${k}}`, String(v));
+      for (const [k, v] of Object.entries(params)) {
+        text = text.replaceAll(`{${k}}`, String(v))
+      }
     }
-    return text;
+    return text
   }
 
   return {
@@ -733,5 +737,5 @@ export function useI18n() {
     setLocale,
     toggleLocale,
     t,
-  };
+  }
 }

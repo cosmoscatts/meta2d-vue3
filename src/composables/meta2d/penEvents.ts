@@ -4,32 +4,35 @@
  * - 组件卸载时自动解绑，防止监听器泄漏
  */
 export function usePenLifecycleEvents(handler: () => void) {
-  const events = ['update', 'resizePens', 'rotatePens', 'valueUpdate'] as const;
-  let rafId: number | null = null;
+  const events = ['update', 'resizePens', 'rotatePens', 'valueUpdate'] as const
+  let rafId: number | null = null
 
   const throttledHandler = () => {
-    if (rafId !== null)
-      return;
+    if (rafId !== null) {
+      return
+    }
     rafId = requestAnimationFrame(() => {
-      rafId = null;
-      handler();
-    });
-  };
+      rafId = null
+      handler()
+    })
+  }
 
   onMounted(() => {
-    handler();
-    if (!meta2d)
-      return;
-    events.forEach(evt => meta2d.on(evt, throttledHandler));
-  });
+    handler()
+    if (!meta2d) {
+      return
+    }
+    events.forEach(evt => meta2d.on(evt, throttledHandler))
+  })
 
   onUnmounted(() => {
     if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
+      cancelAnimationFrame(rafId)
+      rafId = null
     }
-    if (!meta2d)
-      return;
-    events.forEach(evt => meta2d.off(evt, throttledHandler));
-  });
+    if (!meta2d) {
+      return
+    }
+    events.forEach(evt => meta2d.off(evt, throttledHandler))
+  })
 }

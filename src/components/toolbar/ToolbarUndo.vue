@@ -1,7 +1,9 @@
 <script setup lang="ts">
-const { t } = useI18n();
+defineOptions({ name: 'ToolbarUndo' })
+
+const { t } = useI18n()
 function undo() {
-  meta2d.undo();
+  meta2d?.undo()
 }
 </script>
 

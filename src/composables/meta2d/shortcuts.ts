@@ -1,9 +1,9 @@
-import type { Pen } from '@meta2d/core';
+import type { Pen } from '@meta2d/core'
 
 export const isMacPlatform = typeof navigator !== 'undefined'
-  && /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+  && /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
 
-export const modKeyLabel = isMacPlatform ? '⌘' : 'Ctrl';
+export const modKeyLabel = isMacPlatform ? '⌘' : 'Ctrl'
 
 export interface ShortcutItem {
   keys: string
@@ -11,7 +11,7 @@ export interface ShortcutItem {
 }
 
 export function getShortcutList(): ShortcutItem[] {
-  const mod = modKeyLabel;
+  const mod = modKeyLabel
   return [
     { keys: `${mod} + S`, labelKey: 'shortcuts.save' },
     { keys: `${mod} + Z`, labelKey: 'shortcuts.undo' },
@@ -30,116 +30,119 @@ export function getShortcutList(): ShortcutItem[] {
     { keys: ']', labelKey: 'shortcuts.toggleRight' },
     { keys: 'Space + Drag', labelKey: 'shortcuts.pan' },
     { keys: '?', labelKey: 'shortcuts.help' },
-  ];
+  ]
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement))
-    return false;
-  const tag = target.tagName.toLowerCase();
-  return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+  const tag = target.tagName.toLowerCase()
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable
 }
 
 export function useEditorShortcuts() {
-  const { saveCurrentProject, flushPendingAutoSave, isDirty, autoSaveEnabled } = useProjects();
-  const { selections } = useMeta2dSelection();
-  const { toggleLeftSidebar, toggleRightSidebar, shortcutModalVisible } = useEditorState();
-  const { visible: previewVisible } = usePreview();
+  const { saveCurrentProject, flushPendingAutoSave, isDirty, autoSaveEnabled } = useProjects()
+  const { selections } = useMeta2dSelection()
+  const { toggleLeftSidebar, toggleRightSidebar, shortcutModalVisible } = useEditorState()
+  const { visible: previewVisible } = usePreview()
 
   function onKeyDown(e: KeyboardEvent) {
-    if (previewVisible.value)
-      return;
+    if (previewVisible.value) {
+      return
+    }
 
-    const mod = isMacPlatform ? e.metaKey : e.ctrlKey;
-    const key = e.key.toLowerCase();
+    const mod = isMacPlatform ? e.metaKey : e.ctrlKey
+    const key = e.key.toLowerCase()
 
     // ⌘/Ctrl + S 全局保存（即使焦点在输入框也拦截浏览器默认保存）
     if (mod && key === 's') {
-      e.preventDefault();
-      saveCurrentProject();
-      return;
+      e.preventDefault()
+      saveCurrentProject()
+      return
     }
 
-    if (isEditableTarget(e.target))
-      return;
+    if (isEditableTarget(e.target)) {
+      return
+    }
 
     // ⌘/Ctrl + G / Shift+G 组合与取消组合
     if (mod && key === 'g') {
-      e.preventDefault();
-      if (!meta2d)
-        return;
+      e.preventDefault()
+      if (!meta2d) {
+        return
+      }
       if (e.shiftKey) {
-        if (selections.pen?.children?.length)
-          meta2d.uncombine(selections.pen as Pen);
+        if (selections.pen?.children?.length) {
+          meta2d.uncombine(selections.pen as Pen)
+        }
+      } else if (selections.pens && selections.pens.length > 1) {
+        meta2d.combine(selections.pens as Pen[])
       }
-      else if (selections.pens && selections.pens.length > 1) {
-        meta2d.combine(selections.pens as Pen[]);
-      }
-      return;
+      return
     }
 
     // ⌘/Ctrl + 0 重置缩放
     if (mod && key === '0') {
-      e.preventDefault();
-      meta2d?.scale(1);
-      meta2d?.centerView();
-      return;
+      e.preventDefault()
+      meta2d?.scale(1)
+      meta2d?.centerView()
+      return
     }
 
     // ⌘/Ctrl + = / + 放大
     if (mod && (key === '=' || key === '+')) {
-      e.preventDefault();
+      e.preventDefault()
       if (meta2d) {
-        const current = meta2d.store.data.scale || 1;
-        meta2d.scale(Math.min(5, +(current + 0.1).toFixed(2)));
+        const current = meta2d.store.data.scale || 1
+        meta2d.scale(Math.min(5, +(current + 0.1).toFixed(2)))
       }
-      return;
+      return
     }
 
     // ⌘/Ctrl + - 缩小
     if (mod && key === '-') {
-      e.preventDefault();
+      e.preventDefault()
       if (meta2d) {
-        const current = meta2d.store.data.scale || 1;
-        meta2d.scale(Math.max(0.2, +(current - 0.1).toFixed(2)));
+        const current = meta2d.store.data.scale || 1
+        meta2d.scale(Math.max(0.2, +(current - 0.1).toFixed(2)))
       }
-      return;
+      return
     }
 
     if (!mod && !e.altKey) {
       if (e.key === '[') {
-        e.preventDefault();
-        toggleLeftSidebar();
-      }
-      else if (e.key === ']') {
-        e.preventDefault();
-        toggleRightSidebar();
-      }
-      else if (e.key === '?') {
-        e.preventDefault();
-        shortcutModalVisible.value = !shortcutModalVisible.value;
+        e.preventDefault()
+        toggleLeftSidebar()
+      } else if (e.key === ']') {
+        e.preventDefault()
+        toggleRightSidebar()
+      } else if (e.key === '?') {
+        e.preventDefault()
+        shortcutModalVisible.value = !shortcutModalVisible.value
       }
     }
   }
 
   function onBeforeUnload(e: BeforeUnloadEvent) {
     // 若开启了自动保存且存在防抖中的未保存修改，先尝试同步落盘；落盘失败或关闭自动保存时拦截退出
-    if (isDirty.value && autoSaveEnabled.value)
-      flushPendingAutoSave();
+    if (isDirty.value && autoSaveEnabled.value) {
+      flushPendingAutoSave()
+    }
 
     if (isDirty.value) {
-      e.preventDefault();
-      e.returnValue = '';
+      e.preventDefault()
+      e.returnValue = ''
     }
   }
 
   onMounted(() => {
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('beforeunload', onBeforeUnload);
-  });
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('beforeunload', onBeforeUnload)
+  })
 
   onUnmounted(() => {
-    window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('beforeunload', onBeforeUnload);
-  });
+    window.removeEventListener('keydown', onKeyDown)
+    window.removeEventListener('beforeunload', onBeforeUnload)
+  })
 }

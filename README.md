@@ -51,23 +51,23 @@ A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top o
 src/
 ├── assets/               # Industrial equipment SVG assets
 ├── components/
-│   ├── graphics/         # Graphics library management filter
+│   ├── canvas/           # Main canvas view, zoom bar, context menu & runtime preview modal
+│   ├── common/           # Shared UI components (ColorPicker)
+│   ├── layout/           # AppHeader, AppFooter & EditorSidebar shell
 │   ├── modals/           # Template gallery, local projects manager & shortcuts modal
 │   ├── props/            # Context-aware inspectors (File, Multi, Pen, Equip, Point, Line, Communication)
-│   ├── toolbar/          # Modular canvas toolbar controls & file I/O
-│   ├── CanvasZoomBar.vue # Floating canvas zoom & viewport controls
-│   ├── ContextMenu.vue   # OS-aware canvas & node right-click menu
-│   ├── Footer.vue        # Live editor status bar
-│   ├── Layers.vue        # Canvas elements outline tree
-│   ├── SideBar.vue       # Shapes, equipment library, custom components & layers
-│   ├── View.vue          # Main Meta2d canvas container
-│   └── Preview.vue       # Fullscreen SCADA runtime preview & payload debugger
+│   ├── sidebar/          # GraphicsPanel, GraphicsFilter, EquipList, UserComponents & LayersPanel
+│   └── toolbar/          # Modular canvas toolbar controls & file I/O
 ├── composables/
 │   ├── i18n.ts           # Lightweight reactive ZH/EN localization
-│   └── meta2d/           # Modular composables (projects, alerts, communication, shortcuts, selection, etc.)
-└── const/
-    ├── graphics/         # Built-in shape, equipment, and diagram definitions
-    └── templates.ts      # Built-in SCADA, flowchart, and IoT topology templates
+│   └── meta2d/           # Stateful composables (projects, telemetry, communication, shortcuts, selection, etc.)
+├── constants/
+│   ├── graphics/         # Built-in shape, equipment, and diagram definitions
+│   ├── mockEquip.ts      # Built-in demo equipment & point options
+│   ├── options.ts        # Theme-aware canvas default options
+│   └── templates.ts      # Built-in SCADA, flowchart, and IoT topology templates
+└── utils/
+    └── meta2d/           # Pure Meta2d helpers (plugins, drag/shape creation, point layout & connections)
 tests/                    # Vitest unit tests
 ```
 
@@ -77,7 +77,7 @@ tests/                    # Vitest unit tests
 
 ### Prerequisites
 
-- Node.js >= 18
+- Node.js >= 22.14 (or >= 24.0)
 - [pnpm](https://pnpm.io/) (recommended)
 
 ### Installation & Development
