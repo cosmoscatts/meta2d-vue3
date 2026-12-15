@@ -34,7 +34,7 @@
     "vue": "^3.5.14"
   },
   "devDependencies": {
-    "@cosmoscatts/lint-config": "^0.1.1",
+    "@cosmoscatts/lint-config": "^0.1.2",
     "@iconify-json/lucide": "^1.2.0",
     "@types/node": "^22.15.18",
     "@vitejs/plugin-vue": "^5.2.4",
