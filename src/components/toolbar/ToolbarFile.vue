@@ -1,27 +1,21 @@
 <script setup lang="ts">
-import type { Meta2dData, Meta2dStore, Pen } from '@meta2d/core'
+import type { Meta2dStore, Pen } from '@meta2d/core'
 import dayjs from 'dayjs'
 
-import type { ExtendedMeta2dData } from '~/types'
+import type { ExtendedMeta2dData, ExtendedPen } from '~/types'
+import { withoutConnections } from '~/utils/diagramFile'
 
 defineOptions({ name: 'ToolbarFile' })
 
+const emit = defineEmits<{
+  'save-component': []
+  'clear': []
+}>()
 const { t } = useI18n()
 const { createProject, importJsonDiagram } = useProjects()
 
 function newFile() {
   createProject()
-}
-
-function readFile(file: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      resolve(reader.result as string)
-    }
-    reader.onerror = reject
-    reader.readAsText(file)
-  })
 }
 
 function openFile() {
@@ -31,19 +25,7 @@ function openFile() {
   input.onchange = async (event) => {
     const elem = event.target as HTMLInputElement
     if (elem.files && elem.files[0]) {
-      const text = await readFile(elem.files[0])
-      try {
-        const parsed = JSON.parse(text) as Meta2dData
-        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.pens)) {
-          Message.error(t('msg.importJsonError'))
-          return
-        }
-        const fallbackName = elem.files[0].name.replace(/\.json$/i, '')
-        importJsonDiagram(parsed, fallbackName)
-      } catch (e) {
-        console.error(e)
-        Message.error(t('msg.importJsonError'))
-      }
+      await importJsonDiagram(elem.files[0])
     }
   }
   input.click()
@@ -53,7 +35,14 @@ function exportFile() {
   if (!meta2d) {
     return
   }
-  const data = meta2d.data() as ExtendedMeta2dData
+  const data = withoutConnections(meta2d.data())
+  // 导出时恢复告警前的文字颜色，避免把临时告警样式固化为默认值。
+  for (const pen of data.pens as ExtendedPen[]) {
+    if (!pen.__normalTextColor) continue
+    pen.textColor = pen.activeTextColor = pen.hoverTextColor = pen.__normalTextColor
+    delete pen.__normalTextColor
+  }
+  Message.info(t('msg.safeExport'))
   const defaultFileName = `meta2d-${dayjs().format('YYYYMMDDHHmmss')}`
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: 'application/json;charset=utf-8',
@@ -105,6 +94,13 @@ function exportSvg() {
     y: (rect.y ?? 0) - 10,
   }
   const ctx = new C2S((svgRect.width ?? 0) + 20, (svgRect.height ?? 0) + 20)
+  const background = meta2d.store.data.background
+  if (background && CSS.supports('color', background)) {
+    ctx.save()
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, (svgRect.width ?? 0) + 20, (svgRect.height ?? 0) + 20)
+    ctx.restore()
+  }
   ctx.textBaseline = 'middle'
   for (const pen of meta2d.store.data.pens) {
     if (pen.visible === false || !isShowChild(pen, meta2d.store)) {
@@ -114,24 +110,12 @@ function exportSvg() {
     meta2d.renderPenRaw(ctx, pen, svgRect)
   }
 
-  let mySerializedSVG = ctx.getSerializedSvg()
-  if (meta2d.store.data.background) {
-    mySerializedSVG = mySerializedSVG.replace('{{bk}}', '')
-    mySerializedSVG = mySerializedSVG.replace(
-      '{{bkRect}}',
-      `<rect x="0" y="0" width="100%" height="100%" fill="${meta2d.store.data.background}"></rect>`,
-    )
-  } else {
-    mySerializedSVG = mySerializedSVG.replace('{{bk}}', '')
-    mySerializedSVG = mySerializedSVG.replace('{{bkRect}}', '')
-  }
-
-  mySerializedSVG = mySerializedSVG.replace(/--le5le--/g, '&#x')
+  const mySerializedSVG = ctx.getSerializedSvg().replace(/--le5le--/g, '&#x')
 
   const exportBlob = new Blob([mySerializedSVG], { type: 'image/svg+xml;charset=utf-8' })
   downloadBlob(
     exportBlob,
-    `${(meta2d.store.data as ExtendedMeta2dData).name || 'le5le.meta2d'}.svg`,
+    `${(meta2d.store.data as ExtendedMeta2dData).name || 'meta2d'}.svg`,
   )
 }
 
@@ -145,45 +129,29 @@ function openImageFile() {
       return
     }
     const file = elem.files[0]
-    if (!file.type.startsWith('image/')) {
-      Message.error(t('msg.uploadImageOnly'))
-      return
-    }
-
-    const imageUrl = await getFileBase64(file)
-    const image = new Image()
-    image.src = imageUrl
-    image.onload = () => {
-      if (!meta2d) {
-        return
-      }
-      const scaledWidth = 300
-      const scaledHeight = Math.max(40, Math.round(scaledWidth * image.height / (image.width || 1)))
-      try {
-        meta2d.canvas.addCaches = [
-          {
-            width: scaledWidth,
-            height: scaledHeight,
-            image: imageUrl,
-            name: 'image',
-            imageRatio: true,
-          },
-        ]
-        Message.success(t('msg.importImageHint'))
-      } catch (e) {
-        console.error(e)
-      }
-    }
+    const data = meta2d.store.data
+    const image = await readImage(file)
+    if (!image || data !== meta2d.store.data) return
+    const width = 300
+    meta2d.canvas.addCaches = [{
+      width,
+      height: Math.max(40, Math.round(width * image.naturalHeight / image.naturalWidth)),
+      image: image.src,
+      name: 'image',
+      imageRatio: true,
+    }]
+    Message.success(t('msg.importImageHint'))
   }
   input.click()
 }
 </script>
 
 <template>
-  <a-dropdown trigger="hover" :popup-max-height="false">
+  <a-dropdown trigger="click" position="bl" :popup-max-height="false">
     <a-tooltip :content="t('toolbar.file')">
-      <button type="button" class="toolbar-btn">
-        <div i-lucide:folder-open w-15px h-15px />
+      <button type="button" class="toolbar-btn file-trigger" :aria-label="t('toolbar.file')">
+        <span>{{ t('toolbar.fileMenu') }}</span>
+        <span i-lucide:chevron-down />
       </button>
     </a-tooltip>
 
@@ -226,6 +194,15 @@ function openImageFile() {
           <div i-lucide:file-code />
         </template>
         {{ t('toolbar.exportSvg') }}
+      </a-doption>
+      <a-divider class="!my-1" />
+      <a-doption @click="emit('save-component')">
+        <template #icon><span i-lucide:box /></template>
+        {{ t('app.saveAsComponent') }}
+      </a-doption>
+      <a-doption class="!text-red-500" @click="emit('clear')">
+        <template #icon><span i-lucide:trash-2 /></template>
+        {{ t('app.clear') }}
       </a-doption>
     </template>
   </a-dropdown>

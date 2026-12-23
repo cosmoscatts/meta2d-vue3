@@ -60,3 +60,11 @@ describe('replaceTagBySuffix', () => {
     expect(next).toEqual(['__pt_textColor', '__pt_fontSize', 'new-V__value'])
   })
 })
+
+it.each(['grid', 'bottom', 'right'] as const)('支持 %s 下的批量生成和旧测点占位', (mode) => {
+  const equipment = { x: 0, y: 0, width: 120, height: 90 }
+  const existing = computeSmartPointPositions(equipment, 4, mode)
+  const next = computeSmartPointPositions(equipment, 204, mode, undefined, undefined, existing)
+  expect(next).toHaveLength(204)
+  expect(next.some(p => existing.some(r => rectsOverlap(p, r)))).toBe(false)
+})

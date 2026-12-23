@@ -2,7 +2,6 @@ import {
   defineConfig,
   presetAttributify,
   presetIcons,
-  presetWebFonts,
   presetWind3,
   transformerDirectives,
   transformerVariantGroup,
@@ -41,12 +40,6 @@ export default defineConfig({
     presetWind3(),
     presetIcons({
       scale: 1.2,
-    }),
-    presetWebFonts({
-      fonts: {
-        sans: 'Inter',
-        mono: 'DM Mono',
-      },
     }),
   ],
   transformers: [

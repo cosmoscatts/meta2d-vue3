@@ -6,7 +6,7 @@ import type { ExtendedPen } from '~/types'
 defineOptions({ name: 'LayersPanel' })
 
 const { t } = useI18n()
-const { selections } = useMeta2dSelection()
+const { selections } = useSelection()
 const { layersVersion, refreshCanvasStats } = useEditorState()
 
 const keyword = ref('')
@@ -163,7 +163,7 @@ function removeLayer(item: LayerItem) {
       shrink-0
     >
       <span>{{ t('sidebar.layersCount', { count: layers.length }) }}</span>
-      <span text-10px op70>dbl-click → focus</span>
+      <span text-10px op70>{{ t('sidebar.layerDblClick') }}</span>
     </div>
 
     <div
@@ -214,7 +214,7 @@ function removeLayer(item: LayerItem) {
           <span flex-1 truncate :title="`${item.label} (${item.id})`">
             {{ item.label }}
           </span>
-          <a-tooltip v-if="item.childrenCount > 0" :content="`${item.childrenCount} sub-elements`">
+          <a-tooltip v-if="item.childrenCount > 0" :content="t('sidebar.layerChildren', { count: item.childrenCount })">
             <span
               text-10px
               font-mono

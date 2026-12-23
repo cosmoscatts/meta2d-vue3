@@ -1,0 +1,271 @@
+/* 编辑器专用，挂载到 body 的浮层与面板共享颜色。 */
+body,
+body[arco-theme="dark"] {
+  --border-radius-small: 6px;
+  --border-radius-medium: 8px;
+  --border-radius-large: 12px;
+  --color-bg-1: var(--c-bg-base);
+  --color-bg-2: var(--c-bg-base);
+  --color-bg-3: var(--c-bg-surface);
+  --color-bg-4: var(--c-bg-surface);
+  --color-bg-5: var(--c-bg-base);
+  --color-bg-popup: var(--c-bg-base);
+  --color-border: var(--c-border-base);
+  --color-border-1: var(--c-border-base);
+  --color-border-2: var(--c-border-base);
+  --color-text-1: var(--c-text);
+  --color-text-2: var(--c-secondary);
+  --color-fill-1: var(--c-bg-surface);
+  --color-fill-2: var(--c-field);
+  --color-fill-3: var(--c-hover);
+  --color-primary-light-1: var(--c-accent-soft);
+  --color-primary-light-2: var(--c-accent-soft);
+  --color-primary-light-3: var(--c-accent-border);
+
+  color: var(--c-text);
+}
+
+.arco-btn {
+  font-weight: 500;
+  transition:
+    color 140ms,
+    background 140ms,
+    border-color 140ms,
+    box-shadow 140ms;
+}
+
+.arco-btn-size-small,
+.arco-btn-size-mini {
+  font-size: 12px;
+}
+
+.arco-btn-primary.arco-btn-status-normal:not(.arco-btn-disabled) {
+  color: #fff;
+  background: var(--c-primary-action);
+}
+
+.arco-btn-primary.arco-btn-status-normal:not(.arco-btn-disabled):hover {
+  background: var(--c-primary-hover);
+}
+
+.arco-btn-secondary.arco-btn-status-normal:not(.arco-btn-disabled) {
+  color: var(--c-text);
+  border-color: var(--c-border-base);
+  background: var(--c-bg-surface);
+}
+
+.arco-btn-secondary.arco-btn-status-normal:not(.arco-btn-disabled):hover {
+  color: var(--c-accent);
+  border-color: var(--c-accent-border);
+  background: var(--c-accent-soft);
+}
+
+:is(.arco-input-wrapper, .arco-select-view-single, .arco-textarea-wrapper) {
+  border-color: var(--c-border-base);
+  transition:
+    background 140ms,
+    border-color 140ms,
+    box-shadow 140ms;
+}
+
+:is(.arco-input-wrapper, .arco-select-view-single, .arco-textarea-wrapper):not(
+    [class*="-disabled"],
+    [class*="-error"]
+  ):hover {
+  border-color: var(--c-accent-border);
+}
+
+:is(.arco-input-wrapper, .arco-select-view-single, .arco-textarea-wrapper):not(
+    [class*="-disabled"],
+    [class*="-error"]
+  ):is(:focus-within, .arco-select-view-focus) {
+  border-color: var(--c-accent);
+  background: var(--c-bg-base);
+  box-shadow: 0 0 0 3px var(--c-accent-soft);
+}
+
+.arco-select-dropdown,
+.arco-popover-content,
+.arco-color-picker-panel {
+  background: var(--c-bg-base);
+  border: 1px solid var(--c-border-base);
+  border-radius: 10px;
+  box-shadow: var(--c-popup-shadow);
+}
+
+.arco-select-dropdown .arco-select-dropdown-list {
+  padding: 4px;
+}
+
+.arco-select-dropdown .arco-select-option {
+  font-size: 13px;
+  line-height: 32px;
+  border-radius: 6px;
+  padding-inline: 9px;
+}
+
+.arco-select-dropdown .arco-select-option-selected:not(.arco-select-option-disabled) {
+  font-weight: 600;
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+
+.arco-radio-group-button {
+  padding: 3px;
+  background: var(--c-field);
+  border-radius: 7px;
+}
+
+.arco-radio-group-button .arco-radio-button {
+  color: var(--c-secondary);
+  border-radius: 5px;
+}
+
+.arco-radio-group-button .arco-radio-button-checked:not(.arco-radio-button-disabled) {
+  color: var(--c-accent);
+  background: var(--c-bg-base);
+  box-shadow: 0 1px 4px rgb(15 23 42 / 12%);
+}
+
+/* Modal */
+.arco-modal {
+  overflow: hidden;
+  background-color: var(--c-bg-base);
+  border-radius: 12px;
+}
+
+.arco-modal-mask {
+  background-color: rgb(11 18 33 / 46%);
+}
+
+.arco-modal:not(.arco-modal-fullscreen) {
+  border: 1px solid var(--c-border-base);
+  box-shadow: 0 24px 80px rgb(11 18 33 / 22%);
+}
+
+.arco-modal .arco-modal-title {
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.arco-modal .arco-modal-close-btn {
+  color: var(--c-secondary);
+}
+
+.arco-modal .arco-modal-close-btn:hover {
+  color: var(--c-accent);
+}
+
+/* Arco Tabs */
+.arco-tabs-content {
+  padding-top: 0;
+}
+
+.arco-tabs-nav::before {
+  background-color: var(--c-border-base);
+}
+
+.arco-tabs .arco-tabs-tab {
+  padding: 9px 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.arco-tabs .arco-tabs-tab-active {
+  color: var(--c-accent);
+}
+
+.arco-tabs-nav-ink {
+  background-color: var(--c-accent);
+}
+
+/* Arco Collapse */
+.arco-collapse-item {
+  border-bottom: 1px solid var(--c-border-base);
+}
+
+.arco-collapse-item-header {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: transparent;
+}
+
+/* Compact Inspector Form Items */
+.inspector-panel .arco-form-item {
+  margin-bottom: 9px;
+}
+
+.inspector-panel .arco-form-item-label {
+  font-size: 12px;
+  color: var(--c-secondary);
+}
+
+.inspector-panel .arco-input-wrapper,
+.inspector-panel .arco-select-view-single,
+.inspector-panel .arco-textarea-wrapper {
+  border-radius: 6px;
+}
+
+/* Dropdown */
+.arco-dropdown {
+  padding: 4px;
+  background-color: var(--c-bg-base);
+  border-color: var(--c-border-base);
+  border-radius: 10px;
+  box-shadow: var(--c-popup-shadow);
+}
+
+.arco-dropdown-option {
+  color: var(--color-text-1);
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.arco-dropdown-option-active,
+.arco-dropdown-option:not(.arco-dropdown-option-disabled):hover {
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+
+/* Divider */
+.arco-divider-horizontal,
+.arco-divider-vertical {
+  border-color: var(--c-border-base);
+}
+
+/* Tooltip */
+.arco-tooltip-content {
+  padding: 5px 9px;
+  font-size: 12px;
+  color: var(--color-text-1);
+  background: var(--c-bg-base);
+  border: 1px solid var(--c-border-base);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(15 23 42 / 16%);
+}
+
+.arco-trigger-arrow {
+  display: none;
+}
+
+/* Message */
+.arco-message {
+  background-color: var(--c-bg-base);
+  border-color: var(--c-border-base);
+  border-radius: 10px;
+}
+
+.arco-modal.arco-modal-fullscreen {
+  border-radius: 0;
+}
+
+.arco-modal-header {
+  border-bottom: 1px solid var(--c-border-base);
+}
+
+.arco-modal-footer {
+  border-top: 1px solid var(--c-border-base);
+}

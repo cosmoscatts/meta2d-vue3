@@ -1,14 +1,13 @@
-import ArcoVue from '@arco-design/web-vue'
-import ArcoVueIcon from '@arco-design/web-vue/es/icon'
 import { createApp } from 'vue'
 
-import App from './App.vue'
-
 import 'virtual:uno.css'
-import '@arco-design/web-vue/dist/arco.css'
-import './main.css'
+import './styles/main.css'
 
-createApp(App)
-  .use(ArcoVue)
-  .use(ArcoVueIcon)
-  .mount('#app')
+const params = new URLSearchParams(location.search)
+if (params.has('example')) {
+  import('../examples/Embedded.vue').then(({ default: Embedded }) => createApp(Embedded).mount('#app'))
+} else if (params.has('demo') || params.has('templates')) {
+  import('./views/showcase/index.vue').then(({ default: Showcase }) => createApp(Showcase).mount('#app'))
+} else {
+  import('./editor')
+}

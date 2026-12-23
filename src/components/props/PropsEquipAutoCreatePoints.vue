@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core'
-import { s8 } from '@meta2d/core'
+import { deepClone, EditType, s8 } from '@meta2d/core'
 
-import { createBaseCombinePoint, createPointOptions, getDefaultPenColor, signalInfoMap } from '~/constants'
+import { SIGNAL_INFO_MAP } from '~/constants/signals'
+import { createBaseCombinePoint, LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
+import { getDefaultPenColor, getPointBorder } from '~/themes/palette'
 import type { ExtendedPen, PointAlertConfig } from '~/types'
 import { connectEquipToPoint } from '~/utils/meta2d/point/connect'
 import type { PointLayoutMode } from '~/utils/meta2d/point/layout'
@@ -17,8 +19,10 @@ const { equipId, hasSelectedEquip } = defineProps<{
   hasSelectedEquip: boolean
 }>()
 
-const { t } = useI18n()
-const { selections, select } = useMeta2dSelection()
+const { catalogPoint, createPointOptions } = useDeviceCatalog()
+const { isDark } = useTheme()
+const { t, isZh, graphicLabel } = useI18n()
+const { selections } = useSelection()
 const { refreshCanvasStats } = useEditorState()
 
 const signalMeta: { key: 'A' | 'V' | 'D' | 'T'; label: string; lightBg: string; darkBg: string }[] = [
@@ -140,9 +144,9 @@ function setSignalData() {
 }
 
 // 必须 immediate: true，否则选中已绑定设备时测点列表不会立刻回显
-watch(() => equipId, (n) => {
-  if (n) {
-    pointOptions.value = createPointOptions(n)
+watch(() => createPointOptions(equipId), (options) => {
+  if (equipId) {
+    pointOptions.value = options
     setSignalData()
   } else {
     pointOptions.value = []
@@ -171,6 +175,11 @@ const pendingDiff = computed(() => {
 function selectRecommended() {
   const nextSignals: Record<string, string[]> = {}
   pointOptions.value.slice(0, 3).forEach(({ value }, idx) => {
+    const spec = catalogPoint(equipId, value)
+    if (spec) {
+      nextSignals[value] = [spec.signal || 'T']
+      return
+    }
     const preset: ('T' | 'V' | 'A')[] = idx === 0 ? ['T'] : idx === 1 ? ['V'] : ['A']
     nextSignals[value] = preset
   })
@@ -186,6 +195,18 @@ function clearSelection() {
     nextSignals[value] = []
   })
   signalCheckData.value = nextSignals
+}
+
+function snapshotBatch(deviceId: string, ids: Set<string>): Pen[] {
+  const snapshot: Pen[] = []
+  meta2d.store.data.pens.forEach((pen, layer) => {
+    if (!pen.id || (pen.id !== deviceId && !ids.has(pen.id))) return
+    const copy = deepClone(pen, true) as Pen
+    if (copy.calculative) copy.calculative.layer = layer
+    snapshot.push(copy)
+  })
+  // 内核按逆序插回原图层。
+  return snapshot.reverse()
 }
 
 /**
@@ -205,7 +226,7 @@ function autoGeneratePoints() {
 
   // 收集当前画布上已存在且不在本次移除列表中的测点占位区域，避免分批增量生成时互相重叠
   const removeKeySet = new Set(remove)
-  const occupiedRects = (meta2d.find('hasPointId') || [])
+  const occupiedRects = meta2d.store.data.pens.filter(p => p.name?.startsWith('point-combine'))
     .filter(pen => !removeKeySet.has((pen as ExtendedPen).dataId ?? ''))
     .map(pen => meta2d.getPenRect(pen))
     .filter((r): r is NonNullable<typeof r> => Boolean(r && Number.isFinite(r.x) && Number.isFinite(r.y)))
@@ -213,8 +234,8 @@ function autoGeneratePoints() {
 
   const placements = computeSmartPointPositions(
     {
-      x: equipRect?.x || 240,
-      y: equipRect?.y || 180,
+      x: equipRect?.x ?? 240,
+      y: equipRect?.y ?? 180,
       width: equipRect?.width || 150,
       height: equipRect?.height || 110,
     },
@@ -225,33 +246,45 @@ function autoGeneratePoints() {
     occupiedRects,
   )
 
+  if (!equipPen?.id || placements.length !== add.length) {
+    Message.warning(t('equip.layoutFailed'))
+    return
+  }
   const textColor = getDefaultPenColor()
+  const { scale = 1, origin = { x: 0, y: 0 } } = meta2d.store.data
   const addPens: ExtendedPen[] = []
   const createdPoints: { rootId: string; key: string; pointName: string }[] = []
 
   add.forEach((key, idx) => {
     const lastDividerIndex = key.lastIndexOf('-')
     const [pointId, signalType] = [key.slice(0, lastDividerIndex), key.slice(lastDividerIndex + 1)]
-    const pointName = pointOptions.value.find(i => i.value === pointId)?.label || '测点'
-    const signalInfo = signalInfoMap[signalType] || signalInfoMap.A
+    const pointName = pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
+    const signalInfo = SIGNAL_INFO_MAP[signalType] || SIGNAL_INFO_MAP.A
     const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
     const placement = placements[idx]
     const id = s8()
 
     const pointObj = createBaseCombinePoint(
       pointName,
-      signalInfo.nameText,
-      signalInfo.valueText,
-      '实时在线',
+      graphicLabel(signalInfo.nameText),
+      graphicLabel(signalInfo.valueText),
+      graphicLabel('实时在线'),
       { id, dataId: key, tags: [equipId, pointId, 'hasPointId'] },
     ) as ExtendedPen[]
 
     const root = pointObj[0]
+    const spec = catalogPoint(equipId, pointId)
+    if (spec && (spec.signal ?? 'T') === signalType) {
+      root.sourceKey = spec.id
+      root.unit = spec.unit
+      root.precision = spec.precision
+    }
     root.layerName = `${pointName} (${signalInfo.nameText})`
-    root.x = placement.x
-    root.y = placement.y
-    root.width = placement.width
-    root.height = placement.height
+    // addPens(pens, false) 接收缩放后的画布坐标；子图元保持 0..1 相对比例。
+    root.x = Math.round(placement.x * scale + origin.x)
+    root.y = Math.round(placement.y * scale + origin.y)
+    root.width = Math.round(placement.width * scale)
+    root.height = Math.round(placement.height * scale)
 
     if (autoAlert.value) {
       root.alertConfig = {
@@ -265,7 +298,7 @@ function autoGeneratePoints() {
 
     // 统一亮/暗色主题卡片外观与正圆指示灯
     pointObj[1].background = isDark.value ? meta.darkBg : meta.lightBg
-    pointObj[1].color = '#722ED1'
+    pointObj[1].color = getPointBorder()
     pointObj[1].globalAlpha = 0.92
     pointObj[1].borderRadius = 0.08
     pointObj[2].fontWeight = 'bold'
@@ -274,13 +307,19 @@ function autoGeneratePoints() {
     pointObj[4].fontWeight = 'bold'
     pointObj[4].textColor = textColor
     pointObj[5].fontSize = 11
-    pointObj[5].textColor = '#64748B'
-    pointObj[7].x = 0.16
+    pointObj[5].textColor = isDark.value ? '#A9B7CA' : '#52647D'
+    if (!isZh.value) {
+      Object.assign(pointObj[3], LONG_SIGNAL_LAYOUT.label)
+      Object.assign(pointObj[7], LONG_SIGNAL_LAYOUT.dot)
+    }
     pointObj[7].y = 0.325
     pointObj[7].width = 0.068
     pointObj[7].height = 0.097
 
     pointObj.forEach((o, i) => {
+      if (o.name === 'text') {
+        o.activeTextColor = o.hoverTextColor = o.textColor
+      }
       if (i > 0) {
         o.parentId = id
       }
@@ -289,48 +328,35 @@ function autoGeneratePoints() {
     createdPoints.push({ rootId: id, key, pointName })
   })
 
-  if (addPens.length) {
-    meta2d.addPens(addPens, true)
+  // 同步增删和连线只生成一条 Replace 历史，设备的 connectedLines 也必须随之还原。
+  const removed = new Set<string>()
+  for (const key of remove) {
+    for (const id of pointIdKeyMap.value[key] ?? []) {
+      removed.add(id)
+      for (const child of meta2d.store.pens[id]?.children ?? []) removed.add(child)
+    }
+    for (const link of meta2d.find('point-link-' + key)) {
+      if (link.id && link.tags?.includes(equipId)) removed.add(link.id)
+    }
   }
-
-  // 使用 Meta2d 原生锚点连接建立正交折线，拖动设备或测点时连线自动跟随
-  if (autoConnect.value && equipPen && createdPoints.length) {
-    createdPoints.forEach(({ rootId, key, pointName }) => {
-      const pointPen = meta2d.findOne(rootId)
-      if (pointPen) {
-        connectEquipToPoint(equipPen, pointPen, layoutMode.value, {
-          layerName: `${pointName} 连接线`,
-          tags: [`point-link-${key}`, equipId],
-        })
-      }
-    })
-    meta2d.active([equipPen], true)
-  }
-
-  if (remove.length) {
-    const removeIds: string[] = []
-    remove.forEach((key) => {
-      const ids = pointIdKeyMap.value[key] || []
-      ids.forEach((pid) => {
-        removeIds.push(pid)
-        const pen = meta2d.findOne(pid)
-        if (pen?.children?.length) {
-          pen.children.forEach(cid => removeIds.push(cid))
-        }
+  const before = snapshotBatch(equipPen.id, removed)
+  const added = new Set(addPens.flatMap(p => p.id ? [p.id] : []))
+  if (addPens.length) meta2d.addPens(addPens, false)
+  if (autoConnect.value) {
+    for (const { rootId, key, pointName } of createdPoints) {
+      const pointPen = meta2d.store.pens[rootId]
+      if (!pointPen) continue
+      const line = connectEquipToPoint(equipPen, pointPen, layoutMode.value, {
+        layerName: pointName + ' ' + t('equip.link'),
+        tags: ['point-link-' + key, equipId],
       })
-      // 同时清理自动生成的虚线连线
-      const links = meta2d.find(`point-link-${key}`) || []
-      links.forEach((link) => {
-        if (link.id) {
-          removeIds.push(link.id)
-        }
-      })
-    })
-    const currentSelection = selections.pens as Pen[]
-    meta2d.delete(removeIds.map(id => ({ id })), true)
-    select(currentSelection)
+      if (line?.id) added.add(line.id)
+    }
   }
-
+  const roots = meta2d.store.data.pens.filter(p => p.id && removed.has(p.id) && !p.parentId)
+  if (roots.length) meta2d.delete(roots, true, false)
+  meta2d.pushHistory({ type: EditType.Replace, initPens: before, pens: snapshotBatch(equipPen.id, added) })
+  meta2d.active([meta2d.store.pens[equipPen.id]], true)
   meta2d.render()
   refreshCanvasStats(meta2d)
   setSignalData()
@@ -367,7 +393,7 @@ function autoGeneratePoints() {
         <div flex items-center gap-1>
           <button
             type="button"
-            text-10px
+            text-11px
             px-2
             py-0.5
             rounded-md
@@ -384,7 +410,7 @@ function autoGeneratePoints() {
           </button>
           <button
             type="button"
-            text-10px
+            text-11px
             px-2
             py-0.5
             rounded-md
@@ -401,7 +427,7 @@ function autoGeneratePoints() {
       </div>
 
       <!-- 测点 × 信号矩阵 -->
-      <div max-h-190px of-y-auto pr-0.5>
+      <div max-h-210px of-y-auto pr-0.5>
         <div
           grid="~ cols-12"
           items-center
@@ -409,7 +435,7 @@ function autoGeneratePoints() {
           mb-1
           border-b="1 solid"
           border-base
-          text-10px
+          text-11px
           op75
           font-semibold
         >
@@ -419,12 +445,12 @@ function autoGeneratePoints() {
               :indeterminate="isAllPointsIndeterminate"
               @change="toggleAllPoints"
             >
-              <span text-10px font-semibold>{{ t('props.point') }}</span>
+              <span text-11px font-semibold>{{ t('props.point') }}</span>
             </a-checkbox>
           </div>
           <div v-for="sig in signalMeta" :key="sig.key" col-span-2 text-center>
-            <a-tooltip :content="sig.label">
-              <span cursor-help>{{ sig.key }}</span>
+            <a-tooltip :content="graphicLabel(sig.label)">
+              <span cursor-help>{{ isZh ? sig.label : sig.key }}</span>
             </a-tooltip>
           </div>
         </div>
@@ -456,7 +482,7 @@ function autoGeneratePoints() {
               >
                 <div grid="~ cols-4" items-center>
                   <div v-for="sig in signalMeta" :key="sig.key" flex justify-center>
-                    <a-checkbox :value="sig.key" />
+                    <a-checkbox :value="sig.key" :aria-label="`${item.label} ${graphicLabel(sig.label)}`" />
                   </div>
                 </div>
               </a-checkbox-group>
@@ -483,7 +509,7 @@ function autoGeneratePoints() {
               px-2
               py-0.5
               rounded-md
-              text-10px
+              text-11px
               border="1 solid"
               cursor-pointer
               transition
@@ -506,7 +532,15 @@ function autoGeneratePoints() {
         </div>
       </div>
 
-      <!-- 应用按钮（带增删计数预览） -->
+      <div
+        v-if="pendingDiff.add.length || pendingDiff.remove.length"
+        role="status"
+        text-xs
+        leading-relaxed
+        :class="pendingDiff.remove.length ? 'text-red-500' : 'text-accent'"
+      >
+        {{ t('equip.changes', { add: pendingDiff.add.length, links: autoConnect ? pendingDiff.add.length : 0, remove: pendingDiff.remove.length }) }}
+      </div>
       <div flex items-center gap-1.5 pt-1>
         <a-button
           type="primary"
@@ -516,9 +550,6 @@ function autoGeneratePoints() {
           @click="autoGeneratePoints"
         >
           {{ t('equip.applyPoints') }}
-          <span v-if="pendingDiff.add.length || pendingDiff.remove.length" ml-1 font-mono text-10px>
-            ({{ pendingDiff.add.length ? `+${pendingDiff.add.length}` : '' }}{{ pendingDiff.add.length && pendingDiff.remove.length ? ' / ' : '' }}{{ pendingDiff.remove.length ? `-${pendingDiff.remove.length}` : '' }})
-          </span>
         </a-button>
         <a-button size="mini" @click="setSignalData">
           {{ t('equip.reset') }}

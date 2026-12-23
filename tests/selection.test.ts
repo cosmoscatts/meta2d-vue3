@@ -1,7 +1,7 @@
 import type { Pen } from '@meta2d/core'
 import { describe, expect, it } from 'vitest'
 
-import { resolveSelectionMode, SelectionMode, useMeta2dSelection } from '../src/composables/meta2d/selection'
+import { resolveSelectionMode, SelectionMode, useSelection } from '../src/composables/editor/useSelection'
 
 describe('selection mode resolution', () => {
   it('returns File when nothing is selected', () => {
@@ -21,8 +21,8 @@ describe('selection mode resolution', () => {
     expect(resolveSelectionMode([{ id: '4', name: 'rectangle' }] as Pen[])).toBe(SelectionMode.Pen)
   })
 
-  it('updates reactive selections state via useMeta2dSelection', () => {
-    const { selections, select } = useMeta2dSelection()
+  it('updates reactive selections state via useSelection', () => {
+    const { selections, select } = useSelection()
     const multi = [{ id: 'p1', name: 'rectangle' }, { id: 'p2', name: 'circle' }] as Pen[]
     select(multi)
     expect(selections.mode).toBe(SelectionMode.Multi)

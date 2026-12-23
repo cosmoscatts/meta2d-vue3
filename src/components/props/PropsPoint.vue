@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core'
 
-import { createPointOptions, equipOptions, signalInfoMap } from '~/constants'
-import type { ExtendedPen, PointAlertConfig, SelectOption } from '~/types'
+import { SIGNAL_INFO_MAP, SIGNAL_OPTIONS } from '~/constants/signals'
+import { LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
+import { GRAPHIC_LABELS } from '~/locales/graphics'
+import { clearThresholdAlert } from '~/runtime/telemetry'
+import type { ExtendedPen, PointAlertConfig } from '~/types'
+
+import AlertRule from './point/AlertRule.vue'
 
 defineOptions({ name: 'PropsPoint' })
 
-const { t } = useI18n()
-const { selections } = useMeta2dSelection()
+const { catalogPoint, createPointOptions, equipOptions } = useDeviceCatalog()
+const { t, graphicLabel, isZh } = useI18n()
+const { selections } = useSelection()
 const { copy: copyText } = useClipboard()
 
 interface PointForm {
@@ -16,6 +22,9 @@ interface PointForm {
   signalType: string
   pointLabel: string
   dataId: string
+  sourceKey: string
+  unit?: string
+  precision: number
   id: string
   x: number
   y: number
@@ -48,6 +57,8 @@ const form = reactive<PointForm>({
   signalType: '',
   pointLabel: '',
   dataId: '',
+  sourceKey: '',
+  precision: 1,
   // Parent Pen
   id: '',
   x: 0,
@@ -88,7 +99,7 @@ function getPen() {
 
   const tags = pen.tags || []
   if (tags.length && tags[0]) {
-    if (equipOptions.some(i => i.value === tags[0])) {
+    if (equipOptions.value.some(i => i.value === tags[0])) {
       form.equipId = tags[0]
     }
   }
@@ -98,6 +109,9 @@ function getPen() {
 
   form.id = pen.id || ''
   form.dataId = (pen as ExtendedPen).dataId || ''
+  form.sourceKey = (pen as ExtendedPen).sourceKey || ''
+  form.unit = (pen as ExtendedPen).unit
+  form.precision = (pen as ExtendedPen).precision ?? 1
   const rect = meta2d.getPenRect(pen as Pen)
   if (rect) {
     form.x = Math.round(rect.x || 0)
@@ -133,31 +147,23 @@ function getPen() {
   form.globalAlpha = child[0]?.globalAlpha ?? 1
   form.textAlign = child[1]?.textAlign || 'center'
   form.textBaseline = child[1]?.textBaseline || 'middle'
-  form.signalBackground = child[6]?.background || '#00B42A'
-  form.valueTextColor = child[3]?.textColor || ''
-  form.signalType = signalOptions.find(i => i.label === child[2]?.text)?.value || ''
+  form.signalBackground = alertCfg?.normalColor || child[6]?.background || '#00B42A'
+  form.valueTextColor = (child[3] as ExtendedPen)?.__normalTextColor || child[3]?.textColor || ''
+  form.signalType = SIGNAL_OPTIONS.find(i => i.label === child[2]?.text || GRAPHIC_LABELS[i.label] === child[2]?.text)?.value || ''
 
   form.hasBorder = child[0]?.lineWidth !== 0
 }
 
 watch(() => selections.pen?.id, getPen)
 
-const pointOptions = ref<SelectOption[]>([])
-watch(() => form.equipId, (n, o) => {
-  if (equipOptions.some(i => i.value === n)) {
-    pointOptions.value = createPointOptions(n) as SelectOption[]
-    if (n && o) {
-      form.pointId = ''
-    }
-  }
-}, { immediate: true })
+const pointOptions = computed(() => createPointOptions(form.equipId))
 
 const hasSelectedEquip = computed(() => {
   const equipId = form.equipId || ''
   if (equipId === '') {
     return false
   }
-  return equipOptions.some(i => i.value === equipId)
+  return equipOptions.value.some(i => i.value === equipId)
 })
 
 const lineDashes = [undefined, [5, 5]]
@@ -166,8 +172,8 @@ function copyDataId() {
   if (!form.dataId) {
     return
   }
-  copyText(form.dataId)
-  Message.success(t('props.dataIdCopied', { id: form.dataId }))
+  copyText(form.sourceKey || form.dataId)
+  Message.success(t('props.dataIdCopied', { id: form.sourceKey || form.dataId }))
 }
 
 function updatePointLabel() {
@@ -189,6 +195,14 @@ function updateAlertConfig() {
     normalColor: form.signalBackground || '#00B42A',
   }
   meta2d.setValue({ id: form.id, alertConfig } as ExtendedPen, { render: false })
+  if (!alertConfig.enabled) clearThresholdAlert(meta2d, meta2d.store.pens[form.id] as ExtendedPen)
+  meta2d.render()
+}
+
+function selectedChildren(tagName: string) {
+  const pen = selections.pen
+  if (!pen) return []
+  return (pen.children ?? []).map(id => meta2d.store.pens[id]).filter(child => child?.parentId === pen.id && child.tags?.includes(tagName))
 }
 
 function updatePropByTag(prop: keyof PointForm) {
@@ -197,7 +211,7 @@ function updatePropByTag(prop: keyof PointForm) {
     return
   }
   const tagName = `__${pen.name}_${prop}`
-  const pens = meta2d.find(tagName)
+  const pens = selectedChildren(tagName)
   if (!pens.length) {
     return
   }
@@ -211,6 +225,14 @@ function updatePropByTag(prop: keyof PointForm) {
       v[prop] = form[prop]
     }
 
+    if (v.textColor && (p as ExtendedPen).__normalTextColor) {
+      ;(p as ExtendedPen).__normalTextColor = String(v.textColor)
+      return
+    }
+    if (v.textColor) {
+      v.activeTextColor = v.textColor
+      v.hoverTextColor = v.textColor
+    }
     if (prop === 'dash') {
       v.lineDash = lineDashes[form.dash]
     }
@@ -226,7 +248,7 @@ function updateBorder(hasBorder: boolean) {
     return
   }
   const tagName = `__${pen.name}_border`
-  const pens = meta2d.find(tagName)
+  const pens = selectedChildren(tagName)
   if (pens.length) {
     pens.forEach((p) => {
       const v = { id: p.id, lineWidth: hasBorder ? 1 : 0 }
@@ -236,67 +258,60 @@ function updateBorder(hasBorder: boolean) {
   meta2d.render()
 }
 
+function updateBinding() {
+  const children = selections.pen?.children
+  if (!children || children.length !== 7) return
+  form.sourceKey = form.sourceKey.trim()
+  const dataId = form.dataId || (form.sourceKey ? 'custom-' + form.id : '')
+  const tags = dataId ? [form.equipId, form.pointId, 'hasPointId'] : [form.equipId]
+  const patch = { id: form.id, tags, dataId, sourceKey: form.sourceKey, unit: form.unit, precision: form.precision }
+  form.dataId = dataId
+  meta2d.setValue(patch, { render: false })
+  for (const [index, suffix] of [[3, '__value'], [4, '__time']] as const) {
+    const pen = meta2d.findOne(children[index])
+    if (!pen) continue
+    const nextTags = dataId ? replaceTagBySuffix(pen.tags, suffix, dataId + suffix) : pen.tags?.filter(tag => !tag.endsWith(suffix))
+    meta2d.setValue({ id: pen.id, tags: nextTags }, { render: false })
+  }
+  meta2d.render()
+}
+
 function changeValue(prop: keyof PointForm) {
   const childIds = selections.pen?.children
   const child = (childIds ?? []).map(id => meta2d.findOne(id))
   if (prop === 'equipId') {
-    meta2d.setValue({ id: form.id, tags: [form.equipId] }, { render: true })
+    form.pointId = ''
+    form.dataId = form.sourceKey = ''
+    form.unit = undefined
+    form.precision = 1
+    updateBinding()
     return
   }
   if (prop === 'hasBorder') {
     updateBorder(Boolean(form.hasBorder))
     return
   }
-  if (prop === 'pointId') {
-    const nextDataId = `${form.pointId}-${form.signalType}`
-    form.dataId = nextDataId
-    const label = pointOptions.value.find(i => i.value === form.pointId)?.label || ''
-    form.pointLabel = label
-    meta2d.setValue({
-      id: form.id,
-      dataId: nextDataId,
-      layerName: label,
-      tags: [form.equipId, form.pointId, 'hasPointId'],
-    } as ExtendedPen)
-    const labelChild = child[1]
-    const valueChild = child[3]
-    const timeChild = child[4]
-    if (child.length === 7 && labelChild && valueChild && timeChild) {
-      meta2d.setValue({ id: labelChild.id, text: label })
-      meta2d.setValue({
-        id: valueChild.id,
-        tags: replaceTagBySuffix(valueChild.tags, '__value', `${nextDataId}__value`),
-      })
-      meta2d.setValue({
-        id: timeChild.id,
-        tags: replaceTagBySuffix(timeChild.tags, '__time', `${nextDataId}__time`),
-      })
+  if (prop === 'pointId' || prop === 'signalType') {
+    const spec = catalogPoint(form.equipId, form.pointId)
+    if (prop === 'pointId') {
+      form.signalType = spec?.signal || (spec ? 'T' : form.signalType || 'T')
+      form.pointLabel = pointOptions.value.find(i => i.value === form.pointId)?.label || ''
+      updatePointLabel()
     }
-    meta2d.render()
-    return
-  }
-  if (prop === 'signalType') {
-    const signalChild = child[2]
-    const valueChild = child[3]
-    const timeChild = child[4]
-    const signalInfo = signalInfoMap[form.signalType]
-    if (child.length !== 7 || !signalChild || !valueChild || !timeChild || !signalInfo) {
-      return
+    const signal = SIGNAL_INFO_MAP[form.signalType]
+    if (signal && child[2] && child[3]) {
+      meta2d.setValue({ id: child[2].id, text: graphicLabel(signal.nameText), ...(!isZh.value && LONG_SIGNAL_LAYOUT.label) })
+      if (!isZh.value && child[6]) meta2d.setValue({ id: child[6].id, ...LONG_SIGNAL_LAYOUT.dot })
+      meta2d.setValue({ id: child[3].id, text: graphicLabel(signal.valueText) })
     }
-    const nextDataId = `${form.pointId}-${form.signalType}`
-    form.dataId = nextDataId
-    meta2d.setValue({ id: signalChild.id, text: signalInfo.nameText })
-    meta2d.setValue({
-      id: valueChild.id,
-      text: signalInfo.valueText,
-      tags: replaceTagBySuffix(valueChild.tags, '__value', `${nextDataId}__value`),
-    })
-    meta2d.setValue({
-      id: timeChild.id,
-      tags: replaceTagBySuffix(timeChild.tags, '__time', `${nextDataId}__time`),
-    })
-    meta2d.setValue({ id: form.id, dataId: nextDataId } as ExtendedPen)
-    meta2d.render()
+    if (form.pointId && form.equipId) {
+      const matched = spec && (spec.signal ?? 'T') === form.signalType ? spec : undefined
+      form.dataId = `${form.pointId}-${form.signalType}`
+      form.sourceKey = matched?.id || ''
+      form.unit = matched?.unit
+      form.precision = matched?.precision ?? 1
+    }
+    updateBinding()
     return
   }
   updatePropByTag(prop)
@@ -360,9 +375,9 @@ usePenLifecycleEvents(getPen)
           text-accent
           font-medium
           truncate
-          :title="form.dataId"
+          :title="form.sourceKey || form.dataId"
         >
-          {{ form.dataId }}
+          {{ form.sourceKey || form.dataId }}
         </div>
       </div>
       <a-tooltip :content="t('props.copyDataId')">
@@ -380,267 +395,185 @@ usePenLifecycleEvents(getPen)
     </div>
 
     <!-- 数据绑定 -->
-    <div
-      text-11px
-      font-semibold
-      op60
-      mb-2
-      uppercase
-      tracking-wider
-    >
-      {{ t('props.sectionBinding') }}
-    </div>
-    <a-form :model="form" auto-label-width label-align="left" size="mini">
-      <a-form-item :label="t('props.pointLabel')" name="pointLabel">
-        <a-input v-model="form.pointLabel" @change="updatePointLabel" />
-      </a-form-item>
+    <InspectorSection :title="t('props.sectionBinding')">
+      <a-form :model="form" auto-label-width label-align="left" size="mini">
+        <a-form-item :label="t('props.pointLabel')" name="pointLabel">
+          <a-input v-model="form.pointLabel" @change="updatePointLabel" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.device')" name="equipId">
-        <a-select v-model="form.equipId" @change="changeValue('equipId')">
-          <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
-        </a-select>
-      </a-form-item>
+        <a-form-item :label="t('props.device')" name="equipId">
+          <a-select v-model="form.equipId" @change="changeValue('equipId')">
+            <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
+          </a-select>
+        </a-form-item>
 
-      <a-form-item v-if="hasSelectedEquip" :label="t('props.point')" name="pointId">
-        <a-select v-model="form.pointId" @change="changeValue('pointId')">
-          <a-option v-for="item in pointOptions" :key="item.value" :value="item.value" :label="item.label" />
-        </a-select>
-      </a-form-item>
+        <a-form-item v-if="hasSelectedEquip" :label="t('props.point')" name="pointId">
+          <a-select v-model="form.pointId" @change="changeValue('pointId')">
+            <a-option v-for="item in pointOptions" :key="item.value" :value="item.value" :label="item.label" />
+          </a-select>
+        </a-form-item>
 
-      <a-form-item :label="t('props.signalType')" name="signalType">
-        <a-select v-model="form.signalType" @change="changeValue('signalType')">
-          <a-option v-for="item in signalOptions" :key="item.value" :value="item.value" :label="item.label" />
-        </a-select>
-      </a-form-item>
-    </a-form>
-
-    <!-- 阈值告警规则 -->
-    <div
-      my-3
-      p-2.5
-      rounded-lg
-      border="1 solid"
-      :class="form.alertEnabled ? 'border-red-500/40 bg-red-500/5' : 'border-base bg-surface'"
-    >
-      <div flex items-center justify-between mb-2>
-        <span
-          text-xs
-          font-semibold
-          flex
-          items-center
-          gap-1.5
-        >
-          <span i-lucide:circle-alert :class="form.alertEnabled ? 'text-red-500' : 'op50'" />
-          {{ t('props.sectionAlert') }}
-        </span>
-        <a-switch v-model="form.alertEnabled" size="small" @change="updateAlertConfig" />
-      </div>
-
-      <template v-if="form.alertEnabled">
-        <div grid="~ cols-2 gap-2" mb-2>
+        <a-form-item v-if="form.signalType || form.equipId" :label="t('props.signalType')" name="signalType">
+          <a-select v-model="form.signalType" @change="changeValue('signalType')">
+            <a-option v-for="item in SIGNAL_OPTIONS" :key="item.value" :value="item.value" :label="graphicLabel(item.label)" />
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="t('data.key')">
+          <a-input v-model="form.sourceKey" :placeholder="form.dataId || 'P101.T'" @change="updateBinding" />
+        </a-form-item>
+        <a-form-item :label="t('data.unit')">
+          <a-input v-model="form.unit" :placeholder="t('data.auto')" @change="updateBinding" />
           <a-input-number
-            v-model="form.alertMin"
-            size="mini"
-            hide-button
-            :placeholder="t('props.alertMin')"
-            @change="updateAlertConfig"
-          >
-            <template #prefix>
-              <span op50 text-10px>Min</span>
-            </template>
-          </a-input-number>
-          <a-input-number
-            v-model="form.alertMax"
-            size="mini"
-            hide-button
-            :placeholder="t('props.alertMax')"
-            @change="updateAlertConfig"
-          >
-            <template #prefix>
-              <span op50 text-10px>Max</span>
-            </template>
-          </a-input-number>
-        </div>
+            v-model="form.precision"
+            :min="0"
+            :max="6"
+            :precision="0"
+            :title="t('data.precision')"
+            @change="updateBinding"
+          />
+        </a-form-item>
+      </a-form>
 
-        <div
-          flex
-          items-center
-          justify-between
-          gap-3
-          text-xs
-          mb-2
-        >
-          <span op70 whitespace-nowrap shrink-0>{{ t('props.alertColor') }}</span>
-          <ColorPicker v-model="form.alertColor" hide-reset @change="updateAlertConfig" />
-        </div>
-
-        <div text-10px op60 leading-relaxed>
-          {{ t('props.alertHint') }}
-        </div>
-      </template>
-    </div>
-
-    <a-divider class="!my-2.5" />
+      <AlertRule
+        v-model:enabled="form.alertEnabled"
+        v-model:min="form.alertMin"
+        v-model:max="form.alertMax"
+        v-model:color="form.alertColor"
+        @change="updateAlertConfig"
+      />
+    </InspectorSection>
 
     <!-- 外观样式 -->
-    <div
-      text-11px
-      font-semibold
-      op60
-      mb-2
-      uppercase
-      tracking-wider
-    >
-      {{ t('props.sectionStyle') }}
-    </div>
-    <a-form :model="form" auto-label-width label-align="left" size="mini">
-      <a-form-item :label="t('props.borderColor')" name="color">
-        <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
-      </a-form-item>
+    <InspectorSection :title="t('props.sectionStyle')" collapsed>
+      <a-form :model="form" auto-label-width label-align="left" size="mini">
+        <a-form-item :label="t('props.borderColor')" name="color">
+          <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.fillBg')" name="background">
-        <ColorPicker v-model="form.background" hide-reset @change="changeValue('background')" />
-      </a-form-item>
+        <a-form-item :label="t('props.fillBg')" name="background">
+          <ColorPicker v-model="form.background" hide-reset @change="changeValue('background')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.signalDotColor')" name="signalBackground">
-        <ColorPicker v-model="form.signalBackground" hide-reset @change="changeValue('signalBackground')" />
-      </a-form-item>
+        <a-form-item :label="t('props.signalDotColor')" name="signalBackground">
+          <ColorPicker v-model="form.signalBackground" hide-reset @change="changeValue('signalBackground')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.valueColor')" name="valueTextColor">
-        <ColorPicker v-model="form.valueTextColor" hide-reset @change="changeValue('valueTextColor')" />
-      </a-form-item>
+        <a-form-item :label="t('props.valueColor')" name="valueTextColor">
+          <ColorPicker v-model="form.valueTextColor" hide-reset @change="changeValue('valueTextColor')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.showBorder')" name="hasBorder">
-        <a-switch v-model="form.hasBorder" size="small" @change="changeValue('hasBorder')" />
-      </a-form-item>
+        <a-form-item :label="t('props.showBorder')" name="hasBorder">
+          <a-switch v-model="form.hasBorder" size="small" @change="changeValue('hasBorder')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.borderRadius')" name="borderRadius">
-        <a-input-number
-          v-model="form.borderRadius"
-          :min="0"
-          :max="1"
-          :step="0.05"
-          hide-button
-          @change="changeValue('borderRadius')"
-        />
-      </a-form-item>
+        <a-form-item :label="t('props.borderRadius')" name="borderRadius">
+          <a-input-number
+            v-model="form.borderRadius"
+            :min="0"
+            :max="1"
+            :step="0.05"
+            hide-button
+            @change="changeValue('borderRadius')"
+          />
+        </a-form-item>
 
-      <a-form-item :label="t('props.opacity')" name="globalAlpha">
-        <a-slider
-          v-model="form.globalAlpha"
-          :min="0"
-          :max="1"
-          :step="0.01"
-          @change="changeValue('globalAlpha')"
-        />
-      </a-form-item>
-    </a-form>
-
-    <a-divider class="!my-2.5" />
+        <a-form-item :label="t('props.opacity')" name="globalAlpha">
+          <a-slider
+            v-model="form.globalAlpha"
+            :min="0"
+            :max="1"
+            :step="0.01"
+            @change="changeValue('globalAlpha')"
+          />
+        </a-form-item>
+      </a-form>
+    </InspectorSection>
 
     <!-- 位置与尺寸 -->
-    <div
-      text-11px
-      font-semibold
-      op60
-      mb-2
-      uppercase
-      tracking-wider
-    >
-      {{ t('props.sectionLayout') }}
-    </div>
-    <div grid="~ cols-2 gap-2" mb-3>
-      <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
-        <template #prefix>
-          <span op50 text-11px font-mono>X</span>
-        </template>
-      </a-input-number>
-      <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
-        <template #prefix>
-          <span op50 text-11px font-mono>Y</span>
-        </template>
-      </a-input-number>
-      <a-input-number
-        v-model="form.width"
-        size="mini"
-        hide-button
-        :min="1"
-        @change="changeRect('width')"
-      >
-        <template #prefix>
-          <span op50 text-11px font-mono>W</span>
-        </template>
-      </a-input-number>
-      <a-input-number
-        v-model="form.height"
-        size="mini"
-        hide-button
-        :min="1"
-        @change="changeRect('height')"
-      >
-        <template #prefix>
-          <span op50 text-11px font-mono>H</span>
-        </template>
-      </a-input-number>
-    </div>
-
-    <a-divider class="!my-2.5" />
-
-    <!-- 文本样式 -->
-    <div
-      text-11px
-      font-semibold
-      op60
-      mb-2
-      uppercase
-      tracking-wider
-    >
-      {{ t('props.sectionText') }}
-    </div>
-    <a-form :model="form" auto-label-width label-align="left" size="mini">
-      <a-form-item :label="t('props.textColor')" name="textColor">
-        <ColorPicker v-model="form.textColor" hide-reset @change="changeValue('textColor')" />
-      </a-form-item>
-
-      <a-form-item :label="t('props.fontSize')" name="fontSize">
-        <a-input-number
-          v-model="form.fontSize"
-          :min="8"
-          :max="72"
-          hide-button
-          @change="changeValue('fontSize')"
-        >
-          <template #suffix>
-            px
+    <InspectorSection :title="t('props.sectionLayout')" collapsed>
+      <div grid="~ cols-2 gap-2" mb-3>
+        <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
+          <template #prefix>
+            <span op50 text-11px font-mono>X</span>
           </template>
         </a-input-number>
-      </a-form-item>
+        <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
+          <template #prefix>
+            <span op50 text-11px font-mono>Y</span>
+          </template>
+        </a-input-number>
+        <a-input-number
+          v-model="form.width"
+          size="mini"
+          hide-button
+          :min="1"
+          @change="changeRect('width')"
+        >
+          <template #prefix>
+            <span op50 text-11px font-mono>W</span>
+          </template>
+        </a-input-number>
+        <a-input-number
+          v-model="form.height"
+          size="mini"
+          hide-button
+          :min="1"
+          @change="changeRect('height')"
+        >
+          <template #prefix>
+            <span op50 text-11px font-mono>H</span>
+          </template>
+        </a-input-number>
+      </div>
+    </InspectorSection>
 
-      <a-form-item :label="t('props.fontStyle')">
-        <div flex items-center gap-1>
-          <button
-            type="button"
-            icon-button-sm
-            px-2
-            font-bold
-            :class="{ 'bg-primary/15! text-primary border-primary!': form.fontWeight === 'bold' }"
-            @click="toggleBold"
+    <!-- 文本样式 -->
+    <InspectorSection :title="t('props.sectionText')" collapsed>
+      <a-form :model="form" auto-label-width label-align="left" size="mini">
+        <a-form-item :label="t('props.textColor')" name="textColor">
+          <ColorPicker v-model="form.textColor" hide-reset @change="changeValue('textColor')" />
+        </a-form-item>
+
+        <a-form-item :label="t('props.fontSize')" name="fontSize">
+          <a-input-number
+            v-model="form.fontSize"
+            :min="8"
+            :max="72"
+            hide-button
+            @change="changeValue('fontSize')"
           >
-            B
-          </button>
-          <button
-            type="button"
-            icon-button-sm
-            px-2
-            italic
-            font-serif
-            :class="{ 'bg-primary/15! text-primary border-primary!': form.fontStyle === 'italic' }"
-            @click="toggleItalic"
-          >
-            I
-          </button>
-        </div>
-      </a-form-item>
-    </a-form>
+            <template #suffix>
+              px
+            </template>
+          </a-input-number>
+        </a-form-item>
+
+        <a-form-item :label="t('props.fontStyle')">
+          <div flex items-center gap-1>
+            <button
+              type="button"
+              icon-button-sm
+              px-2
+              font-bold
+              :class="{ 'bg-primary/15! text-primary border-primary!': form.fontWeight === 'bold' }"
+              @click="toggleBold"
+            >
+              B
+            </button>
+            <button
+              type="button"
+              icon-button-sm
+              px-2
+              italic
+              font-serif
+              :class="{ 'bg-primary/15! text-primary border-primary!': form.fontStyle === 'italic' }"
+              @click="toggleItalic"
+            >
+              I
+            </button>
+          </div>
+        </a-form-item>
+      </a-form>
+    </InspectorSection>
   </div>
 </template>

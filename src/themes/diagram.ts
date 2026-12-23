@@ -1,0 +1,99 @@
+import { DEFAULT_BACKGROUND_COLOR, DEFAULT_PEN_COLOR } from '~/constants/defaults'
+import { industrialColor, industrialPenColors } from '~/themes/industrial'
+import type { ExtendedMeta2dData, ExtendedPen } from '~/types'
+
+// 亮/暗模式卡片配色成对映射，保证测点与模板卡片在暗色画布上同样具有高对比度
+const CARD_FILL_PAIRS: [string, string][] = [
+  ['#E8F3FF', '#17253B'],
+  ['#FFF7E8', '#2C2214'],
+  ['#F5E8FF', '#271A38'],
+  ['#E8FFEA', '#132A1C'],
+  ['#FFECE8', '#2F191A'],
+]
+
+const LIGHT_PEN_COLORS = new Set([
+  DEFAULT_PEN_COLOR.LIGHT.toLowerCase(),
+  '#1d2129',
+  '#232323',
+  '#000000',
+])
+
+const DARK_PEN_COLORS = new Set([
+  DEFAULT_PEN_COLOR.DARK.toLowerCase(),
+  '#f6f6f6',
+  '#f3f3f3',
+  '#ffffff',
+])
+
+const LEGACY_BG_COLORS = new Set([
+  DEFAULT_BACKGROUND_COLOR.LIGHT.toLowerCase(),
+  DEFAULT_BACKGROUND_COLOR.DARK.toLowerCase(),
+  '#fbfbff',
+  '#182033',
+])
+
+function mapCardBackground(bg: string | undefined, toDark: boolean): string | undefined {
+  if (!bg) {
+    return undefined
+  }
+  const lower = bg.toLowerCase()
+  for (const [lightHex, darkHex] of CARD_FILL_PAIRS) {
+    if (toDark && lower === lightHex.toLowerCase()) {
+      return darkHex
+    }
+    if (!toDark && lower === darkHex.toLowerCase()) {
+      return lightHex
+    }
+  }
+  return undefined
+}
+
+// 旧图纸没有标记，只有能确认是默认背景时才联动。手动锁定优先于色值判断。
+export function diagramTheme(data: Partial<ExtendedMeta2dData>, dark: boolean) {
+  const current = data.background?.toLowerCase()
+  const industrial = data.templateTheme === 'industrial'
+    || (current === '#0d1c31' && data.pens?.some(p => (p as ExtendedPen).sampleRange)) || false
+  const follows = !data.fixedBackground && !data.bkImage
+    && (!current || LEGACY_BG_COLORS.has(current) || (industrial && ['#0d1c31', '#f5f8fd'].includes(current)))
+  const defaultBackground = industrial ? industrialColor('#0d1c31', dark) : dark ? DEFAULT_BACKGROUND_COLOR.DARK : DEFAULT_BACKGROUND_COLOR.LIGHT
+  const background = follows ? defaultBackground : data.background
+  const foreground = dark ? DEFAULT_PEN_COLOR.DARK : DEFAULT_PEN_COLOR.LIGHT
+  const isDefault = (value?: string) => !value || LIGHT_PEN_COLORS.has(value.toLowerCase()) || DARK_PEN_COLORS.has(value.toLowerCase())
+
+  function penColors(pen: ExtendedPen, parent?: ExtendedPen) {
+    // 组合图元的属性会递归写入子项，测点卡片、读数和状态灯需分别转换。
+    if (!follows) return {}
+    const patch: Partial<ExtendedPen> = industrial ? industrialPenColors(pen, dark) : {}
+    if (pen.name?.startsWith('point-combine')) {
+      return patch.alertConfig ? { alertConfig: patch.alertConfig } : {}
+    }
+    const point = parent?.name?.startsWith('point-combine')
+    if (point && pen.__normalTextColor && isDefault(pen.__normalTextColor)) patch.__normalTextColor = foreground
+    const fill = mapCardBackground(pen.background, dark)
+    if (fill) patch.background = fill
+    const needsStroke = pen.color != null || (pen.name !== 'image' && pen.name !== 'text' && pen.lineWidth !== 0)
+    if (needsStroke && isDefault(pen.color) && pen.color !== foreground) patch.color = foreground
+    if (point && (pen.name === 'rectangle' || pen.name === 'line') && ['#64748b', '#a9b7ca'].includes(pen.color?.toLowerCase() || '')) {
+      patch.color = dark ? '#64748B' : '#A9B7CA'
+    }
+    const needsText = pen.textColor != null || Boolean(pen.text)
+    if (needsText && (!pen.background || fill || LEGACY_BG_COLORS.has(pen.background.toLowerCase())) && isDefault(pen.textColor) && pen.textColor !== foreground) {
+      patch.textColor = foreground
+    }
+    if (point && ['#52647d', '#a9b7ca'].includes(pen.textColor?.toLowerCase() || '')) {
+      patch.textColor = dark ? '#A9B7CA' : '#52647D'
+    }
+    if (pen.name === 'line' && pen.textBackground && pen.autoPlay && ['#165dff', '#76adff'].includes(pen.textColor?.toLowerCase() || '')) {
+      patch.textColor = dark ? '#76ADFF' : '#165DFF'
+    }
+    if (pen.textBackground && LEGACY_BG_COLORS.has(pen.textBackground.toLowerCase())) patch.textBackground = defaultBackground
+    if (point && pen.name === 'text') {
+      const text = patch.textColor || pen.textColor || foreground
+      if (pen.activeTextColor !== text) patch.activeTextColor = text
+      if (pen.hoverTextColor !== text) patch.hoverTextColor = text
+    }
+    return patch
+  }
+
+  return { follows, background, defaultBackground, industrial, penColors }
+}

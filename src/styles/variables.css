@@ -1,0 +1,36 @@
+:root,
+:root::selection {
+  --c-bg-base: #fff;
+  --c-text: #1e293b;
+  --c-field: #f4f6fa;
+  --c-hover: #edf0f6;
+  --c-primary-action: #722ed1;
+  --c-primary-hover: #6022b7;
+  --c-popup-shadow: 0 12px 32px rgb(15 23 42 / 14%);
+  --c-secondary: #536074;
+  --c-bg-surface: #f8fafc;
+  --c-border-base: rgb(15 23 42 / 11%);
+  --c-accent: #722ed1;
+  --c-accent-soft: rgb(114 46 209 / 9%);
+  --c-accent-border: rgb(114 46 209 / 28%);
+  --c-scrollbar: rgb(15 23 42 / 16%);
+  --c-scrollbar-hover: rgb(15 23 42 / 30%);
+}
+
+.dark {
+  --c-bg-base: #0f172a;
+  --c-text: #f1f5f9;
+  --c-field: #1b2940;
+  --c-hover: #253651;
+  --c-primary-action: #7941d1;
+  --c-primary-hover: #864cdc;
+  --c-popup-shadow: 0 12px 32px rgb(0 0 0 / 40%);
+  --c-secondary: #b4c0d3;
+  --c-bg-surface: #162033;
+  --c-border-base: rgb(255 255 255 / 12%);
+  --c-accent: #c084fc;
+  --c-accent-soft: rgb(168 85 247 / 16%);
+  --c-accent-border: rgb(192 132 252 / 34%);
+  --c-scrollbar: rgb(255 255 255 / 16%);
+  --c-scrollbar-hover: rgb(255 255 255 / 32%);
+}

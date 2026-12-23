@@ -2,10 +2,16 @@
 import type { Pen } from '@meta2d/core'
 import type { Ref } from 'vue'
 
+import { duplicatePens } from '~/utils/meta2d/drag'
+
+import SelectionToolbar from './SelectionToolbar.vue'
+
 defineOptions({ name: 'ContextMenu' })
 
+defineSlots<{ default: () => unknown }>()
+const { visible: previewing } = usePreview()
 const { t } = useI18n()
-const { selections } = useMeta2dSelection()
+const { selections } = useSelection()
 
 // 是否选中图元
 const hasPen = computed(() => !!selections.pens?.length)
@@ -42,7 +48,7 @@ const showUncombine = computed(() => {
   if (!hasPen.value || isPens.value) {
     return false
   }
-  return Boolean(selections.pen?.children?.length)
+  return canUncombine(selections.pen)
 })
 
 function remove() {
@@ -171,6 +177,14 @@ function cut() {
   } else {
     meta2d.cut(selections.pens as Pen[])
   }
+}
+
+function duplicate() {
+  closeContextMenu()
+  if (!meta2d || !hasPen.value) {
+    return
+  }
+  duplicatePens(selections.pens as Pen[])
 }
 
 function copy() {
@@ -394,6 +408,15 @@ onUnmounted(() => {
       </div>
     </template>
   </a-trigger>
+  <SelectionToolbar
+    v-if="hasPen && !show && !previewing"
+    @align="alignQuick"
+    @combine="combine"
+    @top="top"
+    @bottom="bottom"
+    @duplicate="duplicate"
+    @remove="remove"
+  />
 </template>
 
 <style scoped>

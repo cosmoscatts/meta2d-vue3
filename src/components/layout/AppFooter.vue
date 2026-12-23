@@ -8,7 +8,7 @@ defineOptions({ name: 'AppFooter' })
 const { t } = useI18n()
 const { penCount, selectedCount, cursorPos, shortcutModalVisible } = useEditorState()
 const { isDirty, lastSavedAt, autoSaveEnabled, setAutoSave } = useProjects()
-const { wsConnected, mqttConnected, httpConnected } = useMeta2dCommunication()
+const { wsStatus, mqttStatus, httpStatus } = useCommunication()
 
 const savedTimeText = computed(() => {
   if (!lastSavedAt.value) {
@@ -17,18 +17,17 @@ const savedTimeText = computed(() => {
   return dayjs(lastSavedAt.value).format('HH:mm:ss')
 })
 
-const activeChannels = computed(() => {
-  const list: string[] = []
-  if (wsConnected.value) {
-    list.push('WS')
-  }
-  if (mqttConnected.value) {
-    list.push('MQTT')
-  }
-  if (httpConnected.value) {
-    list.push('HTTP')
-  }
-  return list
+const channels = computed(() => [
+  { name: 'WS', state: wsStatus.value },
+  { name: 'MQTT', state: mqttStatus.value },
+  { name: 'HTTP', state: httpStatus.value },
+].filter(item => item.state !== 'disconnected'))
+const activeChannels = computed(() => channels.value.map(({ name, state }) =>
+  state === 'connected' ? name : name + ' ' + t('comm.' + state)))
+const indicator = computed(() => {
+  if (!channels.value.length) return 'bg-gray-400'
+  if (channels.value.some(c => c.state === 'failed')) return 'bg-red-500'
+  return channels.value.every(c => c.state === 'connected') ? 'bg-emerald-500' : 'bg-amber-500'
 })
 </script>
 
@@ -116,7 +115,7 @@ const activeChannels = computed(() => {
           w-6px
           h-6px
           rounded-full
-          :class="activeChannels.length ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'"
+          :class="indicator"
         />
         <span>
           {{ t('status.comm') }}: {{ activeChannels.length ? activeChannels.join(' / ') : t('status.commIdle') }}

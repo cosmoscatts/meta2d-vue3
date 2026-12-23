@@ -1,4 +1,4 @@
-# meta2d-vue3
+# <img src="./public/logo.svg" width="36" height="36" align="center" alt=""> meta2d-vue3
 
 [English](./README.md) | 简体中文
 
@@ -10,20 +10,26 @@
 
 基于 Vue 3 + TypeScript + [Meta2d.js](https://github.com/le5le-com/meta2d.js) 构建的 **2D Web 组态 / 拓扑图可视化编辑器**，提供面向工业监控、数字孪生大屏与自定义组态场景的工程化集成方案。
 
-🔗 **在线预览**：https://cosmoscatts.github.io/meta2d-vue3/
+[免登录演示](https://cosmoscatts.github.io/meta2d-vue3/?demo=water) · [模板库](https://cosmoscatts.github.io/meta2d-vue3/?templates) · [编辑器](https://cosmoscatts.github.io/meta2d-vue3/) · [十分钟数据接入与离线部署](./docs/integration.md)
+
+[![水处理工艺监控动画示意](./docs/water.svg)](https://cosmoscatts.github.io/meta2d-vue3/?demo=water)
+
+点击演示，观察模拟液位、阀位与越限告警。桌面端可编辑副本，手机端提供只读预览。运行 `pnpm dev` 后也可打开[本地模板库](http://localhost:7777/?templates)和 [Vue 滑块示例](http://localhost:7777/?example)。
+
+使用 `pnpm build:viewer` 可单独构建查看器。参考 [Vue 示例](./examples/Embedded.vue) 和 [HTTP 数据源](./examples/server.mjs) 将组态画布嵌入业务页面。查看器只接收可信图纸。编辑器导入 JSON 仅保留支持的静态图形与测点配置，导出的 JSON 不含通信连接配置。重新打开图纸后需手动连接。
 
 ---
 
 ## 核心特性
 
 - **开箱即用模板中心与多图纸工作空间**
-  - 内置 **工业热电 SCADA 监控**、**智能产线流程图**、**IoT 边缘采集拓扑** 三套示例模板，首次打开即展示带管道流动画与实时测点的工业组态大屏。
+  - 提供水处理、压缩空气站、振动监测、工业热电、产线流程和 IoT 拓扑六套可编辑模板。支持导入设备与测点清单，配置报文字段、单位和显示精度。
   - 支持本地 **多图纸管理**（新建、切换、重命名、复制、删除、缩略图预览）、未保存状态追踪与防抖 **自动保存**。
 - **现代化工作台 UI 与中英文国际化（中 / EN）**
   - 支持左右侧边栏 **拖拽调宽与一键折叠**、画布右下角 **浮动缩放条**、实时 **底部状态栏**（图元计数、已选数、画布坐标、自动保存与通信状态指示灯）及亮/暗主题切换。
   - 支持一键切换 **中/英文界面**（默认跟随浏览器语言），内置跨平台快捷键体系（自动识别 macOS `⌘` / Windows `Ctrl`）及 `?` 快捷键速查面板。
 - **图元实时搜索、持久化图库与图层大纲树**
-  - 内置流程图、活动图、类图、时序图、故障树（FTA）、表单、ECharts 与 Le5le Charts 等官方 `@meta2d/*` 扩展库，支持关键词即时搜索。
+  - 内置流程图、活动图、类图、时序图、故障树（FTA） 等官方 `@meta2d/*` 扩展库，支持关键词即时搜索。
   - 左侧面板集成 **设备图库**（自定义上传持久化）、**我的组件** 与 **图层大纲树**（快速选中、双击定位、显隐切换、锁定解锁与删除）。
 - **紧凑型属性面板与多选对齐分布**
   - Figma 风格 2×2 紧凑布局与分段图标按钮，根据选中对象自动切换：图纸属性、通用图元（支持旋转角度与边框线宽）、连线（支持单线线型、起止箭头、文字与流动动画）、设备、测点及 **多选排版面板**（六向对齐、水平/垂直等距分布、等宽等高、批量改色与一键组合）。
@@ -41,7 +47,7 @@
 - **核心框架**：[Vue 3](https://vuejs.org/)、[TypeScript](https://www.typescriptlang.org/)、[Vite 6](https://vitejs.dev/)
 - **2D 渲染引擎**：[@meta2d/core](https://github.com/le5le-com/meta2d.js) 及系列官方图形插件
 - **UI 与样式**：[Arco Design Vue](https://arco.design/vue)、[UnoCSS](https://unocss.dev/)、[VueUse](https://vueuse.org/)
-- **测试与工程化**：[Vitest](https://vitest.dev/)、`@antfu/eslint-config`、GitHub Actions CI & Pages 自动部署
+- **测试与工程化**：[Vitest](https://vitest.dev/)、`@cosmoscatts/lint-config`、GitHub Actions CI & Pages 自动部署
 
 ---
 
@@ -49,7 +55,6 @@
 
 ```text
 src/
-├── assets/               # 工业设备 SVG 图标资源
 ├── components/
 │   ├── canvas/           # 主画布容器、浮动缩放条、右键菜单与全屏实时预览弹窗
 │   ├── common/           # 通用基础组件（ColorPicker）
@@ -58,16 +63,18 @@ src/
 │   ├── props/            # 属性面板（图纸 / 多选 / 图元 / 设备 / 测点 / 连线 / 通信）
 │   ├── sidebar/          # 图元库、图元管理、设备列表、自定义组件与图层树
 │   └── toolbar/          # 模块化工具栏与文件导入导出
-├── composables/
-│   ├── i18n.ts           # 轻量级响应式双语国际化
-│   └── meta2d/           # 响应式核心 composables（多图纸、遥测告警、通信、快捷键、选区等）
-├── constants/
-│   ├── graphics/         # 内置图元、设备与各类图形定义
-│   ├── mockEquip.ts      # 演示用设备与测点选项数据
-│   ├── options.ts        # 亮/暗主题默认画布配置
-│   └── templates.ts      # 内置工业 SCADA、流程图与 IoT 拓扑模板
-└── utils/
-    └── meta2d/           # 纯工具函数（插件注册、拖拽/图元置入、测点布局与锚点连线）
+├── composables/          # 主题、语言、设备清单和确认框
+│   └── editor/           # 编辑器状态、图纸、通信、选区和快捷键
+├── constants/            # 默认色值与测点信号定义
+├── graphics/             # 图元、设备 SVG 和测点组合
+│   └── shapes/           # 各类静态图形
+├── locales/              # 中英文词条
+├── runtime/              # 独立查看器、报文解析、遥测告警与模拟数据
+├── styles/               # CSS 变量、全局样式与 Arco 适配
+├── templates/            # 模板注册、共享画布配置及各场景构建函数
+├── themes/               # 画布、工业模板和图纸缩略图配色
+├── utils/                # 文件、设备清单校验和 Meta2d 工具
+└── views/                # 模板库与只读演示
 tests/                    # Vitest 单元测试
 ```
 
@@ -105,6 +112,10 @@ pnpm typecheck
 
 # 代码规范检查
 pnpm lint
+pnpm lint:style
+
+# 完整检查，含编辑器和独立查看器构建
+pnpm check
 
 # 生产环境构建
 pnpm build
@@ -122,3 +133,5 @@ pnpm preview
 ## 开源协议
 
 [MIT](./LICENSE) © 2024-present [cosmoscatts](https://github.com/cosmoscatts)
+
+参见[第三方素材与许可说明](./THIRD_PARTY_NOTICES.md)。

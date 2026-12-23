@@ -1,8 +1,15 @@
 import type { Meta2dData } from '@meta2d/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { persistProjectsToStorage } from '../src/composables/meta2d/projects'
+import { usePreview } from '../src/composables/editor/usePreview'
+import { persistProjectsToStorage, useProjects } from '../src/composables/editor/useProjects'
+import { point } from '../src/graphics/measurementPoint'
+import { diagramTemplates } from '../src/templates'
 import type { ProjectRecord } from '../src/types'
+import { parseDiagramFile, projectSnapshot, withoutConnections } from '../src/utils/diagramFile'
+import { dragStart, duplicatePens } from '../src/utils/meta2d/drag'
+
+vi.mock('../src/utils/arco', () => ({ Message: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 vi.hoisted(() => {
   if (typeof globalThis.location === 'undefined') {
@@ -78,4 +85,213 @@ describe('persistProjectsToStorage', () => {
     const stored = JSON.parse(store.get('meta2d-projects') || '[]')
     expect(stored[0].thumbnail).toBeUndefined()
   })
+})
+
+describe('本地图纸和文件边界', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function workspace() {
+    vi.useFakeTimers()
+    vi.stubGlobal('HTMLImageElement', class {})
+    vi.stubGlobal('HTMLMediaElement', class {})
+    vi.stubGlobal('requestAnimationFrame', vi.fn())
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const store = mockLocalStorage({})
+    const canvas = {
+      store: { data: { pens: [{ id: 'fresh', name: 'rectangle' }] } },
+      data: () => structuredClone(canvas.store.data),
+      open: vi.fn((data) => {
+        canvas.store.data = data
+      }),
+      closeWebsocket: vi.fn(),
+      closeMqtt: vi.fn(),
+      inactive: vi.fn(),
+      getOptions: () => ({}),
+      stopAnimate: vi.fn(),
+    }
+    vi.stubGlobal('meta2d', canvas)
+    const api = useProjects()
+    api.projects.value = ['a', 'b'].map(id => ({ id, name: id, updatedAt: 1, data: parseDiagramFile('{"pens":[]}') }))
+    api.activeProjectId.value = 'a'
+    api.isDirty.value = false
+    api.setAutoSave(true)
+    api.markDirty()
+    return { api, store, canvas }
+  }
+
+  it('存储失败保留原图、当前选区和未保存状态', async () => {
+    const { api, canvas } = workspace()
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota')
+    })
+    expect(await api.switchProject('b')).toBe(false)
+    expect(await api.createProject()).toBeUndefined()
+    expect(api.activeProjectId.value).toBe('a')
+    expect(api.isDirty.value).toBe(true)
+    expect(canvas.open).not.toHaveBeenCalled()
+  })
+
+  it('复制最新画布，关闭自动保存时不覆盖原稿', async () => {
+    const { api } = workspace()
+    api.setAutoSave(false)
+    const copy = await api.duplicateProject('a')
+    expect(copy?.data.pens[0].id).toBe('fresh')
+    expect(api.activeProject.value.data.pens).toHaveLength(0)
+    expect(api.isDirty.value).toBe(true)
+  })
+
+  it('复制时自动保存原图和副本', async () => {
+    const { api } = workspace()
+    const copy = await api.duplicateProject('a')
+    expect(copy?.data.pens[0].id).toBe('fresh')
+    expect(api.projects.value.find(p => p.id === 'a')?.data.pens).toHaveLength(1)
+  })
+
+  it('关闭自动保存会取消已排队任务，预览和取消切图不写入图纸', async () => {
+    const { api, store } = workspace()
+    api.setAutoSave(false)
+    vi.advanceTimersByTime(2000)
+    usePreview().preview()
+    const switchResult = api.switchProject('b')
+    expect(api.leavePrompt.value).toBe(true)
+    api.decideLeave('cancel')
+    expect(await switchResult).toBe(false)
+    expect(store.has('meta2d-projects')).toBe(false)
+    expect(api.isDirty.value).toBe(true)
+    const discard = api.switchProject('b')
+    api.decideLeave('discard')
+    expect(await discard).toBe(true)
+    expect(api.activeProjectId.value).toBe('b')
+  })
+
+  it('保留图形和映射，忽略非图形能力和远端资源', () => {
+    const data = parseDiagramFile(JSON.stringify({ initJs: 'ignored', https: [{}], pens: [{ name: 'image', image: 'https://example.org/photo.png', events: [{}], sourceKey: 'meter' }] }))
+    expect(data.pens).toEqual([{ name: 'image', sourceKey: 'meter' }])
+    expect(data).not.toHaveProperty('initJs')
+    expect(data).not.toHaveProperty('https')
+  })
+
+  it('本地不保存凭据，分享不保存连接，不改变活动连接', () => {
+    const data = { ...parseDiagramFile('{"pens":[]}'), mqtt: 'wss://user:secret@example.org/feed?token=secret', mqttOptions: { password: 'secret' }, https: [{ http: 'https://example.org', httpHeaders: { authorization: 'secret' }, body: JSON.stringify({ token: 'secret' }) }] }
+    const saved = projectSnapshot(data)
+    expect(JSON.stringify(saved)).not.toContain('secret')
+    expect(saved.editorConnection?.mqtt).toBe('wss://example.org/feed')
+    expect(JSON.stringify(withoutConnections(saved))).not.toContain('example.org')
+    expect(data.mqttOptions.password).toBe('secret')
+  })
+
+  it.each(diagramTemplates)('模板 $id 可重新导入并保留测点、动画和连线', (tpl) => {
+    const initial = tpl.build()
+    const result = parseDiagramFile(JSON.stringify(initial))
+    expect(result.pens.map(p => p.name)).toEqual(initial.pens.map(p => p.name))
+    expect(result.pens.map(p => p.tags)).toEqual(initial.pens.map(p => p.tags))
+    expect(result.pens.map(p => p.animateDotSize)).toEqual(initial.pens.map(p => p.animateDotSize))
+  })
+
+  it('导出再导入保留 connectedLines.anchor、disableScale 和图形几何字段', () => {
+    const raw = {
+      disableScale: true,
+      pens: [
+        {
+          id: 'equip1',
+          name: 'image',
+          connectedLines: [{ lineId: 'line1', lineAnchor: 'la1', anchor: 'a1' }],
+        },
+        {
+          id: 'line1',
+          name: 'line',
+          type: 1,
+          animateDotSize: 5,
+          anchors: [{ id: 'la1', x: 0, y: 0, connectTo: 'equip1', anchorId: 'a1' }],
+        },
+      ],
+    }
+    const parsed = parseDiagramFile(JSON.stringify(raw))
+    expect(parsed.disableScale).toBe(true)
+    expect(parsed.pens[0].connectedLines).toEqual([{ lineId: 'line1', lineAnchor: 'la1', anchor: 'a1' }])
+    expect(parsed.pens[1].animateDotSize).toBe(5)
+  })
+
+  it('单条损坏缓存记录不会清空其余有效本地图纸', async () => {
+    const { api, store } = workspace()
+    vi.stubGlobal('window', { location: { href: 'http://localhost/' }, history: { replaceState: vi.fn() } })
+    store.set('meta2d-projects', JSON.stringify([
+      { id: 'broken' },
+      { id: 'valid', name: '有效图纸', updatedAt: 2, data: { pens: [{ id: 'p1', name: 'rectangle' }] } },
+    ]))
+    await api.initWorkspace()
+    expect(api.projects.value).toHaveLength(1)
+    expect(api.projects.value[0].id).toBe('valid')
+  })
+
+  it('拒绝循环组合和无效位置', () => {
+    expect(() => parseDiagramFile('{"pens":[{"id":"a","parentId":"a","name":"rectangle"}]}')).toThrow()
+    expect(() => parseDiagramFile('{"pens":[{"x":"a","name":"rectangle"}]}')).toThrow()
+  })
+})
+
+it('点击插入测点时保留相对坐标和父子关联，多次插入 ID 独立', () => {
+  vi.stubGlobal('HTMLImageElement', class {})
+  vi.stubGlobal('HTMLMediaElement', class {})
+  vi.stubGlobal('DragEvent', class {})
+  const addPens = vi.fn()
+  vi.stubGlobal('meta2d', { store: { data: { scale: 2, x: 30, y: 20 } }, canvas: { canvas: { offsetWidth: 640, offsetHeight: 480 } }, addPens, findOne: vi.fn() })
+  try {
+    const mouse = { stopPropagation: vi.fn() } as unknown as MouseEvent
+    dragStart(mouse, point.list[0])
+    dragStart(mouse, point.list[0])
+    const first: Meta2dData['pens'] = addPens.mock.calls[0][0]
+    expect(first.filter(p => !p.parentId)).toHaveLength(1)
+    expect(first[0]).toMatchObject({ width: 280, height: 196, x: 150, y: 122 })
+    expect(first.slice(1).every(p => p.parentId === first[0].id)).toBe(true)
+    expect(first[1].width).toBe(1)
+    expect(first[0].id).not.toBe(addPens.mock.calls[1][0][0].id)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('duplicatePens 原地创建偏移副本并清理外部悬空连接', () => {
+  vi.stubGlobal('HTMLImageElement', class {})
+  vi.stubGlobal('HTMLMediaElement', class {})
+  const addPens = vi.fn()
+  const active = vi.fn()
+  const render = vi.fn()
+  const child = { id: 'c1', parentId: 'r1', name: 'text', text: 'A', x: 0, y: 0, width: 1, height: 0.25 }
+  const root = {
+    id: 'r1',
+    name: 'point-combine-abc',
+    x: 100,
+    y: 200,
+    width: 140,
+    height: 98,
+    children: ['c1'],
+    connectedLines: [{ lineId: 'ext-line', lineAnchor: 'la', anchor: 'a' }],
+  }
+  vi.stubGlobal('meta2d', {
+    store: { data: { scale: 1 }, pens: { r1: root, c1: child } },
+    addPens,
+    findOne: (id: string) => ({ id }),
+    active,
+    render,
+  })
+  try {
+    duplicatePens([root as unknown as Meta2dData['pens'][number]])
+    expect(addPens).toHaveBeenCalledOnce()
+    const [copied, history] = addPens.mock.calls[0]
+    expect(history).toBe(true)
+    expect(copied).toHaveLength(2)
+    expect(copied[0].id).not.toBe('r1')
+    expect(copied[0].x).toBe(124)
+    expect(copied[0].y).toBe(224)
+    expect(copied[0].connectedLines).toEqual([])
+    expect(copied[1].parentId).toBe(copied[0].id)
+    expect(active).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

@@ -6,10 +6,20 @@ const { visible, preview } = usePreview()
 </script>
 
 <template>
-  <a-tooltip :content="t('toolbar.preview')">
-    <button type="button" class="toolbar-btn hover:text-accent!" @click="preview">
-      <div i-lucide:eye w-15px h-15px />
-    </button>
-  </a-tooltip>
+  <a-button class="preview-button" type="primary" @click="preview">
+    <template #icon><div i-lucide:play /></template>
+    {{ t('toolbar.preview') }}
+  </a-button>
   <PreviewModal v-model:visible="visible" />
 </template>
+
+<style scoped>
+.preview-button {
+  height: 32px;
+  margin-right: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 7px;
+  padding-inline: 13px;
+}
+</style>

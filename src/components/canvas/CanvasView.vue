@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Meta2d } from '@meta2d/core'
 
-import { getDefaultOptions } from '~/constants'
+import { bindSocketHandler } from '~/runtime/dispatch'
+import { getDefaultOptions } from '~/themes/palette'
+import { resizeDiagram } from '~/utils/meta2d/viewport'
 
 defineOptions({ name: 'CanvasView' })
 
@@ -25,7 +27,7 @@ watch([width, height], ([w, h]) => {
   resizeRafId = requestAnimationFrame(() => {
     resizeRafId = null
     if (meta2d && el.value && el.value.clientWidth > 0 && el.value.clientHeight > 0) {
-      meta2d.resize(w, h)
+      resizeDiagram(meta2d, w, h)
     }
   })
 })
@@ -82,7 +84,8 @@ function onPanMouseMove(e: MouseEvent) {
   const dy = e.clientY - panLastY
   panLastX = e.clientX
   panLastY = e.clientY
-  meta2d.translate(dx, dy)
+  const scale = meta2d.store.data.scale || 1
+  meta2d.translate(dx / scale, dy / scale)
 }
 
 function onPanMouseUp() {
@@ -95,6 +98,7 @@ const cleanups: (() => void)[] = []
 
 onMounted(() => {
   const instance = new Meta2d('meta2d', { ...getDefaultOptions(), disableScale: snapshotDisableScale.value })
+  cleanups.push(installDotGrid(instance))
   registerMeta2dPlugins()
   bindSocketHandler(instance)
   initWorkspace()
@@ -102,7 +106,7 @@ onMounted(() => {
     bindMeta2dActive(instance),
     bindEditorStatusListeners(instance),
     bindScaleListener(instance),
-    listenDarkModeChange(),
+    useDiagramTheme(),
   )
 
   window.addEventListener('keydown', onKeyDown)
@@ -122,6 +126,7 @@ onUnmounted(() => {
   window.removeEventListener('blur', onWindowBlur)
   window.removeEventListener('mousemove', onPanMouseMove)
   window.removeEventListener('mouseup', onPanMouseUp)
+  stopEditorConnections(meta2d)
   meta2d?.destroy()
 })
 </script>

@@ -9,10 +9,12 @@
 import type { Options } from '@meta2d/core'
 import { Meta2d } from '@meta2d/core'
 
-export function getExtraMeta2d(id: string, options?: Options) {
+export function getExtraMeta2d(id: string | HTMLElement, options?: Options) {
   const globalObj = globalThis as typeof globalThis & { meta2d?: Meta2d }
   const mainMeta2d = globalObj.meta2d
-  const newMeta2d = new Meta2d(id, options)
-  globalObj.meta2d = mainMeta2d
-  return newMeta2d
+  try {
+    return new Meta2d(id, options)
+  } finally {
+    globalObj.meta2d = mainMeta2d
+  }
 }

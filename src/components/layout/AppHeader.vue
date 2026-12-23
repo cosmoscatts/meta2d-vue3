@@ -2,15 +2,15 @@
 import type { FormInstance } from '@arco-design/web-vue'
 import type { Pen } from '@meta2d/core'
 
-import { version } from '../../../package.json'
-
 defineOptions({ name: 'AppHeader' })
 
 const { t, isZh, toggleLocale } = useI18n()
-const toggleTheme = toggleDark
+const { toggleDark } = useTheme()
+const compact = useMediaQuery('(max-width: 1100px)')
+const REPOSITORY_URL = 'https://github.com/cosmoscatts/meta2d-vue3'
 
 const { syncScale } = useScale()
-const { select } = useMeta2dSelection()
+const { select } = useSelection()
 const { activeProject, isDirty, saveCurrentProject, markDirty } = useProjects()
 const {
   leftCollapsed,
@@ -91,10 +91,9 @@ function saveAsTemplate() {
 
 <template>
   <header
+    class="editor-header"
     h-52px
     shrink-0
-    flex
-    justify-between
     items-center
     border-b="1 solid"
     border-base
@@ -102,79 +101,45 @@ function saveAsTemplate() {
     bg-base
     z-20
   >
-    <!-- 左侧：折叠 + 品牌徽标 + 图纸切换 + 模板中心 -->
-    <div flex items-center gap-2 min-w-0>
+    <div
+      class="workspace-controls"
+      flex
+      items-center
+      gap-1
+      min-w-0
+    >
+      <div class="brand">
+        <img
+          src="/logo.svg"
+          width="28"
+          height="28"
+          alt="Meta2d"
+          draggable="false"
+        >
+        <span class="hidden xl:inline">Meta2d Vue3</span>
+      </div>
+
       <a-tooltip :content="`${t('app.toggleLeftPanel')} ([)`">
         <button
           icon-button
           text-base
-          :class="leftCollapsed ? 'op55' : 'text-accent bg-accent-soft'"
+          class="panel-toggle"
+          :aria-expanded="!leftCollapsed"
+          :aria-label="t('app.toggleLeftPanel')"
           @click="toggleLeftSidebar"
         >
           <div i-lucide:panel-left text-16px />
         </button>
       </a-tooltip>
 
-      <!-- 极简矢量拓扑品牌徽标，完美适配亮/暗双模式 -->
-      <div flex items-center gap-2 mr-0.5>
-        <div
-          h-26px
-          w-26px
-          rounded-lg
-          shrink-0
-          flex
-          items-center
-          justify-center
-          shadow-xs
-          :style="{ background: 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)' }"
-        >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="white"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <rect
-              x="3"
-              y="3"
-              width="6"
-              height="6"
-              rx="1.5"
-            />
-            <rect
-              x="15"
-              y="15"
-              width="6"
-              height="6"
-              rx="1.5"
-            />
-            <circle cx="18" cy="6" r="3" />
-            <path d="M9 6h6" />
-            <path d="M6 9v6a3 3 0 0 0 3 3h6" />
-          </svg>
-        </div>
-        <span
-          font-semibold
-          text-sm
-          tracking-tight
-          text-base
-          class="hidden xl:inline"
-        >
-          {{ t('app.title') }}
-        </span>
-        <span op45 font-mono text-11px class="hidden 2xl:inline">v{{ version }}</span>
-      </div>
-
+      <ToolbarFile @clear="clear" @save-component="openModal" />
       <a-tooltip :content="t('app.projects')">
         <button
           action-button
-          max-w-210px
+          class="project-button"
           bg-surface
           text-base
+          :aria-label="t('app.projects')"
           @click="projectModalVisible = true"
         >
           <span
@@ -191,25 +156,24 @@ function saveAsTemplate() {
 
       <a-tooltip :content="t('app.templates')">
         <button
-          action-button
-          text-base
-          class="hidden lg:flex"
+          class="template-button toolbar-btn"
+          :aria-label="t('app.templates')"
           @click="templateModalVisible = true"
         >
-          <div i-lucide:layout-template text-14px text-accent />
+          <div i-lucide:layout-template text-14px />
           <span text-xs>{{ t('app.templates') }}</span>
         </button>
       </a-tooltip>
     </div>
 
-    <!-- 中间：一体化平滑工具栏轨道 -->
+    <!-- 绘图工具始终在窗口中线，两侧按可用空间收缩。 -->
     <EditorToolbar />
 
-    <!-- 右侧：操作按钮 + 语言/主题/面板控制 -->
-    <div flex items-center gap-1.5 shrink-0>
+    <div class="header-actions" flex items-center gap-1>
+      <ToolbarPreview />
       <a-tooltip :content="`${t('app.save')} (${modKeyLabel}+S)`">
-        <button action-button-active relative @click="save">
-          <div i-lucide:save text-14px />
+        <button class="toolbar-btn save-button" relative :aria-label="t('app.save')" @click="save">
+          <div i-lucide:save text-15px />
           <span text-xs class="hidden xl:inline">{{ t('app.save') }}</span>
           <span
             v-if="isDirty"
@@ -218,39 +182,14 @@ function saveAsTemplate() {
             rounded-full
             bg-amber-500
             absolute
-            class="-top-2px -right-2px"
+            class="top-0.5 right-0.5"
           />
-        </button>
-      </a-tooltip>
-
-      <a-tooltip :content="t('app.saveAsComponent')">
-        <button
-          icon-button
-          text-base
-          op70
-          hover:op100
-          @click="openModal"
-        >
-          <div i-lucide:box text-16px />
-        </button>
-      </a-tooltip>
-
-      <a-tooltip :content="t('app.clear')">
-        <button
-          icon-button
-          text-base
-          op70
-          hover:op100
-          hover:text-red-500
-          @click="clear"
-        >
-          <div i-lucide:trash-2 text-16px />
         </button>
       </a-tooltip>
 
       <div w-1px h-16px bg="[var(--c-border-base)]" mx-0.5 />
 
-      <a-tooltip :content="t('app.toggleLang')">
+      <a-tooltip v-if="!compact" :content="t('app.toggleLang')">
         <button
           icon-button
           text-base
@@ -259,6 +198,7 @@ function saveAsTemplate() {
           font-semibold
           op75
           hover:op100
+          :aria-label="t('app.toggleLang')"
           @click="toggleLocale"
         >
           {{ isZh ? 'EN' : '中' }}
@@ -271,14 +211,17 @@ function saveAsTemplate() {
           text-base
           op70
           hover:op100
-          @click="toggleTheme"
+          :aria-label="t('app.toggleTheme')"
+          @click="toggleDark()"
         >
           <div i-lucide:sun dark:i-lucide:moon text-16px />
         </button>
       </a-tooltip>
 
       <a
-        href="https://github.com/cosmoscatts/meta2d-vue3"
+        v-if="!compact"
+        :href="REPOSITORY_URL"
+        aria-label="GitHub"
         rel="noopener noreferrer"
         target="_blank"
         icon-button
@@ -289,12 +232,39 @@ function saveAsTemplate() {
       >
         <div i-lucide:github text-16px />
       </a>
+      <a-dropdown v-else trigger="click" position="br">
+        <button icon-button text-base :aria-label="t('app.preferences')">
+          <div i-lucide:settings text-15px />
+        </button>
+        <template #content>
+          <a-doption @click="toggleLocale">
+            <template #icon><div i-lucide:languages /></template>
+            {{ isZh ? 'English' : '简体中文' }}
+          </a-doption>
+          <a-doption>
+            <a
+              :href="REPOSITORY_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+              flex
+              items-center
+              gap-2
+              text-base
+              no-underline
+            >
+              <div i-lucide:github /> GitHub ↗
+            </a>
+          </a-doption>
+        </template>
+      </a-dropdown>
 
       <a-tooltip :content="`${t('app.toggleRightPanel')} (])`">
         <button
           icon-button
           text-base
-          :class="rightCollapsed ? 'op55' : 'text-accent bg-accent-soft'"
+          class="panel-toggle"
+          :aria-expanded="!rightCollapsed"
+          :aria-label="t('app.toggleRightPanel')"
           @click="toggleRightSidebar"
         >
           <div i-lucide:panel-right text-16px />
@@ -324,3 +294,75 @@ function saveAsTemplate() {
     </div>
   </header>
 </template>
+
+<style scoped>
+.editor-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.header-actions {
+  justify-self: end;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--c-text);
+}
+
+.brand::after {
+  content: "";
+  width: 1px;
+  height: 18px;
+  margin-left: 4px;
+  background: var(--c-border-base);
+}
+
+.panel-toggle {
+  color: var(--c-secondary);
+}
+
+.panel-toggle[aria-expanded="true"] {
+  color: var(--c-text);
+  background: var(--c-field);
+}
+
+.panel-toggle:hover {
+  background: var(--c-hover);
+}
+
+.workspace-controls > * {
+  flex-shrink: 0;
+}
+
+.workspace-controls .project-button {
+  flex-shrink: 1;
+  min-width: 70px;
+  max-width: clamp(120px, 14vw, 220px);
+}
+
+.template-button,
+.save-button {
+  gap: 6px;
+  width: auto;
+  padding-inline: 7px;
+}
+
+@media (width <= 1200px) {
+  .editor-header {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .template-button span {
+    display: none;
+  }
+}
+</style>

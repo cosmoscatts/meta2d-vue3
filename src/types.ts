@@ -1,5 +1,14 @@
 import type { Meta2d, Meta2dData, Meta2dStore, Pen } from '@meta2d/core'
 
+import type { MachineKind } from './graphics/machineSvg'
+
+export interface PayloadMapping {
+  listPath: string
+  idPath: string
+  valuePath: string
+  timePath: string
+}
+
 export interface SelectOption {
   value: string | number
   label: string
@@ -35,6 +44,7 @@ export interface ProjectRecord {
 }
 
 export interface FileProps {
+  gridStyle?: 'dots' | 'lines'
   grid?: boolean
   gridSize?: number
   gridColor?: string
@@ -49,6 +59,11 @@ export interface FileProps {
 /** 扩展 Meta2d Pen，补充项目自定义的业务属性 */
 export interface ExtendedPen extends Pen {
   dataId?: string
+  sourceKey?: string
+  unit?: string
+  precision?: number
+  machineKind?: MachineKind
+  sampleRange?: [number, number]
   alertConfig?: PointAlertConfig
   layerName?: string
   textBackground?: string
@@ -63,6 +78,20 @@ export interface ExtendedMeta2dStore extends Meta2dStore {
 
 /** 扩展 Meta2dData，补充可选图纸名等元数据 */
 export interface ExtendedMeta2dData extends Meta2dData {
+  gridStyle?: 'dots' | 'lines'
+  templateTheme?: 'industrial'
+  fixedBackground?: boolean
+  editorActiveColor?: string
+  editorHoverColor?: string
+  editorConnection?: {
+    websocket?: string
+    mqtt?: string
+    topics?: string
+    http?: string
+    method?: 'GET' | 'POST'
+    interval?: number
+  }
+  payloadMapping?: PayloadMapping
   name?: string
 }
 
@@ -70,7 +99,7 @@ export interface ExtendedMeta2dData extends Meta2dData {
 export interface GraphicItem {
   name: string
   icon?: string
-  id?: string
+  id?: string | number
   image?: string
   point?: boolean
   template?: boolean

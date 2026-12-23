@@ -1,15 +1,15 @@
 import type { Meta2d } from '@meta2d/core'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { bindSocketHandler, dispatchTelemetryPayload } from '../src/composables/meta2d/communication'
+import { bindSocketHandler, dispatchTelemetryPayload } from '../src/runtime/dispatch'
 import {
-  activeAlerts,
-  clearActiveAlerts,
   evaluatePointAlert,
+  getActiveAlerts,
   isApplyingTelemetry,
   parseTelemetryNumber,
+  runAsTelemetry,
   setPointData,
-} from '../src/composables/meta2d/telemetry'
+} from '../src/runtime/telemetry'
 import type { ExtendedPen } from '../src/types'
 
 vi.hoisted(() => {
@@ -87,10 +87,6 @@ describe('parseTelemetryNumber & evaluatePointAlert', () => {
 })
 
 describe('setPointData & bindSocketHandler', () => {
-  beforeEach(() => {
-    clearActiveAlerts()
-  })
-
   it('updates value/time pens and triggers/clears threshold alerts', () => {
     const pens: MockPenMap = {
       parent: {
@@ -114,15 +110,15 @@ describe('setPointData & bindSocketHandler', () => {
     expect(pens.c4.textColor).toBe('#F53F3F')
     expect(pens.c7.background).toBe('#F53F3F')
     expect(pens.c5.text).toBe('12:00:01')
-    expect(activeAlerts.value).toHaveLength(1)
-    expect(activeAlerts.value[0].reason).toBe('high')
+    expect(getActiveAlerts(instance).value).toHaveLength(1)
+    expect(getActiveAlerts(instance).value[0].reason).toBe('high')
 
     // 数值回落后恢复正常并清除告警
     setPointData({ id: 'pt1-T', value: 65, time: '12:00:05' }, instance)
     expect(pens.c4.text).toBe('65.0 ℃')
     expect(pens.c4.textColor).toBe('#1D2129')
     expect(pens.c7.background).toBe('#00B42A')
-    expect(activeAlerts.value).toHaveLength(0)
+    expect(getActiveAlerts(instance).value).toHaveLength(0)
   })
 
   it('preserves existing alarm and last valid reading when receiving "offline" or invalid values', () => {
@@ -144,15 +140,15 @@ describe('setPointData & bindSocketHandler', () => {
     // 1. 先发送 99 触发高限告警
     dispatchTelemetryPayload({ id: 'pt1-V', value: 99, time: '12:00:01' }, instance)
     expect(pens.c4.text).toBe('99.0 m/s')
-    expect(activeAlerts.value).toHaveLength(1)
-    expect(activeAlerts.value[0].reason).toBe('high')
+    expect(getActiveAlerts(instance).value).toHaveLength(1)
+    expect(getActiveAlerts(instance).value[0].reason).toBe('high')
 
     // 2. 再发送 "offline"，绝不能显示 NaN，更不能误解除已有高限告警
     dispatchTelemetryPayload({ id: 'pt1-V', value: 'offline', time: '12:00:02' }, instance)
     expect(pens.c4.text).toBe('99.0 m/s')
     expect(pens.c7.background).toBe('#F53F3F')
-    expect(activeAlerts.value).toHaveLength(1)
-    expect(activeAlerts.value[0].reason).toBe('high')
+    expect(getActiveAlerts(instance).value).toHaveLength(1)
+    expect(getActiveAlerts(instance).value[0].reason).toBe('high')
   })
 
   it('flags invalid data alert when receiving "offline" from nominal state and recovers on valid value', () => {
@@ -174,30 +170,30 @@ describe('setPointData & bindSocketHandler', () => {
     dispatchTelemetryPayload({ id: 'pt2-V', value: 'offline', time: '12:00:02' }, instance)
     expect(pens.c4.text).toBe('54.2 m/s')
     expect(pens.c7.background).toBe('#FF7D00')
-    expect(activeAlerts.value).toHaveLength(1)
-    expect(activeAlerts.value[0].reason).toBe('invalid')
+    expect(getActiveAlerts(instance).value).toHaveLength(1)
+    expect(getActiveAlerts(instance).value[0].reason).toBe('invalid')
 
     // 恢复有效正常数值后恢复绿灯并清除异常告警
     dispatchTelemetryPayload({ id: 'pt2-V', value: 60, time: '12:00:05' }, instance)
     expect(pens.c4.text).toBe('60.0 m/s')
     expect(pens.c7.background).toBe('#00B42A')
-    expect(activeAlerts.value).toHaveLength(0)
+    expect(getActiveAlerts(instance).value).toHaveLength(0)
   })
 
-  it('marks isApplyingTelemetry() true while applying telemetry so auto-save is never starved', () => {
+  it('marks isApplyingTelemetry(instance) true while applying telemetry so auto-save is never starved', () => {
     const seenTelemetryFlags: boolean[] = []
     const pens: MockPenMap = {
       valPen: { id: 'valPen', text: '', tags: ['p1-V__value'] },
     }
     const instance = createMockMeta2d(pens, () => {
-      seenTelemetryFlags.push(isApplyingTelemetry())
+      seenTelemetryFlags.push(isApplyingTelemetry(instance))
     })
 
-    expect(isApplyingTelemetry()).toBe(false)
+    expect(isApplyingTelemetry(instance)).toBe(false)
     setPointData({ id: 'p1-V', value: 50, time: '10:00:00' }, instance)
     expect(seenTelemetryFlags.length).toBeGreaterThan(0)
     expect(seenTelemetryFlags.every(Boolean)).toBe(true)
-    expect(isApplyingTelemetry()).toBe(false)
+    expect(isApplyingTelemetry(instance)).toBe(false)
   })
 
   it('routes custom points to setPointData and passes native Meta2d updates through', () => {
@@ -217,4 +213,67 @@ describe('setPointData & bindSocketHandler', () => {
     expect(pens.timePen.text).toBe('10:00:00')
     expect(passthrough).toEqual({ id: 'native-pen', text: 'Online' })
   })
+})
+
+describe('独立运行组件数据绑定', () => {
+  it('遥测标记仅影响当前画布，嵌套调用和异常退出后恢复', () => {
+    const editor = createMockMeta2d({})
+    const viewer = createMockMeta2d({})
+    expect(() => runAsTelemetry(viewer, () => {
+      runAsTelemetry(viewer, () => expect(isApplyingTelemetry(viewer)).toBe(true))
+      expect(isApplyingTelemetry(viewer)).toBe(true)
+      expect(isApplyingTelemetry(editor)).toBe(false)
+      throw new Error('test')
+    })).toThrow('test')
+    expect(isApplyingTelemetry(viewer)).toBe(false)
+  })
+
+  it('映射嵌套路径、零值和自定义单位，异常报文不污染编辑器告警', () => {
+    const instance = createMockMeta2d({})
+    const pens: MockPenMap = {
+      root: { id: 'root', dataId: 'internal', sourceKey: 'LT101', unit: '%', precision: 0, tags: ['hasPointId'], children: ['bg', 'name', 'signal', 'value', 'time', 'line', 'dot'], alertConfig: { enabled: true, max: 90 } },
+      value: { id: 'value', tags: ['internal__value'] },
+      time: { id: 'time', tags: ['internal__time'] },
+      dot: { id: 'dot' },
+      name: { id: 'name', text: '水位' },
+      tank: { id: 'tank', machineKind: 'tank', sourceKey: 'LT101' },
+    }
+    const viewer = createMockMeta2d(pens)
+    Object.assign(viewer, { store: { data: {
+      pens: Object.values(pens),
+      payloadMapping: { listPath: 'data.rows', idPath: 'tag', valuePath: 'v.raw', timePath: 'ts' },
+    } } })
+    const alerts = getActiveAlerts(viewer)
+    bindSocketHandler(viewer)
+    const send = (value: unknown) => dispatchTelemetryPayload({ data: { rows: [{ tag: 'LT101', v: { raw: value }, ts: '11:30' }] } }, viewer)
+    send(92.4)
+    expect(pens.value.text).toBe('92 %')
+    expect(pens.time.text).toBe('11:30')
+    expect(alerts.value[0].reason).toBe('high')
+    expect(getActiveAlerts(instance).value).toHaveLength(0)
+    const image = pens.tank.image
+    expect(image).toMatch(/^data:image/)
+    send('offline')
+    expect(alerts.value[0].reason).toBe('high')
+    expect(pens.value.text).toBe('92 %')
+    expect(pens.tank.image).toBe(image)
+    send(0)
+    expect(pens.value.text).toBe('0 %')
+    expect(alerts.value).toHaveLength(0)
+    expect(pens.tank.image).not.toBe(image)
+  })
+})
+
+it('空时间回退，外部编号后缀不会被当作信号，告警沿用精度', () => {
+  const pens: MockPenMap = {
+    root: { id: 'root', tags: ['hasPointId'], dataId: 'PUMP_A', precision: 2, alertConfig: { enabled: true, max: 3 }, children: ['box', 'name', 'label', 'v', 'time', 'line', 'dot'] },
+    v: { id: 'v', tags: ['PUMP_A__value'] },
+    time: { id: 'time', tags: ['PUMP_A__time'] },
+    dot: { id: 'dot' },
+  }
+  const instance = createMockMeta2d(pens)
+  dispatchTelemetryPayload({ id: 'PUMP_A', time: '  ', value: 4.85 }, instance)
+  expect(pens.v.text).toBe('4.85')
+  expect(pens.time.text?.trim()).toBeTruthy()
+  expect(getActiveAlerts(instance).value[0].precision).toBe(2)
 })

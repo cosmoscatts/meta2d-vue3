@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import type { Meta2d, Meta2dData } from '@meta2d/core'
 import { deepClone } from '@meta2d/core'
-import dayjs from 'dayjs'
+import type { Ref } from 'vue'
 
-import { getDefaultOptions } from '~/constants'
-import type { ExtendedPen } from '~/types'
+import { bindSocketHandler, dispatchTelemetryPayload } from '~/runtime/dispatch'
+import { sampleTick } from '~/runtime/sample'
+import { getActiveAlerts } from '~/runtime/telemetry'
+import type { ActiveAlert } from '~/runtime/telemetry'
+import { getDefaultOptions } from '~/themes/palette'
+import type { ExtendedMeta2dData, ExtendedPen } from '~/types'
+import { withoutConnections } from '~/utils/diagramFile'
 
 defineOptions({ name: 'PreviewModal' })
 
@@ -20,10 +25,12 @@ const { width: previewW, height: previewH } = useElementSize(previewContainer)
 watch([previewW, previewH], ([w, h]) => {
   if (w > 0 && h > 0 && previewMeta2d) {
     previewMeta2d.resize(w, h)
-    previewMeta2d.centerView()
+    fitDiagram(previewMeta2d, 1.5)
   }
 })
 
+const previewAlerts = shallowRef<Ref<ActiveAlert[]>>()
+const activeAlerts = computed(() => previewAlerts.value?.value ?? [])
 const isMocking = ref(false)
 const mockInterval = ref(800)
 const debuggerOpen = ref(false)
@@ -34,22 +41,44 @@ function getBoundPointIds(): string[] {
     return []
   }
   return previewMeta2d.find('hasPointId')
-    .map(pen => (pen as ExtendedPen).dataId)
+    .map(pen => (pen as ExtendedPen).sourceKey || (pen as ExtendedPen).dataId)
     .filter((id): id is string => typeof id === 'string' && id.length > 0)
 }
 
 function buildSamplePayload(): string {
-  const ids = getBoundPointIds()
-  if (ids.length) {
-    const sample = ids.map((id, idx) => ({
-      id,
-      value: idx === 0 ? 92.4 : Number((45 + idx * 18.5).toFixed(1)),
-    }))
-    return JSON.stringify(sample, null, 2)
+  const data = previewMeta2d?.store.data as ExtendedMeta2dData | undefined
+  const mapping = data?.payloadMapping
+  const points = previewMeta2d?.find('hasPointId') as ExtendedPen[] | undefined
+  const rows = (points || []).map((point, index) => {
+    const [low, high] = point.sampleRange || [25, 100]
+    const value = index === 0 ? high : (low + high) / 2
+    return { id: point.sourceKey || point.dataId, value: Number(value.toFixed(Math.max(0, Math.min(6, point.precision ?? 1)))) }
+  })
+  if (!rows.length) rows.push({ id: 'point-1-equip-mock-1-T', value: 88.5 })
+  if (!mapping) return JSON.stringify(rows, null, 2)
+
+  // 只在新建的无原型对象上写入示例，支持多个字段共享上层路径。
+  function put(root: Record<string, unknown>, path: string, value: unknown) {
+    const keys = path.split('.')
+    const last = keys.pop() ?? ''
+    let current = root
+    for (const key of keys) {
+      if (typeof current[key] !== 'object') current[key] = Object.create(null)
+      current = current[key] as Record<string, unknown>
+    }
+    current[last] = value
   }
-  return JSON.stringify([
-    { id: 'point-1-equip-mock-1-T', value: 88.5 },
-  ], null, 2)
+
+  const mapped = rows.map(({ id, value }) => {
+    const item: Record<string, unknown> = Object.create(null)
+    put(item, mapping.idPath || 'id', id)
+    put(item, mapping.valuePath || 'value', value)
+    return item
+  })
+  if (!mapping.listPath) return JSON.stringify(mapped, null, 2)
+  const payload: Record<string, unknown> = Object.create(null)
+  put(payload, mapping.listPath, mapped)
+  return JSON.stringify(payload, null, 2)
 }
 
 function loadData() {
@@ -69,10 +98,10 @@ function loadData() {
     // 实时监控大屏隐藏编辑器网格与标尺，呈现纯净运行态视图
     data.grid = false
     data.rule = false
-    previewMeta2d.open(data)
+    previewMeta2d.open(withoutConnections(data))
     // open() 会重置实例上的 socketFn，需在 open 后重新绑定
     bindSocketHandler(previewMeta2d)
-    previewMeta2d.centerView()
+    fitDiagram(previewMeta2d, 1.5)
     payloadInput.value = buildSamplePayload()
   }
 }
@@ -87,20 +116,9 @@ function clearTimer() {
   isMocking.value = false
 }
 
+let tick = 0
 function runMockTick() {
-  const instance = previewMeta2d
-  const pointPenKeys = getBoundPointIds()
-  if (!instance || !pointPenKeys.length) {
-    clearTimer()
-    return
-  }
-  const now = dayjs().format('YY-MM-DD HH:mm:ss')
-  pointPenKeys.forEach((tag) => {
-    setPointData(
-      { id: tag, value: getRandomInteger(25, 100), time: now },
-      instance,
-    )
-  })
+  if (!previewMeta2d || !sampleTick(previewMeta2d, tick++)) clearTimer()
 }
 
 function startMock() {
@@ -160,12 +178,18 @@ function injectPayload() {
 }
 
 function resetPreviewView() {
-  previewMeta2d?.centerView()
+  if (previewMeta2d) fitDiagram(previewMeta2d, 1.5)
+}
+
+// 预览复用主画布的实时消息，模拟和调试期间不混入外部读数。
+function mirrorTelemetry(event?: { message: string }) {
+  if (event?.message && previewMeta2d && !isMocking.value && !debuggerOpen.value) previewMeta2d.socketCallback(event.message, { type: 'preview' })
 }
 
 function destroyInstance() {
+  meta2d.off('socket', mirrorTelemetry)
   clearTimer()
-  clearActiveAlerts()
+  previewAlerts.value = undefined
   debuggerOpen.value = false
   if (previewMeta2d) {
     // Meta2d 的延迟 resize 在销毁后仍可能执行，此时容器尺寸已归零。
@@ -185,14 +209,15 @@ async function openPreview() {
   if (!el || !visible.value || previewMeta2d) {
     return
   }
-  clearActiveAlerts()
   previewMeta2d = getExtraMeta2d(
     'meta2d-preview',
     { ...getDefaultOptions(), disableScale: false, grid: false, rule: false },
   )
+  previewAlerts.value = getActiveAlerts(previewMeta2d)
   registerMeta2dPlugins()
   bindSocketHandler(previewMeta2d)
   loadData()
+  meta2d.on('socket', mirrorTelemetry)
 }
 
 watch(visible, (isOpen) => {
@@ -237,8 +262,8 @@ onBeforeUnmount(destroyInstance)
           </a-tag>
         </div>
 
-        <div flex items-center gap-2>
-          <a-select v-model="mockInterval" size="mini" class="!w-92px">
+        <div class="preview-actions">
+          <a-select v-model="mockInterval" size="small" class="interval-select" :aria-label="t('preview.interval')">
             <a-option :value="500" label="500 ms" />
             <a-option :value="800" label="800 ms" />
             <a-option :value="1500" label="1.5 s" />
@@ -246,9 +271,9 @@ onBeforeUnmount(destroyInstance)
           </a-select>
 
           <a-button
-            size="mini"
-            :type="isMocking ? 'primary' : 'outline'"
-            :status="isMocking ? 'danger' : 'warning'"
+            size="small"
+            type="primary"
+            :status="isMocking ? 'danger' : 'normal'"
             @click="toggleMock"
           >
             <template #icon>
@@ -258,7 +283,7 @@ onBeforeUnmount(destroyInstance)
           </a-button>
 
           <a-button
-            size="mini"
+            size="small"
             :type="debuggerOpen ? 'primary' : 'outline'"
             @click="toggleDebugger"
           >
@@ -268,7 +293,7 @@ onBeforeUnmount(destroyInstance)
             {{ t('preview.inject') }}
           </a-button>
 
-          <a-button size="mini" type="secondary" @click="resetPreviewView">
+          <a-button size="small" type="secondary" @click="resetPreviewView">
             {{ t('preview.resetView') }}
           </a-button>
         </div>
@@ -337,7 +362,7 @@ onBeforeUnmount(destroyInstance)
                 </span>
                 <span ml-1.5 font-mono>
                   <template v-if="alert.value !== null">
-                    {{ alert.value.toFixed(1) }} {{ alert.unit }}
+                    {{ alert.value.toFixed(alert.precision ?? 1) }} {{ alert.unit }}
                   </template>
                   <template v-else>
                     {{ t('preview.invalidValue') }} ({{ alert.rawValue || 'NaN' }})
@@ -405,10 +430,45 @@ onBeforeUnmount(destroyInstance)
             {{ t('preview.injectSend') }}
           </a-button>
           <a-button size="small" col-span-1 @click="payloadInput = buildSamplePayload()">
-            Reset
+            {{ t('equip.reset') }}
           </a-button>
         </div>
       </aside>
     </div>
   </a-modal>
 </template>
+
+<style scoped>
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.preview-actions :deep(.interval-select.arco-select-view) {
+  flex: 0 0 112px;
+  width: 112px;
+  min-width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-actions :deep(.interval-select.arco-select-view),
+.preview-actions .arco-btn {
+  height: 30px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 6px;
+}
+
+.preview-actions :deep(.arco-btn-icon) {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+}
+
+.preview-actions :deep(.arco-btn-icon + span) {
+  margin-left: 6px;
+}
+</style>

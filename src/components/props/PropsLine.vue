@@ -5,8 +5,8 @@ import type { ExtendedPen } from '~/types'
 
 defineOptions({ name: 'PropsLine' })
 
-const { t } = useI18n()
-const { selections } = useMeta2dSelection()
+const { t, graphicLabel } = useI18n()
+const { selections } = useSelection()
 
 const lineDashes = [undefined, [5, 5]]
 const animateLineDash = [undefined, [5, 5], undefined] // 虚线段，lineAnimateType : 1 有效
@@ -183,192 +183,165 @@ usePenLifecycleEvents(getPen)
     </div>
 
     <!-- 连线样式 -->
-    <div
-      text-11px
-      font-semibold
-      op60
-      mb-2
-      uppercase
-      tracking-wider
-    >
-      {{ t('props.sectionLine') }}
-    </div>
-    <a-form :model="form" auto-label-width label-align="left" size="mini">
-      <a-form-item :label="t('props.lineType')" name="lineName">
-        <a-select v-model="form.lineName" @change="changeLineType">
-          <a-option value="curve" label="Curve / 曲线" />
-          <a-option value="polyline" label="Polyline / 折线" />
-          <a-option value="line" label="Line / 直线" />
-          <a-option value="mind" label="Mind / 脑图线" />
-        </a-select>
-      </a-form-item>
+    <InspectorSection :title="t('props.sectionLine')">
+      <a-form :model="form" auto-label-width label-align="left" size="mini">
+        <a-form-item :label="t('props.lineType')" name="lineName">
+          <a-select v-model="form.lineName" @change="changeLineType">
+            <a-option value="curve" :label="graphicLabel('曲线')" />
+            <a-option value="polyline" :label="graphicLabel('折线')" />
+            <a-option value="line" :label="graphicLabel('直线')" />
+            <a-option value="mind" :label="graphicLabel('脑图线')" />
+          </a-select>
+        </a-form-item>
 
-      <a-form-item :label="t('props.fromArrow')" name="fromArrow">
-        <a-select v-model="form.fromArrow" @change="changeValue('fromArrow')">
-          <a-option v-for="opt in arrowOptions" :key="opt.value" :value="opt.value" :label="opt.label" />
-        </a-select>
-      </a-form-item>
+        <a-form-item :label="t('props.fromArrow')" name="fromArrow">
+          <a-select v-model="form.fromArrow" @change="changeValue('fromArrow')">
+            <a-option v-for="opt in arrowOptions" :key="opt.value" :value="opt.value" :label="graphicLabel(opt.label)" />
+          </a-select>
+        </a-form-item>
 
-      <a-form-item :label="t('props.toArrow')" name="toArrow">
-        <a-select v-model="form.toArrow" @change="changeValue('toArrow')">
-          <a-option v-for="opt in arrowOptions" :key="opt.value" :value="opt.value" :label="opt.label" />
-        </a-select>
-      </a-form-item>
+        <a-form-item :label="t('props.toArrow')" name="toArrow">
+          <a-select v-model="form.toArrow" @change="changeValue('toArrow')">
+            <a-option v-for="opt in arrowOptions" :key="opt.value" :value="opt.value" :label="graphicLabel(opt.label)" />
+          </a-select>
+        </a-form-item>
 
-      <a-form-item :label="t('props.borderColor')" name="color">
-        <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
-      </a-form-item>
+        <a-form-item :label="t('props.borderColor')" name="color">
+          <ColorPicker v-model="form.color" hide-reset @change="changeValue('color')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.lineStyle')" name="dash">
-        <a-select v-model="form.dash" @change="changeValue('dash')">
-          <a-option :key="0" :value="0" :label="t('props.solid')" />
-          <a-option :key="1" :value="1" :label="t('props.dashed')" />
-        </a-select>
-      </a-form-item>
+        <a-form-item :label="t('props.lineStyle')" name="dash">
+          <a-select v-model="form.dash" @change="changeValue('dash')">
+            <a-option :key="0" :value="0" :label="t('props.solid')" />
+            <a-option :key="1" :value="1" :label="t('props.dashed')" />
+          </a-select>
+        </a-form-item>
 
-      <a-form-item :label="t('props.lineWidth')" name="lineWidth">
-        <a-input-number
-          v-model="form.lineWidth"
-          hide-button
-          :min="0"
-          :max="20"
-          @change="changeRect('lineWidth')"
-        />
-      </a-form-item>
+        <a-form-item :label="t('props.lineWidth')" name="lineWidth">
+          <a-input-number
+            v-model="form.lineWidth"
+            hide-button
+            :min="0"
+            :max="20"
+            @change="changeRect('lineWidth')"
+          />
+        </a-form-item>
 
-      <a-form-item :label="t('props.opacity')" name="globalAlpha">
-        <a-slider
-          v-model="form.globalAlpha"
-          :min="0"
-          :max="1"
-          :step="0.01"
-          @change="changeValue('globalAlpha')"
-        />
-      </a-form-item>
+        <a-form-item :label="t('props.opacity')" name="globalAlpha">
+          <a-slider
+            v-model="form.globalAlpha"
+            :min="0"
+            :max="1"
+            :step="0.01"
+            @change="changeValue('globalAlpha')"
+          />
+        </a-form-item>
 
-      <a-form-item :label="t('props.textContent')" name="text">
-        <a-input v-model="form.text" allow-clear @change="changeValue('text')" />
-      </a-form-item>
+        <a-form-item :label="t('props.textContent')" name="text">
+          <a-input v-model="form.text" allow-clear @change="changeValue('text')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.textColor')" name="textColor">
-        <ColorPicker v-model="form.textColor" hide-reset @change="changeValue('textColor')" />
-      </a-form-item>
+        <a-form-item :label="t('props.textColor')" name="textColor">
+          <ColorPicker v-model="form.textColor" hide-reset @change="changeValue('textColor')" />
+        </a-form-item>
+      </a-form>
+    </InspectorSection>
 
-      <a-divider class="!my-2.5" />
+    <!-- 流动动画 -->
+    <InspectorSection :title="t('props.sectionAnimate')">
+      <a-form :model="form" auto-label-width label-align="left" size="mini">
+        <a-form-item :label="t('props.animateType')" name="lineAnimateType">
+          <a-select v-model="form.lineAnimateType" @change="changeValue('lineAnimateType')">
+            <a-option :key="0" :value="0" :label="t('props.animateWater')" />
+            <a-option :key="1" :value="1" :label="t('props.animateDroplet')" />
+            <a-option :key="2" :value="2" :label="t('props.animateDot')" />
+          </a-select>
+        </a-form-item>
 
-      <!-- 流动动画 -->
-      <div
-        text-11px
-        font-semibold
-        op60
-        mb-2
-        uppercase
-        tracking-wider
-      >
-        {{ t('props.sectionAnimate') }}
-      </div>
+        <a-form-item v-if="form.lineAnimateType === 2" :label="t('props.dotSize')" name="animateDotSize">
+          <a-input-number
+            v-model="form.animateDotSize"
+            hide-button
+            :min="6"
+            placeholder=">= 6"
+            @change="changeRect('animateDotSize')"
+          />
+        </a-form-item>
 
-      <a-form-item :label="t('props.animateType')" name="lineAnimateType">
-        <a-select v-model="form.lineAnimateType" @change="changeValue('lineAnimateType')">
-          <a-option :key="0" :value="0" :label="t('props.animateWater')" />
-          <a-option :key="1" :value="1" :label="t('props.animateDroplet')" />
-          <a-option :key="2" :value="2" :label="t('props.animateDot')" />
-        </a-select>
-      </a-form-item>
+        <a-form-item v-else :label="t('props.animateLineWidth')" name="animateLineWidth">
+          <a-input-number v-model="form.animateLineWidth" hide-button :min="0" @change="changeRect('animateLineWidth')" />
+        </a-form-item>
 
-      <a-form-item v-if="form.lineAnimateType === 2" :label="t('props.dotSize')" name="animateDotSize">
-        <a-input-number
-          v-model="form.animateDotSize"
-          hide-button
-          :min="6"
-          placeholder=">= 6"
-          @change="changeRect('animateDotSize')"
-        />
-      </a-form-item>
+        <a-form-item :label="t('props.animateSpeed')" name="animateSpan">
+          <a-slider
+            v-model="form.animateSpan"
+            :min="0"
+            :max="5"
+            :step="1"
+            @change="changeValue('animateSpan')"
+          />
+        </a-form-item>
 
-      <a-form-item v-else :label="t('props.animateLineWidth')" name="animateLineWidth">
-        <a-input-number v-model="form.animateLineWidth" hide-button :min="0" @change="changeRect('animateLineWidth')" />
-      </a-form-item>
+        <a-form-item :label="t('props.animateColor')" name="animateColor">
+          <ColorPicker v-model="form.animateColor" hide-reset @change="changeValue('animateColor')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.animateSpeed')" name="animateSpan">
-        <a-slider
-          v-model="form.animateSpan"
-          :min="0"
-          :max="5"
-          :step="1"
-          @change="changeValue('animateSpan')"
-        />
-      </a-form-item>
+        <a-form-item :label="t('props.animateReverse')" name="animateReverse">
+          <a-switch v-model="form.animateReverse" size="small" @change="changeValue('animateReverse')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.animateColor')" name="animateColor">
-        <ColorPicker v-model="form.animateColor" hide-reset @change="changeValue('animateColor')" />
-      </a-form-item>
+        <a-form-item :label="t('props.animateCycle')" name="animateCycle">
+          <a-input-number
+            v-model="form.animateCycle"
+            hide-button
+            :min="0"
+            :placeholder="t('props.animateCyclePlaceholder')"
+            @change="changeRect('animateCycle')"
+          />
+        </a-form-item>
 
-      <a-form-item :label="t('props.animateReverse')" name="animateReverse">
-        <a-switch v-model="form.animateReverse" size="small" @change="changeValue('animateReverse')" />
-      </a-form-item>
+        <a-form-item :label="t('props.autoPlay')" name="autoPlay">
+          <a-switch v-model="form.autoPlay" size="small" @change="changeValue('autoPlay')" />
+        </a-form-item>
 
-      <a-form-item :label="t('props.animateCycle')" name="animateCycle">
-        <a-input-number
-          v-model="form.animateCycle"
-          hide-button
-          :min="0"
-          :placeholder="t('props.animateCyclePlaceholder')"
-          @change="changeRect('animateCycle')"
-        />
-      </a-form-item>
-
-      <a-form-item :label="t('props.autoPlay')" name="autoPlay">
-        <a-switch v-model="form.autoPlay" size="small" @change="changeValue('autoPlay')" />
-      </a-form-item>
-
-      <div grid="~ cols-3 gap-1.5" mb-2>
-        <a-button status="success" type="dashed" size="mini" @click="startAnimate">
-          {{ t('props.play') }}
-        </a-button>
-        <a-button status="warning" type="dashed" size="mini" @click="pauseAnimate">
-          {{ t('props.pause') }}
-        </a-button>
-        <a-button status="danger" type="dashed" size="mini" @click="stopAnimate">
-          {{ t('props.stop') }}
-        </a-button>
-      </div>
-    </a-form>
-
-    <a-divider class="!my-2.5" />
+        <div grid="~ cols-3 gap-1.5" mb-2>
+          <a-button status="success" type="dashed" size="mini" @click="startAnimate">
+            {{ t('props.play') }}
+          </a-button>
+          <a-button status="warning" type="dashed" size="mini" @click="pauseAnimate">
+            {{ t('props.pause') }}
+          </a-button>
+          <a-button status="danger" type="dashed" size="mini" @click="stopAnimate">
+            {{ t('props.stop') }}
+          </a-button>
+        </div>
+      </a-form>
+    </InspectorSection>
 
     <!-- 位置与尺寸 -->
-    <div
-      text-11px
-      font-semibold
-      op60
-      mb-2
-      uppercase
-      tracking-wider
-    >
-      {{ t('props.sectionLayout') }}
-    </div>
-    <div grid="~ cols-2 gap-2">
-      <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
-        <template #prefix>
-          <span op50 text-11px font-mono>X</span>
-        </template>
-      </a-input-number>
-      <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
-        <template #prefix>
-          <span op50 text-11px font-mono>Y</span>
-        </template>
-      </a-input-number>
-      <a-input-number v-model="form.width" size="mini" hide-button @change="changeRect('width')">
-        <template #prefix>
-          <span op50 text-11px font-mono>W</span>
-        </template>
-      </a-input-number>
-      <a-input-number v-model="form.height" size="mini" hide-button @change="changeRect('height')">
-        <template #prefix>
-          <span op50 text-11px font-mono>H</span>
-        </template>
-      </a-input-number>
-    </div>
+    <InspectorSection :title="t('props.sectionLayout')" collapsed>
+      <div grid="~ cols-2 gap-2">
+        <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
+          <template #prefix>
+            <span op50 text-11px font-mono>X</span>
+          </template>
+        </a-input-number>
+        <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
+          <template #prefix>
+            <span op50 text-11px font-mono>Y</span>
+          </template>
+        </a-input-number>
+        <a-input-number v-model="form.width" size="mini" hide-button @change="changeRect('width')">
+          <template #prefix>
+            <span op50 text-11px font-mono>W</span>
+          </template>
+        </a-input-number>
+        <a-input-number v-model="form.height" size="mini" hide-button @change="changeRect('height')">
+          <template #prefix>
+            <span op50 text-11px font-mono>H</span>
+          </template>
+        </a-input-number>
+      </div>
+    </InspectorSection>
   </div>
 </template>

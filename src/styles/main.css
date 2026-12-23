@@ -1,0 +1,198 @@
+@import url("./variables.css");
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:where(button:not([class*="arco-"])) {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+html,
+body,
+#app {
+  height: 100vh;
+  width: 100vw;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+html.dark {
+  color: #f1f5f9;
+  background: #0f172a;
+  color-scheme: dark;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--c-scrollbar);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--c-scrollbar-hover);
+}
+
+/* 绘图工具栏 */
+.toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 17px;
+  color: var(--c-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease,
+    color 0.15s ease;
+}
+
+.toolbar-btn:hover {
+  background-color: rgb(148 163 184 / 14%);
+  opacity: 1;
+}
+
+.toolbar-btn[aria-pressed="true"],
+.toolbar-btn[aria-expanded="true"],
+.toolbar-btn-active {
+  color: var(--c-accent) !important;
+  background-color: var(--c-accent-soft) !important;
+  opacity: 1 !important;
+}
+
+button:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.toolbar-track,
+.tool-popup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--c-bg-surface);
+  border: 1px solid var(--c-border-base);
+  border-radius: 10px;
+}
+
+.tool-divider {
+  height: 17px;
+  width: 1px;
+  margin-inline: 4px;
+  background: var(--c-border-base);
+}
+
+.file-trigger {
+  gap: 4px;
+  width: auto;
+  font-size: 13px;
+  font-weight: 500;
+  padding-inline: 6px;
+}
+
+.tool-popup {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6px;
+  background: var(--c-bg-base);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 14%);
+}
+
+.connector-options {
+  gap: 10px;
+  padding: 12px;
+}
+
+.tool-caption {
+  margin: 0 0 4px 4px;
+  font-size: 12px;
+  color: var(--c-secondary);
+}
+
+.view-options .toolbar-btn {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  font-size: 13px;
+  padding-inline: 10px 24px;
+}
+
+@media (width <= 1150px) {
+  .toolbar-track {
+    gap: 0;
+  }
+
+  .toolbar-track .toolbar-btn {
+    width: 29px;
+  }
+}
+
+.meta2d-map {
+  right: 16px !important;
+  bottom: 64px !important;
+  z-index: 18 !important;
+  overflow: hidden;
+  background: #f5f7fb !important;
+  border: 1px solid var(--c-border-base) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 10px 28px rgb(15 23 42 / 12%) !important;
+}
+
+.meta2d-map div {
+  border: 1.5px solid var(--c-accent) !important;
+  border-radius: 2px;
+}
+
+html.dark .meta2d-map {
+  background: #131c2e !important;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 50%) !important;
+}
+
+.meta2d-tooltip {
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+  color: #f8fafc !important;
+  background: rgb(15 23 42 / 92%) !important;
+  border: 1px solid rgb(255 255 255 / 10%) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%) !important;
+}

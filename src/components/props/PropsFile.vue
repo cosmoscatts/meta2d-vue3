@@ -1,21 +1,28 @@
-<script lang="ts" setup>
+<script setup lang="ts">
 import type { Ref } from 'vue'
 
+import { syncDiagramTheme } from '~/composables/editor/useDiagramTheme'
+import { diagramTheme } from '~/themes/diagram'
 import {
-  getDefaultBackgroundColor,
+  getDefaultActiveColor,
   getDefaultGridColor,
+  getDefaultHoverColor,
   getDefaultRuleColor,
-} from '~/constants'
-import type { ExtendedMeta2dStore, FileProps } from '~/types'
+  getDotColor,
+} from '~/themes/palette'
+import type { ExtendedMeta2dData, ExtendedMeta2dStore, FileProps } from '~/types'
 
 defineOptions({ name: 'PropsFile' })
 
+const { isDark } = useTheme()
 const { t } = useI18n()
 const isViewMounted = inject('isViewMounted') as Ref<boolean>
 
 const { updateDisableScale } = useScale()
 const { activeProjectId, markDirty } = useProjects()
 
+const followsTheme = ref(true)
+const hasBackgroundImage = ref(false)
 const form = reactive<FileProps>({
   grid: undefined,
   gridSize: undefined,
@@ -37,18 +44,21 @@ function setForm() {
   form.hoverColor = options.hoverColor
   form.activeColor = options.activeColor
 
-  const data = meta2d.store.data
+  const data = meta2d.store.data as ExtendedMeta2dData
+  form.gridStyle = data.gridStyle || 'lines'
   let gridColor = data.gridColor
   // 初次加载时覆盖默认颜色
   if (gridColor && ['#AAAAAA', '#AAA3'].includes(gridColor.toUpperCase())) {
     gridColor = options.gridColor
   }
-  form.grid = data.grid
-  form.gridSize = data.gridSize
+  form.grid = data.grid ?? options.grid
+  form.gridSize = data.gridSize ?? options.gridSize
   form.background = data.background
-  form.rule = data.rule
-  form.ruleColor = data.ruleColor
-  form.gridColor = gridColor
+  followsTheme.value = diagramTheme(data, isDark.value).follows
+  hasBackgroundImage.value = Boolean(data.bkImage)
+  form.rule = data.rule ?? options.rule
+  form.ruleColor = data.ruleColor ?? options.ruleColor
+  form.gridColor = gridColor ?? options.gridColor
 }
 
 let syncTimer: ReturnType<typeof setTimeout> | null = null
@@ -78,17 +88,37 @@ watch([isDark, activeProjectId], () => {
   }, 80)
 })
 
-function onChangeBackground() {
-  if (form.background
-    && meta2d.store.data.background
-    && form.background.toLowerCase() === meta2d.store.data.background.toLowerCase()) {
-    return
-  }
-
-  meta2d.setBackgroundColor(form.background)
-  ;(meta2d.store as ExtendedMeta2dStore).patchFlagsBackground = true
-  meta2d.render()
+function updateBackground(follow: boolean) {
+  const data = meta2d.store.data as ExtendedMeta2dData
+  const theme = diagramTheme(data, isDark.value)
+  if (follow && data.bkImage) return
+  const color = follow ? theme.defaultBackground : form.background
+  if (follow === theme.follows && color?.toLowerCase() === data.background?.toLowerCase()) return
+  if (follow) delete data.fixedBackground
+  else data.fixedBackground = true
+  meta2d.setBackgroundColor(color)
+  if (follow) syncDiagramTheme()
+  else meta2d.render()
+  setForm()
   markDirty()
+}
+
+function defaultGridColor() {
+  return form.gridStyle === 'dots' ? getDotColor() : getDefaultGridColor()
+}
+
+function changeGridStyle() {
+  const data = meta2d.store.data as ExtendedMeta2dData
+  data.gridStyle = form.gridStyle
+  if ([getDotColor(), getDefaultGridColor()].includes(form.gridColor?.toUpperCase() || '')) {
+    form.gridColor = defaultGridColor()
+  }
+  onChangeOptions()
+}
+
+function resetColor(key: 'activeColor' | 'hoverColor' | 'gridColor' | 'ruleColor', value: string) {
+  form[key] = value.toUpperCase()
+  onChangeOptions()
 }
 
 function onChangeOptions() {
@@ -112,6 +142,9 @@ function onChangeOptions() {
     rule,
     ruleColor: changeRuleColor ? ruleColor : undefined,
   })
+  const data = meta2d.store.data as ExtendedMeta2dData
+  data.editorActiveColor = activeColor?.toLowerCase() === getDefaultActiveColor().toLowerCase() ? undefined : activeColor
+  data.editorHoverColor = hoverColor?.toLowerCase() === getDefaultHoverColor().toLowerCase() ? undefined : hoverColor
   meta2d.setOptions({
     disableScale,
     activeColor,
@@ -141,51 +174,74 @@ function onChangeOptions() {
           size="small"
           pt-2
         >
-          <a-form-item :label="t('props.grid')" name="grid">
-            <a-switch v-model="form.grid" size="small" @change="onChangeOptions" />
-          </a-form-item>
+          <InspectorSection :title="t('props.sectionCanvas')">
+            <a-form-item :label="t('props.grid')" name="grid">
+              <a-switch v-model="form.grid" size="small" @change="onChangeOptions" />
+            </a-form-item>
 
-          <a-form-item :label="t('props.gridSize')" name="gridSize">
-            <a-input-number v-model="form.gridSize" hide-button class="w-full" @change="onChangeOptions" />
-          </a-form-item>
+            <a-form-item v-if="form.grid" :label="t('props.gridStyle')">
+              <a-radio-group v-model="form.gridStyle" type="button" size="small" @change="changeGridStyle">
+                <a-radio value="dots">{{ t('props.dots') }}</a-radio>
+                <a-radio value="lines">{{ t('props.lines') }}</a-radio>
+              </a-radio-group>
+            </a-form-item>
+            <a-form-item v-if="form.grid" :label="t('props.gridSize')" name="gridSize">
+              <a-input-number
+                v-model="form.gridSize"
+                :min="4"
+                :max="500"
+                hide-button
+                class="w-full"
+                @change="onChangeOptions"
+              />
+            </a-form-item>
 
-          <a-form-item :label="t('props.gridColor')" name="gridColor">
-            <ColorPicker v-model="form.gridColor" @change="onChangeOptions" @reset="form.gridColor = getDefaultGridColor().toUpperCase()" />
-          </a-form-item>
+            <a-form-item v-if="form.grid" :label="t('props.gridColor')" name="gridColor">
+              <ColorPicker v-model="form.gridColor" @change="onChangeOptions" @reset="resetColor('gridColor', defaultGridColor())" />
+            </a-form-item>
 
-          <a-divider class="!my-2" />
+            <a-divider class="!my-2" />
 
-          <a-form-item :label="t('props.rule')" name="rule">
-            <a-switch v-model="form.rule" size="small" @change="onChangeOptions" />
-          </a-form-item>
+            <a-form-item :label="t('props.rule')" name="rule">
+              <a-switch v-model="form.rule" size="small" @change="onChangeOptions" />
+            </a-form-item>
 
-          <a-form-item :label="t('props.ruleColor')" name="ruleColor">
-            <ColorPicker v-model="form.ruleColor" @change="onChangeOptions" @reset="form.ruleColor = getDefaultRuleColor().toUpperCase()" />
-          </a-form-item>
+            <a-form-item v-if="form.rule" :label="t('props.ruleColor')" name="ruleColor">
+              <ColorPicker v-model="form.ruleColor" @change="onChangeOptions" @reset="resetColor('ruleColor', getDefaultRuleColor())" />
+            </a-form-item>
 
-          <a-form-item :label="t('props.enableScale')" name="disableScale">
-            <a-switch
-              v-model="form.disableScale"
-              size="small"
-              :checked-value="false"
-              :unchecked-value="true"
-              @change="onChangeOptions"
-            />
-          </a-form-item>
+            <a-form-item :label="t('props.enableScale')" name="disableScale">
+              <a-switch
+                v-model="form.disableScale"
+                size="small"
+                :checked-value="false"
+                :unchecked-value="true"
+                @change="onChangeOptions"
+              />
+            </a-form-item>
+          </InspectorSection>
+          <InspectorSection :title="t('props.sectionColors')">
+            <a-form-item :label="t('props.followTheme')">
+              <a-switch v-model="followsTheme" size="small" :disabled="hasBackgroundImage" @change="updateBackground(followsTheme)" />
+            </a-form-item>
+            <a-form-item :label="t('props.background')" name="background">
+              <ColorPicker
+                v-model="form.background"
+                :hide-reset="hasBackgroundImage"
+                emit-same
+                @change="updateBackground(false)"
+                @reset="updateBackground(true)"
+              />
+            </a-form-item>
 
-          <a-divider class="!my-2" />
+            <a-form-item :label="t('props.activeColor')" name="activeColor">
+              <ColorPicker v-model="form.activeColor" @change="onChangeOptions" @reset="resetColor('activeColor', getDefaultActiveColor())" />
+            </a-form-item>
 
-          <a-form-item :label="t('props.background')" name="background">
-            <ColorPicker v-model="form.background" @change="onChangeBackground" @reset="form.background = getDefaultBackgroundColor().toUpperCase()" />
-          </a-form-item>
-
-          <a-form-item :label="t('props.activeColor')" name="activeColor">
-            <ColorPicker v-model="form.activeColor" @change="onChangeOptions" @reset="form.activeColor = '#722ED1'.toUpperCase()" />
-          </a-form-item>
-
-          <a-form-item :label="t('props.hoverColor')" name="hoverColor">
-            <ColorPicker v-model="form.hoverColor" @change="onChangeOptions" @reset="form.hoverColor = '#A871E3'.toUpperCase()" />
-          </a-form-item>
+            <a-form-item :label="t('props.hoverColor')" name="hoverColor">
+              <ColorPicker v-model="form.hoverColor" @change="onChangeOptions" @reset="resetColor('hoverColor', getDefaultHoverColor())" />
+            </a-form-item>
+          </InspectorSection>
         </a-form>
       </a-tab-pane>
 

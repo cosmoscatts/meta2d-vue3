@@ -1,11 +1,7 @@
 import type { Pen } from '@meta2d/core'
 
-export const signalOptions = [
-  { value: 'A', label: '加速度' },
-  { value: 'V', label: '速度' },
-  { value: 'D', label: '位移' },
-  { value: 'T', label: '温度' },
-]
+import { SIGNAL_OPTIONS } from '~/constants/signals'
+import { GRAPHIC_LABELS } from '~/locales/graphics'
 
 /**
  * 获取测点信号类型（AVDT）
@@ -33,5 +29,5 @@ export function getSignalTypeValue(pen?: Pen) {
     return ''
   }
 
-  return signalOptions.find(i => i.label === signalPen.text)?.value || ''
+  return SIGNAL_OPTIONS.find(i => i.label === signalPen.text || GRAPHIC_LABELS[i.label] === signalPen.text)?.value || ''
 }

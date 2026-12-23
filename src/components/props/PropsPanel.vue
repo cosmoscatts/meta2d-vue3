@@ -1,11 +1,14 @@
 <script setup lang="ts">
 defineOptions({ name: 'PropsPanel' })
 
-const { selections } = useMeta2dSelection()
+const { selections } = useSelection()
+const inspector = useTemplateRef('inspector')
+watch(() => [selections.mode, selections.pen?.id], () => inspector.value?.scrollTo(0, 0))
 </script>
 
 <template>
   <div
+    ref="inspector"
     class="inspector-panel"
     h-full
     w-full

@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import {
-  allGraphicsDataNameMap,
-  commonGraphicsDataMap,
-  defaultGraphicsDataKey,
-  fixedGraphicsDataKey,
-} from '~/constants/graphics'
+  DEFAULT_GRAPHICS_KEYS,
+  FIXED_GRAPHICS_KEYS,
+  GRAPHICS_MAP,
+  GRAPHICS_NAMES,
+} from '~/graphics'
 import type { GraphicItem } from '~/types'
 
 defineOptions({ name: 'GraphicsPanel' })
 
-const { t } = useI18n()
-const graphicsDataKey = ref(defaultGraphicsDataKey)
+const { t, graphicLabel } = useI18n()
+const groupNames = computed(() => Object.fromEntries(Object.entries(GRAPHICS_NAMES).map(([key, name]) => [key, graphicLabel(name)])))
+const graphicsDataKey = ref(DEFAULT_GRAPHICS_KEYS)
 const keyword = ref('')
 
 const graphicsData = computed(() => {
   const q = keyword.value.trim().toLowerCase()
   return graphicsDataKey.value
-    .map(key => commonGraphicsDataMap[key])
+    .map(key => GRAPHICS_MAP[key])
     .filter(Boolean)
+    .map(group => ({
+      ...group,
+      name: graphicLabel(group.name),
+      list: group.list.map(item => ({ ...item, name: graphicLabel(item.name) })),
+    }))
     .map((group) => {
       if (!q) {
         return group
@@ -31,7 +37,16 @@ const graphicsData = computed(() => {
     .filter(group => group.list.length > 0)
 })
 
-const expandKeys = computed(() => graphicsData.value.map(i => i.key))
+const expanded = ref([...DEFAULT_GRAPHICS_KEYS])
+const expandKeys = computed({
+  get: () => keyword.value.trim() ? graphicsData.value.map(group => group.key) : expanded.value,
+  set: (keys: string[]) => {
+    expanded.value = keys
+  },
+})
+watch(graphicsDataKey, (keys, previous) => {
+  expanded.value = keys.filter(key => expanded.value.includes(key) || !previous.includes(key))
+})
 const filterVisible = ref(false)
 </script>
 
@@ -67,25 +82,26 @@ const filterVisible = ref(false)
         <span>{{ t('sidebar.noMatchingShapes') }}</span>
       </div>
 
-      <a-collapse v-else :default-active-key="expandKeys" :bordered="false">
+      <a-collapse v-else v-model:active-key="expandKeys" :bordered="false">
         <a-collapse-item v-for="item in graphicsData" :key="item.key" :header="`${item.name} (${item.list.length})`">
-          <div grid="~ cols-2 gap-2.5" w-full>
-            <div
+          <div class="shape-grid" :class="{ 'signal-grid': item.key === 'point' }">
+            <button
               v-for="elem in item.list"
               :key="elem.name"
-              class="group"
-              flex="~ col"
+              class="group shape-item"
+              type="button"
+              :title="`${elem.name} · ${t('sidebar.insertHint')}`"
+              :aria-label="elem.name"
+              flex
               items-center
               justify-center
-              bg-surface
               rounded-lg
               border="1 solid transparent"
               hover:bg-accent-soft
               hover:border-accent
               col-span-1
               cursor-pointer
-              px-2
-              py-2.5
+              min-w-0
               transition
               :draggable="true"
               @dragstart="dragStart($event, elem)"
@@ -115,17 +131,15 @@ const filterVisible = ref(false)
                 <use :xlink:href="`#${elem.icon}`" />
               </svg>
               <div
-                mt-2
-                text-center
-                text-11px
+                v-if="elem.point"
+                text-xs
                 truncate
-                w-full
                 op75
                 group-hover:op100
               >
                 {{ elem.name }}
               </div>
-            </div>
+            </button>
           </div>
         </a-collapse-item>
       </a-collapse>
@@ -172,8 +186,8 @@ const filterVisible = ref(false)
     <GraphicsFilter
       v-model:visible="filterVisible"
       v-model:graphics-data-key="graphicsDataKey"
-      :fixed="fixedGraphicsDataKey"
-      :name-map="allGraphicsDataNameMap"
+      :fixed="FIXED_GRAPHICS_KEYS"
+      :name-map="groupNames"
     />
   </div>
 </template>
@@ -181,5 +195,38 @@ const filterVisible = ref(false)
 <style scoped>
 :deep(.arco-collapse-item-content) {
   padding: 6px 10px 10px;
+}
+
+.shape-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.shape-item {
+  height: 40px;
+  color: var(--c-secondary);
+  background: var(--c-bg-base);
+  border-color: var(--c-border-base);
+  border-radius: 6px;
+}
+
+.shape-item:hover {
+  color: var(--c-accent);
+  border-color: var(--c-accent-border);
+  background: var(--c-accent-soft);
+}
+
+.signal-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.signal-grid .shape-item {
+  gap: 6px;
+}
+
+.shape-item svg {
+  width: 23px;
+  pointer-events: none;
 }
 </style>

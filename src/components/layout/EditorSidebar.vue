@@ -29,6 +29,10 @@ const currentTab = ref(1)
   justify-content: space-around;
 }
 
+.sidebar-tabs :deep(.arco-tabs-tab) {
+  margin-inline: 10px;
+}
+
 .sidebar-tabs :deep(.arco-tabs-content) {
   flex: 1;
   min-height: 0;

@@ -1,38 +1,29 @@
 <script setup lang="ts">
-import { getDefaultPenColor } from '~/constants'
-
 defineOptions({ name: 'ToolbarToArrow' })
 
-const { currentToArrow, toArrows, changeToArrow } = useToArrow()
+const { currentArrow, arrows, changeArrow } = useArrow('toArrow')
 
-const svgFillColor = computed(() => getDefaultPenColor())
+const { t } = useI18n()
 </script>
 
 <template>
-  <a-dropdown trigger="hover" :popup-max-height="false">
-    <button type="button" class="toolbar-btn">
-      <svg w-18px h-18px aria-hidden="true" :fill="svgFillColor">
-        <use :xlink:href="toArrows.find(item => item.value === currentToArrow)?.icon" />
-      </svg>
-    </button>
-    <template #content>
-      <a-doption
-        v-for="item in toArrows"
+  <div>
+    <div class="tool-caption">{{ t('toolbar.toArrow') }}</div>
+    <div class="toolbar-group">
+      <button
+        v-for="item in arrows"
         :key="item.value"
-        @click="changeToArrow(item.value)"
+        type="button"
+        class="toolbar-btn"
+        :aria-label="item.value || t('toolbar.noArrow')"
+        :title="item.value || t('toolbar.noArrow')"
+        :aria-pressed="currentArrow === item.value"
+        @click="changeArrow(item.value)"
       >
-        <div
-          flex
-          justify-center
-          items-center
-          px-12px
-          py-8px
-        >
-          <svg size-5 aria-hidden="true" :fill="svgFillColor">
-            <use :xlink:href="item.icon" />
-          </svg>
-        </div>
-      </a-doption>
-    </template>
-  </a-dropdown>
+        <svg width="20" height="20" aria-hidden="true" fill="currentColor">
+          <use :xlink:href="item.icon" />
+        </svg>
+      </button>
+    </div>
+  </div>
 </template>

@@ -1,3 +1,7 @@
+import { Message } from '@arco-design/web-vue'
+
+import { useI18n } from '~/composables/useI18n'
+
 export function getFileBase64(file: File): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -9,16 +13,32 @@ export function getFileBase64(file: File): Promise<string> {
   })
 }
 
-/**
- * 检查上传的是否为图片
- */
-export function checkImageBeforeUpload(file: File): Promise<boolean | File> {
+const IMAGE_LIMIT = 2 * 1024 * 1024
+const decoded = new WeakMap<File, HTMLImageElement>()
+
+export async function readImage(file: File) {
   const { t } = useI18n()
+  const cached = decoded.get(file)
+  if (cached) return cached
   if (!file.type.startsWith('image/')) {
     Message.error(t('msg.uploadImageOnly'))
-    return Promise.resolve(false)
+    return
   }
-  return Promise.resolve(true)
+  try {
+    if (file.size > IMAGE_LIMIT) throw new Error('size')
+    const image = new Image()
+    image.src = await getFileBase64(file)
+    await image.decode()
+    if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 16000000) throw new Error('dimensions')
+    decoded.set(file, image)
+    return image
+  } catch {
+    Message.error(t('msg.imageLimit'))
+  }
+}
+
+export async function checkImageBeforeUpload(file: File) {
+  return Boolean(await readImage(file))
 }
 
 /**

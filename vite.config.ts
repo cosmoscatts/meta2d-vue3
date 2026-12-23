@@ -5,7 +5,17 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // 在内存渲染器中使用 Vue 客户端模板，测试组件挂载及卸载。
+  test: { testTransformMode: { web: ['**/viewer.test.ts'] } },
+  publicDir: mode === 'viewer' ? 'src/runtime/types' : 'public',
+  build: mode === 'viewer'
+    ? {
+        lib: { entry: 'src/runtime/ScadaViewer.vue', formats: ['es'], fileName: () => 'viewer.js' },
+        outDir: 'dist-viewer',
+        rollupOptions: { external: ['vue'] },
+      }
+    : {},
   base: './',
   resolve: {
     alias: {
@@ -14,7 +24,7 @@ export default defineConfig({
   },
   plugins: [
     Vue(),
-    AutoImport({
+    mode !== 'viewer' && AutoImport({
       imports: [
         'vue',
         '@vueuse/core',
@@ -26,9 +36,9 @@ export default defineConfig({
       ],
       vueTemplate: true,
     }),
-    Components({
+    mode !== 'viewer' && Components({
       dts: 'src/components.d.ts',
     }),
-    Unocss(),
+    mode !== 'viewer' && Unocss(),
   ],
-})
+}))

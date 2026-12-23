@@ -2,13 +2,13 @@
 import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces'
 import { s8 } from '@meta2d/core'
 
-import { DEFAULT_EQUIPS } from '~/constants'
+import { DEFAULT_EQUIPMENT } from '~/graphics/equipment'
 import type { CustomEquipItem } from '~/types'
 
 defineOptions({ name: 'EquipList' })
 
 const STORAGE_KEY = 'meta2d-custom-equips'
-const { t } = useI18n()
+const { t, graphicLabel } = useI18n()
 
 function loadCustomEquips(): CustomEquipItem[] {
   try {
@@ -25,11 +25,14 @@ function loadCustomEquips(): CustomEquipItem[] {
 
 const customEquips = ref<CustomEquipItem[]>(loadCustomEquips())
 
-function persistCustomEquips() {
+function persistCustomEquips(next: CustomEquipItem[]) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(customEquips.value))
-  } catch (err) {
-    console.warn('Failed to persist custom equipment:', err)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    customEquips.value = next
+    return true
+  } catch {
+    Message.error(t('msg.saveQuotaError'))
+    return false
   }
 }
 
@@ -37,9 +40,10 @@ async function onImageChange(_: FileItem[], currentFile: FileItem) {
   if (!currentFile.file) {
     return
   }
-  const imageUrl = await getFileBase64(currentFile.file)
+  const imageUrl = (await readImage(currentFile.file))?.src
+  if (!imageUrl) return
   const baseName = currentFile.file.name.replace(/\.[^.]+$/, '').slice(0, 12) || getRandomStr(6)
-  customEquips.value = [
+  const next = [
     ...customEquips.value,
     {
       id: getRandomStr(6),
@@ -47,8 +51,7 @@ async function onImageChange(_: FileItem[], currentFile: FileItem) {
       image: imageUrl,
     },
   ]
-  persistCustomEquips()
-  Message.success(t('sidebar.uploadSuccess'))
+  if (persistCustomEquips(next)) Message.success(t('sidebar.uploadSuccess'))
 }
 
 function removeCustomEquip(id: string) {
@@ -56,23 +59,22 @@ function removeCustomEquip(id: string) {
     title: t('msg.clearTitle'),
     content: t('sidebar.deleteEquipConfirm'),
     ok() {
-      customEquips.value = customEquips.value.filter(item => item.id !== id)
-      persistCustomEquips()
-      Message.success(t('sidebar.deleteSuccess'))
+      if (persistCustomEquips(customEquips.value.filter(item => item.id !== id))) Message.success(t('sidebar.deleteSuccess'))
     },
   })
 }
 
 const equips = computed(() => {
-  const builtins = DEFAULT_EQUIPS.map(({ name, image }) => ({
-    name,
+  const builtins = DEFAULT_EQUIPMENT.map(({ name, image, machineKind }) => ({
+    name: graphicLabel(name),
     image,
     icon: '',
     id: s8(),
     customId: '',
     data: {
       width: 120,
-      height: 80,
+      height: 90,
+      machineKind,
       image,
       name: 'image',
       disableInput: true,
@@ -108,6 +110,7 @@ const equips = computed(() => {
     py-3
     of-x-hidden
   >
+    <EquipmentImport />
     <div grid="~ cols-2 gap-2.5" w-full>
       <div
         v-for="elem in equips"
@@ -125,19 +128,20 @@ const equips = computed(() => {
         hover:border-accent
         col-span-1
         px-2
-        py-3
+        py-2
         cursor-pointer
         transition
         :draggable="true"
         @dragstart="dragStart($event, elem)"
         @click.prevent="dragStart($event, elem)"
       >
-        <img :src="elem?.image" h-36px max-w-full object-contain>
+        <img :src="elem.image" alt="" :draggable="false" class="equipment-preview">
         <div
-          mt-2.5
+          mt-1.5
           text-center
-          text-11px
+          text-12px
           truncate
+          :title="elem.name"
           w-full
           op85
         >
@@ -179,6 +183,15 @@ const equips = computed(() => {
 </template>
 
 <style scoped>
+.equipment-preview {
+  display: block;
+  width: 64px;
+  max-width: 100%;
+  height: 48px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 :deep(.arco-upload-wrapper),
 :deep(.arco-upload),
 :deep(.arco-upload-list),

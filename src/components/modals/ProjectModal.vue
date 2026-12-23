@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 
-import type { ProjectRecord } from '~/types'
+import { restoreMachineImages } from '~/graphics/machineSvg'
+import { diagramTheme } from '~/themes/diagram'
+import type { ExtendedMeta2dData, ProjectRecord } from '~/types'
+
+import TemplateThumbnail from './TemplateThumbnail.vue'
 
 defineOptions({ name: 'ProjectModal' })
 
+const { isDark } = useTheme()
 const { t } = useI18n()
 const { projectModalVisible } = useEditorState()
 const {
@@ -32,14 +37,12 @@ function confirmRename(id: string) {
   editingId.value = null
 }
 
-function handleCreate() {
-  createProject()
-  projectModalVisible.value = false
+async function handleCreate() {
+  if (await createProject()) projectModalVisible.value = false
 }
 
-function handleSwitch(id: string) {
-  switchProject(id)
-  projectModalVisible.value = false
+async function handleSwitch(id: string) {
+  if (await switchProject(id)) projectModalVisible.value = false
 }
 
 function handleDelete(project: ProjectRecord) {
@@ -51,6 +54,27 @@ function handleDelete(project: ProjectRecord) {
     },
   })
 }
+
+// 列表只渲染能用 SVG 表达的简单图纸，复杂组件及外部资源回退到保存时的截图。
+const PREVIEW_SHAPES = new Set(['rectangle', 'diamond', 'text', 'circle', 'line', 'image'])
+function previewData(data: ExtendedMeta2dData) {
+  if (!data.pens?.length || data.pens.length > 200 || data.bkImage) return
+  const pens = data.pens.map(pen => ({ ...pen }))
+  restoreMachineImages(pens)
+  if (pens.some(pen => pen.rotate || pen.visible === false
+    || (pen.image && !pen.image.startsWith('data:image/'))
+    || (!PREVIEW_SHAPES.has(pen.name || '') && !pen.name?.startsWith('point-combine')))) return
+  const theme = diagramTheme(data, isDark.value)
+  const byId = new Map(pens.map(pen => [pen.id, pen]))
+  for (const pen of pens) {
+    Object.assign(pen, theme.penColors(pen, pen.parentId ? byId.get(pen.parentId) : undefined))
+  }
+  return { ...data, background: theme.background, pens }
+}
+
+const previews = computed(() => new Map(projectModalVisible.value
+  ? projects.value.map(item => [item.id, previewData(item.data)] as const)
+  : []))
 
 function formatTime(ts: number) {
   return dayjs(ts).format('YYYY-MM-DD HH:mm')
@@ -66,7 +90,7 @@ function formatTime(ts: number) {
   >
     <div flex items-center justify-between mb-4>
       <div text-xs op60>
-        {{ projects.length }} {{ t('app.projects') }}
+        {{ t('projects.count', { count: projects.length }) }}
       </div>
       <a-button type="primary" size="small" @click="handleCreate">
         <template #icon>
@@ -109,8 +133,9 @@ function formatTime(ts: number) {
           cursor-pointer
           @click="handleSwitch(item.id)"
         >
+          <TemplateThumbnail v-if="previews.get(item.id)" :data="previews.get(item.id)" w-full h-full />
           <img
-            v-if="item.thumbnail"
+            v-else-if="item.thumbnail"
             :src="item.thumbnail"
             max-w-full
             max-h-full
@@ -138,7 +163,7 @@ function formatTime(ts: number) {
             @click="handleSwitch(item.id)"
           >
             <span font-medium text-sm truncate>{{ item.name }}</span>
-            <a-tag v-if="item.id === activeProjectId" color="purple" size="small">
+            <a-tag v-if="item.id === activeProjectId" class="current-project" size="small">
               {{ t('projects.current') }}
             </a-tag>
           </div>
@@ -176,3 +201,10 @@ function formatTime(ts: number) {
     </div>
   </a-modal>
 </template>
+
+<style scoped>
+.current-project.arco-tag {
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+</style>

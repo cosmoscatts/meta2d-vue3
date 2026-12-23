@@ -34,14 +34,14 @@ watch(showMiniMap, (n) => {
 </script>
 
 <template>
-  <a-tooltip :content="t('toolbar.minimap')">
-    <button
-      type="button"
-      class="toolbar-btn"
-      :class="{ 'toolbar-btn-active': showMiniMap }"
-      @click="toggle"
-    >
-      <div i-lucide:map w-15px h-15px />
-    </button>
-  </a-tooltip>
+  <button
+    type="button"
+    class="toolbar-btn"
+    :aria-label="t('toolbar.minimap')"
+    :class="{ 'toolbar-btn-active': showMiniMap }"
+    @click="toggle"
+  >
+    <div i-lucide:map w-15px h-15px />
+    <span>{{ t('toolbar.minimap') }}</span>
+  </button>
 </template>

@@ -21,14 +21,14 @@ watch(showMagnifier, (n) => {
 </script>
 
 <template>
-  <a-tooltip :content="t('toolbar.magnifier')">
-    <button
-      type="button"
-      class="toolbar-btn"
-      :class="{ 'toolbar-btn-active': showMagnifier }"
-      @click="toggle"
-    >
-      <div i-lucide:zoom-in w-15px h-15px />
-    </button>
-  </a-tooltip>
+  <button
+    type="button"
+    class="toolbar-btn"
+    :aria-label="t('toolbar.magnifier')"
+    :class="{ 'toolbar-btn-active': showMagnifier }"
+    @click="toggle"
+  >
+    <div i-lucide:zoom-in w-15px h-15px />
+    <span>{{ t('toolbar.magnifier') }}</span>
+  </button>
 </template>

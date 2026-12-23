@@ -28,7 +28,7 @@ function resetZoom() {
 }
 
 function fitView() {
-  meta2d?.fitView()
+  fitDiagram(meta2d)
 }
 </script>
 
@@ -65,6 +65,7 @@ function fitView() {
         op70
         hover:op100
         transition
+        :aria-label="t('toolbar.zoomOut')"
         @click="zoomOut"
       >
         <div i-lucide:minus w-14px h-14px />
@@ -110,6 +111,7 @@ function fitView() {
         op70
         hover:op100
         transition
+        :aria-label="t('toolbar.zoomIn')"
         @click="zoomIn"
       >
         <div i-lucide:plus w-14px h-14px />
@@ -132,6 +134,7 @@ function fitView() {
         op70
         hover:op100
         transition
+        :aria-label="t('toolbar.fitView')"
         @click="fitView"
       >
         <div i-lucide:maximize-2 w-13px h-13px />
@@ -152,6 +155,7 @@ function fitView() {
         op70
         hover:op100
         transition
+        :aria-label="t('toolbar.scaleDefault')"
         @click="resetZoom"
       >
         <div i-lucide:crosshair w-14px h-14px />

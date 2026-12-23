@@ -2,13 +2,13 @@
 import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces'
 import type { Pen } from '@meta2d/core'
 
-import { equipOptions } from '~/constants'
 import type { ExtendedPen } from '~/types'
 
 defineOptions({ name: 'PropsEquip' })
 
+const { equipOptions } = useDeviceCatalog()
 const { t } = useI18n()
-const { selections } = useMeta2dSelection()
+const { selections } = useSelection()
 
 interface EquipForm {
   equipId: string
@@ -18,6 +18,7 @@ interface EquipForm {
   width: number
   height: number
   image: string
+  sourceKey: string
 }
 
 const form = reactive<EquipForm>({
@@ -28,6 +29,7 @@ const form = reactive<EquipForm>({
   width: 0,
   height: 0,
   image: '',
+  sourceKey: '',
 })
 
 function getPen() {
@@ -40,7 +42,7 @@ function getPen() {
 
   const tags = pen.tags || []
   if (tags.includes('hasEquipId') && tags.length === 2) {
-    if (equipOptions.some(i => i.value === tags[0])) {
+    if (equipOptions.value.some(i => i.value === tags[0])) {
       form.equipId = tags[0] || ''
     }
   }
@@ -55,6 +57,7 @@ function getPen() {
     form.height = Math.round(rect.height || 0)
   }
 
+  form.sourceKey = (pen as ExtendedPen).sourceKey || ''
   form.image = pen.image || ''
 }
 
@@ -65,10 +68,11 @@ const hasSelectedEquip = computed(() => {
   if (equipId === '') {
     return false
   }
-  return equipOptions.some(i => i.value === equipId)
+  return equipOptions.value.some(i => i.value === equipId)
 })
 
 function changeValue(prop: keyof EquipForm) {
+  if (prop === 'sourceKey') form.sourceKey = form.sourceKey.trim()
   if (prop === 'equipId') {
     meta2d.setValue({ id: form.id, dataId: form.equipId, tags: [form.equipId, 'hasEquipId'] } as ExtendedPen, { render: true })
     return
@@ -88,9 +92,11 @@ async function onBgImageChange(_: FileItem[], currentFile: FileItem) {
   if (!currentFile.file) {
     return
   }
-  const imageUrl = await getFileBase64(currentFile.file)
+  const imageUrl = (await readImage(currentFile.file))?.src
+  if (!imageUrl) return
+  form.sourceKey = ''
   form.image = imageUrl
-  changeValue('image')
+  meta2d.setValue({ id: form.id, image: imageUrl, machineKind: undefined, sourceKey: undefined } as ExtendedPen)
   Message.success(t('sidebar.uploadSuccess'))
 }
 
@@ -112,81 +118,75 @@ usePenLifecycleEvents(getPen)
     </div>
 
     <a-form :model="form" auto-label-width label-align="left" size="mini">
-      <a-form-item :label="t('props.device')" name="equipId">
-        <a-select v-model="form.equipId" @change="changeValue('equipId')">
-          <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
-        </a-select>
-      </a-form-item>
+      <InspectorSection :title="t('props.sectionBinding')">
+        <a-form-item :label="t('props.device')" name="equipId">
+          <a-select v-model="form.equipId" @change="changeValue('equipId')">
+            <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
+          </a-select>
+        </a-form-item>
 
-      <PropsEquipAutoCreatePoints :equip-id="form.equipId" :has-selected-equip="hasSelectedEquip" />
-
-      <a-divider class="!my-2.5" />
-
-      <a-form-item :label="t('props.bgImage')" name="image">
-        <a-avatar :size="84" shape="square" trigger-type="mask" border="1.5 [var(--color-neutral-5)] dashed">
-          <template #trigger-icon>
-            <a-upload
-              :auto-upload="false"
-              list-type="picture-card"
-              :show-file-list="false"
-              @change="onBgImageChange"
-              @before-upload="checkImageBeforeUpload"
-            >
-              <template #upload-button>
-                <IconCamera text-16px hover:text-primary />
-              </template>
-            </a-upload>
-          </template>
-          <img v-show="form.image" :src="form.image" h-full w-full>
-        </a-avatar>
-      </a-form-item>
+        <a-form-item v-if="(selections.pen as ExtendedPen)?.machineKind" :label="t('data.key')">
+          <a-input v-model="form.sourceKey" placeholder="P101" @change="changeValue('sourceKey')" />
+        </a-form-item>
+        <PropsEquipAutoCreatePoints :equip-id="form.equipId" :has-selected-equip="hasSelectedEquip" />
+      </InspectorSection>
+      <InspectorSection :title="t('props.sectionStyle')" collapsed>
+        <a-form-item :label="t('props.bgImage')" name="image">
+          <a-avatar :size="84" shape="square" trigger-type="mask" border="1.5 [var(--color-neutral-5)] dashed">
+            <template #trigger-icon>
+              <a-upload
+                :auto-upload="false"
+                list-type="picture-card"
+                :show-file-list="false"
+                @change="onBgImageChange"
+                @before-upload="checkImageBeforeUpload"
+              >
+                <template #upload-button>
+                  <span i-lucide:camera text-16px hover:text-primary />
+                </template>
+              </a-upload>
+            </template>
+            <img v-show="form.image" :src="form.image" h-full w-full>
+          </a-avatar>
+        </a-form-item>
+      </InspectorSection>
     </a-form>
 
-    <a-divider class="!my-2.5" />
-
-    <div
-      text-11px
-      font-semibold
-      op60
-      mb-2
-      uppercase
-      tracking-wider
-    >
-      {{ t('props.sectionLayout') }}
-    </div>
-    <div grid="~ cols-2 gap-2">
-      <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
-        <template #prefix>
-          <span op50 text-11px font-mono>X</span>
-        </template>
-      </a-input-number>
-      <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
-        <template #prefix>
-          <span op50 text-11px font-mono>Y</span>
-        </template>
-      </a-input-number>
-      <a-input-number
-        v-model="form.width"
-        size="mini"
-        hide-button
-        :min="1"
-        @change="changeRect('width')"
-      >
-        <template #prefix>
-          <span op50 text-11px font-mono>W</span>
-        </template>
-      </a-input-number>
-      <a-input-number
-        v-model="form.height"
-        size="mini"
-        hide-button
-        :min="1"
-        @change="changeRect('height')"
-      >
-        <template #prefix>
-          <span op50 text-11px font-mono>H</span>
-        </template>
-      </a-input-number>
-    </div>
+    <InspectorSection :title="t('props.sectionLayout')" collapsed>
+      <div grid="~ cols-2 gap-2">
+        <a-input-number v-model="form.x" size="mini" hide-button @change="changeRect('x')">
+          <template #prefix>
+            <span op50 text-11px font-mono>X</span>
+          </template>
+        </a-input-number>
+        <a-input-number v-model="form.y" size="mini" hide-button @change="changeRect('y')">
+          <template #prefix>
+            <span op50 text-11px font-mono>Y</span>
+          </template>
+        </a-input-number>
+        <a-input-number
+          v-model="form.width"
+          size="mini"
+          hide-button
+          :min="1"
+          @change="changeRect('width')"
+        >
+          <template #prefix>
+            <span op50 text-11px font-mono>W</span>
+          </template>
+        </a-input-number>
+        <a-input-number
+          v-model="form.height"
+          size="mini"
+          hide-button
+          :min="1"
+          @change="changeRect('height')"
+        >
+          <template #prefix>
+            <span op50 text-11px font-mono>H</span>
+          </template>
+        </a-input-number>
+      </div>
+    </InspectorSection>
   </div>
 </template>

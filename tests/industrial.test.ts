@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+
+import { MACHINE_NAMES, machineImage, restoreMachineImages } from '../src/graphics/machineSvg'
+import { diagramTheme } from '../src/themes/diagram'
+import { industrialColor, industrialPenColors } from '../src/themes/industrial'
+import { parseCatalog } from '../src/utils/deviceCatalog'
+
+describe('设备清单', () => {
+  const point = { id: 'P101.T', name: '温度', signal: 'T', precision: 0, unit: '℃' }
+  const device = { id: 'P101', name: '水泵', points: [point] }
+
+  it('保留零位小数并过滤未声明字段', () => {
+    const input = [{ ...device, metadata: 'x' }]
+    expect(parseCatalog(JSON.stringify(input))).toEqual([device])
+  })
+
+  it.each([
+    [device, device],
+    [device, { ...device, id: 'P102' }],
+    [{ ...device, id: 'equip-mock-1' }],
+    [{ ...device, points: [{ ...point, id: '__proto__' }] }],
+    [{ ...device, points: [{ ...point, precision: 7 }] }],
+    [{ ...device, points: [{ ...point, signal: 'x' }] }],
+  ])('拒绝重复、保留编号和错误字段', (...devices) => {
+    expect(() => parseCatalog(JSON.stringify(devices))).toThrow()
+  })
+})
+
+describe('设备状态', () => {
+  it('预设设备共享同一画布尺寸，图形与开关状态均可区分', () => {
+    const kinds = Object.keys(MACHINE_NAMES) as (keyof typeof MACHINE_NAMES)[]
+    const images = kinds.map(kind => machineImage(kind))
+    expect(new Set(images).size).toBe(9)
+    kinds.forEach((kind, index) => {
+      const svg = decodeURIComponent(images[index])
+      expect(svg).toContain('viewBox="0 0 160 120"')
+      expect(svg).not.toContain('undefined')
+      expect(machineImage(kind, 0)).not.toBe(images[index])
+    })
+  })
+
+  it('兼容旧图纸的本地设备链接，保留外部链接和自定义图片', () => {
+    const custom = ['https://example.org/assets/coal-mill.svg', 'data:image/svg+xml;base64,AA==']
+    const pens = ['/src/assets/coal-mill.svg', './assets/high-pressure-cylinder-D1MHop9w.svg', '/meta2d-vue3/src/assets/thermal-boiler.svg', ...custom].map(image => ({ image }))
+    restoreMachineImages(pens)
+    expect(pens.map(p => p.image)).toEqual([machineImage('mill'), machineImage('cylinder'), machineImage('boiler'), ...custom])
+  })
+
+  it('限制液位范围，按 5% 分档缓存', () => {
+    expect(machineImage('tank', -11)).toBe(machineImage('tank', 0))
+    expect(machineImage('tank', 110)).toBe(machineImage('tank', 100))
+    expect(machineImage('tank', 41)).toBe(machineImage('tank', 40))
+    expect(machineImage('tank', 41)).not.toBe(machineImage('tank', 60))
+  })
+  it('阀门开关及泵的启停状态可区分', () => {
+    expect(machineImage('valve', 0)).not.toBe(machineImage('valve', 1))
+    expect(machineImage('pump', 1, 1)).not.toBe(machineImage('pump', 1, 2))
+    expect(machineImage('pump', 0, 1)).toBe(machineImage('pump', 0, 2))
+  })
+})
+
+describe('工业模板明暗模式', () => {
+  it('背景、测点、自定义颜色及越限恢复色同步切换', () => {
+    const pen = { background: '#162b45', textColor: '#ff867d', __normalTextColor: '#6fefe0', alertConfig: { enabled: true, normalColor: '#36dbbe', alertColor: '#ff867d' } }
+    const light = industrialPenColors(pen, false)
+    expect(light.textColor).toBe('#c82b37')
+    expect(light.alertConfig?.alertColor).toBe(light.textColor)
+    const theme = diagramTheme({ templateTheme: 'industrial' }, false)
+    expect(theme.penColors({ ...pen, name: 'point-combine-1' })).toEqual({ alertConfig: light.alertConfig })
+    expect(light.__normalTextColor).toBe('#006d68')
+    expect(industrialPenColors({ ...pen, ...light }, true)).toMatchObject(pen)
+    expect(industrialPenColors({ textColor: '#abcdef' }, false)).toEqual({})
+    expect(industrialColor('#0d1c31', false)).toBe('#f5f8fd')
+    expect(industrialColor('#bbccdd', true)).toBe('#bbccdd')
+  })
+})
+
+describe('图纸背景跟随策略', () => {
+  it('默认和旧背景随主题变化，卡片与文字一起调整，不给无色图片补写描边/文字色', () => {
+    const theme = diagramTheme({ background: '#FBFBFF' }, true)
+    expect(theme.background).toBe('#0B1120')
+    expect(theme.penColors({ background: '#E8F3FF', textColor: '#1E293B' })).toMatchObject({ background: '#17253B', textColor: '#F1F5F9' })
+    expect(theme.penColors({ name: 'image', image: 'data:image/svg+xml,x' })).toEqual({})
+    expect(diagramTheme({}, false).background).toBe('#F6F8FC')
+  })
+
+  it('工业模板识别深浅配色，固定后不再改写原色', () => {
+    const data = { background: '#0D1C31', templateTheme: 'industrial' } as const
+    expect(diagramTheme(data, false).background).toBe('#f5f8fd')
+    const theme = diagramTheme({ ...data, fixedBackground: true }, false)
+    expect(theme.background).toBe(data.background)
+    expect(theme.penColors({ textColor: '#EBF4FF' })).toEqual({})
+  })
+
+  it.each([{ background: '#123456' }, { background: '#F6F8FC', fixedBackground: true }, { background: '#F6F8FC', bkImage: 'photo.png' }])('保留自定义背景和底图', (data) => {
+    const theme = diagramTheme(data, true)
+    expect(theme.follows).toBe(false)
+    expect(theme.background).toBe(data.background)
+    expect(theme.penColors({ textColor: '#1E293B' })).toEqual({})
+  })
+})

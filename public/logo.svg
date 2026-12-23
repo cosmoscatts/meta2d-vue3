@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" fill="none">
+  <title>Meta2d Vue3</title>
+  <defs>
+    <linearGradient id="violet" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9254F4"/>
+      <stop offset=".55" stop-color="#722ED1"/>
+      <stop offset="1" stop-color="#5422B9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#violet)"/>
+  <path d="M14 46V19Q14 15 17 18L32 34L47 18Q50 15 50 19V46" stroke="white" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="34" r="8" fill="white"/>
+  <circle cx="32" cy="34" r="3.5" fill="#722ED1"/>
+</svg>

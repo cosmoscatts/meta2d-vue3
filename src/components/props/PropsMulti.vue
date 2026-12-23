@@ -4,7 +4,7 @@ import type { Pen } from '@meta2d/core'
 defineOptions({ name: 'PropsMulti' })
 
 const { t } = useI18n()
-const { selections } = useMeta2dSelection()
+const { selections } = useSelection()
 
 const count = computed(() => selections.pens?.length || 0)
 
@@ -89,7 +89,7 @@ function deleteSelected() {
 </script>
 
 <template>
-  <div py-3 flex="~ col" gap-4>
+  <div py-3 flex="~ col" gap-1>
     <div
       text-sm
       font-bold
@@ -102,17 +102,7 @@ function deleteSelected() {
     </div>
 
     <!-- 对齐方式 -->
-    <div>
-      <div
-        text-11px
-        font-semibold
-        op60
-        mb-2
-        uppercase
-        tracking-wider
-      >
-        {{ t('props.sectionAlign') }}
-      </div>
+    <InspectorSection :title="t('props.sectionAlign')">
       <div grid="~ cols-6 gap-1">
         <a-tooltip :content="t('multi.alignLeft')">
           <button icon-button flex justify-center @click="align('left')">
@@ -145,20 +135,10 @@ function deleteSelected() {
           </button>
         </a-tooltip>
       </div>
-    </div>
+    </InspectorSection>
 
     <!-- 等距分布与等尺寸 -->
-    <div>
-      <div
-        text-11px
-        font-semibold
-        op60
-        mb-2
-        uppercase
-        tracking-wider
-      >
-        {{ t('props.sectionDistribute') }}
-      </div>
+    <InspectorSection :title="t('props.sectionDistribute')">
       <div grid="~ cols-2 gap-1.5" mb-1.5>
         <a-button size="mini" :disabled="count < 3" @click="distribute('horizontal')">
           {{ t('multi.spaceH') }}
@@ -178,20 +158,10 @@ function deleteSelected() {
           {{ t('multi.sameSize') }}
         </a-button>
       </div>
-    </div>
+    </InspectorSection>
 
     <!-- 批量样式 -->
-    <div>
-      <div
-        text-11px
-        font-semibold
-        op60
-        mb-2
-        uppercase
-        tracking-wider
-      >
-        {{ t('props.sectionBatchStyle') }}
-      </div>
+    <InspectorSection :title="t('props.sectionBatchStyle')">
       <a-form :model="batchForm" auto-label-width label-align="left" size="small">
         <a-form-item :label="t('props.borderColor')">
           <ColorPicker v-model="batchForm.color" hide-reset @change="applyBatchStyle('color')" />
@@ -209,7 +179,7 @@ function deleteSelected() {
           />
         </a-form-item>
       </a-form>
-    </div>
+    </InspectorSection>
 
     <!-- 快捷操作 -->
     <div

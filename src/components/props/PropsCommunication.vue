@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 
+import type { ExtendedMeta2dData, PayloadMapping } from '~/types'
+
 defineOptions({ name: 'PropsCommunication' })
 
 const { t } = useI18n()
@@ -10,25 +12,42 @@ const {
   wsForm,
   mqttForm,
   httpForm,
-  wsConnected,
-  mqttConnected,
-  httpConnected,
-  syncFromStore,
+  wsStatus,
+  mqttStatus,
+  httpStatus,
+  forgetConnections,
   connectWebsocket,
   disconnectWebsocket,
   connectMqtt,
   disconnectMqtt,
   connectHttp,
   disconnectHttp,
-} = useMeta2dCommunication()
+} = useCommunication()
+
+const { markDirty } = useProjects()
+const mapping = reactive<PayloadMapping>({ listPath: '', idPath: '', valuePath: '', timePath: '' })
+const keys = Object.keys(mapping) as (keyof PayloadMapping)[]
+const hints = { listPath: 'data.rows', idPath: 'id', valuePath: 'value', timePath: 'time' }
+
+function updateMapping() {
+  const data = meta2d.store.data as ExtendedMeta2dData
+  keys.forEach((k) => {
+    mapping[k] = mapping[k].trim()
+  })
+  data.payloadMapping = keys.some(k => mapping[k]) ? { ...mapping } : undefined
+  markDirty()
+}
 
 function onOpened() {
-  syncFromStore()
+  const saved = (meta2d.store.data as ExtendedMeta2dData).payloadMapping
+  keys.forEach((k) => {
+    mapping[k] = saved?.[k] || ''
+  })
 }
 
 onMounted(async () => {
   await until(isViewMounted).toBe(true)
-  syncFromStore()
+  onOpened()
   meta2d?.on('opened', onOpened)
 })
 
@@ -40,10 +59,24 @@ onUnmounted(() => {
 <template>
   <div flex="~ col" gap-3>
     <a-collapse :default-active-key="['ws']" :bordered="false">
+      <a-collapse-item key="mapping" :header="t('data.mapping')">
+        <p text-xs leading-relaxed>{{ t('data.hint') }}</p>
+        <a-form :model="mapping" layout="vertical" size="small">
+          <a-form-item v-for="key in keys" :key="key" :label="t(`data.${key}`)">
+            <a-input
+              v-model="mapping[key]"
+              :placeholder="hints[key]"
+              :max-length="100"
+              allow-clear
+              @change="updateMapping"
+            />
+          </a-form-item>
+        </a-form>
+      </a-collapse-item>
       <a-collapse-item key="ws" header="WebSocket">
         <template #extra>
-          <a-tag :color="wsConnected ? 'green' : 'gray'" size="small">
-            {{ wsConnected ? t('comm.connected') : t('comm.disconnected') }}
+          <a-tag :color="wsStatus === 'connected' ? 'green' : wsStatus === 'failed' ? 'red' : 'gray'" size="small">
+            {{ t(`comm.${wsStatus}`) }}
           </a-tag>
         </template>
 
@@ -60,7 +93,7 @@ onUnmounted(() => {
             <a-button type="primary" size="small" flex-1 @click="connectWebsocket">
               {{ t('comm.saveAndConnect') }}
             </a-button>
-            <a-button status="danger" size="small" :disabled="!wsConnected" @click="disconnectWebsocket">
+            <a-button status="danger" size="small" :disabled="wsStatus === 'disconnected'" @click="disconnectWebsocket">
               {{ t('comm.disconnect') }}
             </a-button>
           </div>
@@ -69,8 +102,8 @@ onUnmounted(() => {
 
       <a-collapse-item key="mqtt" header="MQTT">
         <template #extra>
-          <a-tag :color="mqttConnected ? 'green' : 'gray'" size="small">
-            {{ mqttConnected ? t('comm.connected') : t('comm.disconnected') }}
+          <a-tag :color="mqttStatus === 'connected' ? 'green' : mqttStatus === 'failed' ? 'red' : 'gray'" size="small">
+            {{ t(`comm.${mqttStatus}`) }}
           </a-tag>
         </template>
 
@@ -103,7 +136,7 @@ onUnmounted(() => {
             <a-button type="primary" size="small" flex-1 @click="connectMqtt">
               {{ t('comm.saveAndConnect') }}
             </a-button>
-            <a-button status="danger" size="small" :disabled="!mqttConnected" @click="disconnectMqtt">
+            <a-button status="danger" size="small" :disabled="mqttStatus === 'disconnected'" @click="disconnectMqtt">
               {{ t('comm.disconnect') }}
             </a-button>
           </div>
@@ -112,8 +145,8 @@ onUnmounted(() => {
 
       <a-collapse-item key="http" header="HTTP">
         <template #extra>
-          <a-tag :color="httpConnected ? 'green' : 'gray'" size="small">
-            {{ httpConnected ? t('comm.polling') : t('comm.stopped') }}
+          <a-tag :color="httpStatus === 'connected' ? 'green' : httpStatus === 'failed' ? 'red' : 'gray'" size="small">
+            {{ httpStatus === 'connected' ? t('comm.polling') : httpStatus === 'failed' ? t('comm.pollError') : t(`comm.${httpStatus}`) }}
           </a-tag>
         </template>
 
@@ -145,13 +178,15 @@ onUnmounted(() => {
             <a-button type="primary" size="small" flex-1 @click="connectHttp">
               {{ t('comm.saveAndStart') }}
             </a-button>
-            <a-button status="danger" size="small" :disabled="!httpConnected" @click="disconnectHttp">
+            <a-button status="danger" size="small" :disabled="httpStatus === 'disconnected'" @click="disconnectHttp">
               {{ t('comm.stop') }}
             </a-button>
           </div>
         </a-form>
       </a-collapse-item>
     </a-collapse>
+    <p text-xs leading-relaxed op75>{{ t('comm.private') }}</p>
+    <a-button size="small" @click="useConfirm({ content: t('comm.forgetHint'), ok: forgetConnections })">{{ t('comm.forget') }}</a-button>
 
     <div text-xs op-60 leading-relaxed px-1>
       {{ t('comm.hint') }}

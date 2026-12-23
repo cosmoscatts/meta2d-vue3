@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "vite --port=7777 --open",
     "build": "vite build",
+    "build:viewer": "vite build --mode viewer",
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix && pnpm lint:style:fix",
@@ -19,7 +20,7 @@
     "lint:style:fix": "pnpm lint:style --fix",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm test && pnpm build && pnpm build:viewer"
   },
   "dependencies": {
     "@arco-design/web-vue": "^2.57.0",

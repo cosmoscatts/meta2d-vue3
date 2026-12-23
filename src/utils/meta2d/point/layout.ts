@@ -7,14 +7,7 @@ export interface BoxRect {
   height: number
 }
 
-export interface PointPlacement {
-  x: number
-  y: number
-  width: number
-  height: number
-  lineFrom: { x: number; y: number }
-  lineTo: { x: number; y: number }
-}
+export type PointPlacement = BoxRect
 
 export function rectsOverlap(a: BoxRect, b: BoxRect, margin = 6): boolean {
   return !(
@@ -26,7 +19,7 @@ export function rectsOverlap(a: BoxRect, b: BoxRect, margin = 6): boolean {
 }
 
 /**
- * 纯函数：根据设备包围盒、排布模式与已有占位矩形，计算新增测点的无重叠位置及连接线端点
+ * 纯函数：根据设备包围盒、排布模式与已有占位矩形，计算新增测点的无重叠位置
  */
 export function computeSmartPointPositions(
   equipRect: BoxRect,
@@ -36,7 +29,7 @@ export function computeSmartPointPositions(
   gap = { x: 18, y: 18 },
   occupiedRects: BoxRect[] = [],
 ): PointPlacement[] {
-  if (count <= 0) {
+  if (!Number.isSafeInteger(count) || count <= 0) {
     return []
   }
 
@@ -49,6 +42,8 @@ export function computeSmartPointPositions(
   const occupied = occupiedRects.slice()
   const results: PointPlacement[] = []
   const totalExpected = count + occupied.length
+  // 为每个已占位矩形预留跨行/列的候选槽，异常几何数据由调用侧兜底。
+  const maxSlots = count + occupied.reduce((n, r) => n + 3 * (2 + Math.ceil(Math.max(r.width / cardW, r.height / cardH))), 0)
 
   const isFree = (candidate: BoxRect) =>
     occupied.every(existing => !rectsOverlap(candidate, existing))
@@ -60,7 +55,7 @@ export function computeSmartPointPositions(
     const startY = Math.round(equipCenterY - totalH / 2)
 
     let slot = 0
-    while (results.length < count && slot < 200) {
+    while (results.length < count && slot < maxSlots) {
       const col = Math.floor(slot / maxRows)
       const row = slot % maxRows
       slot += 1
@@ -76,8 +71,6 @@ export function computeSmartPointPositions(
         y,
         width: cardW,
         height: cardH,
-        lineFrom: { x: equipRightX + 4, y: equipCenterY },
-        lineTo: { x: x - 2, y: y + cardH / 2 },
       })
     }
     return results
@@ -90,7 +83,7 @@ export function computeSmartPointPositions(
   const startY = Math.round(equipBottomY + 52)
 
   let slot = 0
-  while (results.length < count && slot < 200) {
+  while (results.length < count && slot < maxSlots) {
     const row = Math.floor(slot / cols)
     const col = slot % cols
     slot += 1
@@ -106,8 +99,6 @@ export function computeSmartPointPositions(
       y,
       width: cardW,
       height: cardH,
-      lineFrom: { x: equipCenterX, y: equipBottomY + 4 },
-      lineTo: { x: x + cardW / 2, y: y - 2 },
     })
   }
 
