@@ -37,4 +37,17 @@ describe('selection mode resolution', () => {
     expect(selections.mode).toBe(SelectionMode.File)
     expect(selections.pens).toHaveLength(0)
   })
+
+  it('deduplicates child pens when their parent is also active (e.g. after undo)', () => {
+    const { selections, select } = useSelection()
+    const combined = [
+      { id: 'pt1', name: 'point-combine-abc123' },
+      { id: 'c1', parentId: 'pt1', name: 'rectangle' },
+      { id: 'c2', parentId: 'pt1', name: 'text' },
+    ] as Pen[]
+    select(combined)
+    expect(selections.mode).toBe(SelectionMode.Point)
+    expect(selections.pen?.id).toBe('pt1')
+    expect(selections.pens).toHaveLength(1)
+  })
 })

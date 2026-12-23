@@ -21,9 +21,12 @@ function push(event: Event) {
 </script>
 
 <template>
-  <div style="display: flex; flex-direction: column; height: 100dvh;">
-    <p v-if="useHttp" style="padding: 0 16px;">HTTP · http://127.0.0.1:9797/mapped · 1 s</p>
-    <label v-else style="padding: 16px;">LT101
+  <div class="example-shell">
+    <p v-if="useHttp" class="example-bar">
+      HTTP · http://127.0.0.1:9797/mapped · 1 s
+    </p>
+    <label v-else class="example-control">
+      LT101
       <input
         v-model.number="value"
         type="range"
@@ -33,8 +36,29 @@ function push(event: Event) {
       >
       {{ value }} %
     </label>
-    <div style="flex: 1; min-height: 0;">
+    <div class="example-canvas">
       <ScadaViewer ref="viewer" :diagram />
     </div>
   </div>
 </template>
+
+<style scoped>
+.example-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.example-bar {
+  padding: 0 16px;
+}
+
+.example-control {
+  padding: 16px;
+}
+
+.example-canvas {
+  flex: 1;
+  min-height: 0;
+}
+</style>

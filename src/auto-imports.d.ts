@@ -17,6 +17,7 @@ declare global {
   const bindMeta2dActive: typeof import('./composables/editor/useSelection')['bindMeta2dActive']
   const canUncombine: typeof import('./composables/editor/useSelection')['canUncombine']
   const checkImageBeforeUpload: typeof import('./utils/file')['checkImageBeforeUpload']
+  const clearClipboardPens: typeof import('./utils/meta2d/drag')['clearClipboardPens']
   const computeSmartPointPositions: typeof import('./utils/meta2d/point/layout')['computeSmartPointPositions']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
@@ -26,6 +27,7 @@ declare global {
   const connectEquipToPoint: typeof import('./utils/meta2d/point/connect')['connectEquipToPoint']
   const controlledComputed: typeof import('@vueuse/core')['controlledComputed']
   const controlledRef: typeof import('@vueuse/core')['controlledRef']
+  const copyPensToClipboard: typeof import('./utils/meta2d/drag')['copyPensToClipboard']
   const createApp: typeof import('vue')['createApp']
   const createEventHook: typeof import('@vueuse/core')['createEventHook']
   const createGlobalState: typeof import('@vueuse/core')['createGlobalState']
@@ -38,6 +40,7 @@ declare global {
   const createTemplatePromise: typeof import('@vueuse/core')['createTemplatePromise']
   const createUnrefFn: typeof import('@vueuse/core')['createUnrefFn']
   const customRef: typeof import('vue')['customRef']
+  const cutPensToClipboard: typeof import('./utils/meta2d/drag')['cutPensToClipboard']
   const debouncedRef: typeof import('@vueuse/core')['debouncedRef']
   const debouncedWatch: typeof import('@vueuse/core')['debouncedWatch']
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
@@ -57,6 +60,8 @@ declare global {
   const getShortcutList: typeof import('./composables/editor/useEditorShortcuts')['getShortcutList']
   const getSignalTypeValue: typeof import('./utils/meta2d/point/signalType')['getSignalTypeValue']
   const h: typeof import('vue')['h']
+  const hasClipboardPens: typeof import('./utils/meta2d/drag')['hasClipboardPens']
+  const hasVisibleModal: typeof import('./composables/editor/useEditorShortcuts')['hasVisibleModal']
   const ignorableWatch: typeof import('@vueuse/core')['ignorableWatch']
   const inject: typeof import('vue')['inject']
   const injectLocal: typeof import('@vueuse/core')['injectLocal']
@@ -71,6 +76,7 @@ declare global {
   const markRaw: typeof import('vue')['markRaw']
   const modKeyLabel: typeof import('./composables/editor/useEditorShortcuts')['modKeyLabel']
   const nextTick: typeof import('vue')['nextTick']
+  const normalizeActivePens: typeof import('./composables/editor/useSelection')['normalizeActivePens']
   const onActivated: typeof import('vue')['onActivated']
   const onBeforeMount: typeof import('vue')['onBeforeMount']
   const onBeforeUnmount: typeof import('vue')['onBeforeUnmount']
@@ -92,6 +98,7 @@ declare global {
   const onWatcherCleanup: typeof import('vue')['onWatcherCleanup']
   const parseCatalog: typeof import('./utils/deviceCatalog')['parseCatalog']
   const parseDiagramFile: typeof import('./utils/diagramFile')['parseDiagramFile']
+  const pastePensFromClipboard: typeof import('./utils/meta2d/drag')['pastePensFromClipboard']
   const pausableWatch: typeof import('@vueuse/core')['pausableWatch']
   const persistProjectsToStorage: typeof import('./composables/editor/useProjects')['persistProjectsToStorage']
   const pickAnchorBySide: typeof import('./utils/meta2d/point/connect')['pickAnchorBySide']
@@ -385,6 +392,7 @@ declare module 'vue' {
     readonly bindMeta2dActive: UnwrapRef<typeof import('./composables/editor/useSelection')['bindMeta2dActive']>
     readonly canUncombine: UnwrapRef<typeof import('./composables/editor/useSelection')['canUncombine']>
     readonly checkImageBeforeUpload: UnwrapRef<typeof import('./utils/file')['checkImageBeforeUpload']>
+    readonly clearClipboardPens: UnwrapRef<typeof import('./utils/meta2d/drag')['clearClipboardPens']>
     readonly computeSmartPointPositions: UnwrapRef<typeof import('./utils/meta2d/point/layout')['computeSmartPointPositions']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly computedAsync: UnwrapRef<typeof import('@vueuse/core')['computedAsync']>
@@ -394,6 +402,7 @@ declare module 'vue' {
     readonly connectEquipToPoint: UnwrapRef<typeof import('./utils/meta2d/point/connect')['connectEquipToPoint']>
     readonly controlledComputed: UnwrapRef<typeof import('@vueuse/core')['controlledComputed']>
     readonly controlledRef: UnwrapRef<typeof import('@vueuse/core')['controlledRef']>
+    readonly copyPensToClipboard: UnwrapRef<typeof import('./utils/meta2d/drag')['copyPensToClipboard']>
     readonly createApp: UnwrapRef<typeof import('vue')['createApp']>
     readonly createEventHook: UnwrapRef<typeof import('@vueuse/core')['createEventHook']>
     readonly createGlobalState: UnwrapRef<typeof import('@vueuse/core')['createGlobalState']>
@@ -406,6 +415,7 @@ declare module 'vue' {
     readonly createTemplatePromise: UnwrapRef<typeof import('@vueuse/core')['createTemplatePromise']>
     readonly createUnrefFn: UnwrapRef<typeof import('@vueuse/core')['createUnrefFn']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
+    readonly cutPensToClipboard: UnwrapRef<typeof import('./utils/meta2d/drag')['cutPensToClipboard']>
     readonly debouncedRef: UnwrapRef<typeof import('@vueuse/core')['debouncedRef']>
     readonly debouncedWatch: UnwrapRef<typeof import('@vueuse/core')['debouncedWatch']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
@@ -425,6 +435,8 @@ declare module 'vue' {
     readonly getShortcutList: UnwrapRef<typeof import('./composables/editor/useEditorShortcuts')['getShortcutList']>
     readonly getSignalTypeValue: UnwrapRef<typeof import('./utils/meta2d/point/signalType')['getSignalTypeValue']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
+    readonly hasClipboardPens: UnwrapRef<typeof import('./utils/meta2d/drag')['hasClipboardPens']>
+    readonly hasVisibleModal: UnwrapRef<typeof import('./composables/editor/useEditorShortcuts')['hasVisibleModal']>
     readonly ignorableWatch: UnwrapRef<typeof import('@vueuse/core')['ignorableWatch']>
     readonly inject: UnwrapRef<typeof import('vue')['inject']>
     readonly injectLocal: UnwrapRef<typeof import('@vueuse/core')['injectLocal']>
@@ -439,6 +451,7 @@ declare module 'vue' {
     readonly markRaw: UnwrapRef<typeof import('vue')['markRaw']>
     readonly modKeyLabel: UnwrapRef<typeof import('./composables/editor/useEditorShortcuts')['modKeyLabel']>
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
+    readonly normalizeActivePens: UnwrapRef<typeof import('./composables/editor/useSelection')['normalizeActivePens']>
     readonly onActivated: UnwrapRef<typeof import('vue')['onActivated']>
     readonly onBeforeMount: UnwrapRef<typeof import('vue')['onBeforeMount']>
     readonly onBeforeUnmount: UnwrapRef<typeof import('vue')['onBeforeUnmount']>
@@ -460,6 +473,7 @@ declare module 'vue' {
     readonly onWatcherCleanup: UnwrapRef<typeof import('vue')['onWatcherCleanup']>
     readonly parseCatalog: UnwrapRef<typeof import('./utils/deviceCatalog')['parseCatalog']>
     readonly parseDiagramFile: UnwrapRef<typeof import('./utils/diagramFile')['parseDiagramFile']>
+    readonly pastePensFromClipboard: UnwrapRef<typeof import('./utils/meta2d/drag')['pastePensFromClipboard']>
     readonly pausableWatch: UnwrapRef<typeof import('@vueuse/core')['pausableWatch']>
     readonly persistProjectsToStorage: UnwrapRef<typeof import('./composables/editor/useProjects')['persistProjectsToStorage']>
     readonly pickAnchorBySide: UnwrapRef<typeof import('./utils/meta2d/point/connect')['pickAnchorBySide']>

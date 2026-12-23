@@ -21,12 +21,19 @@ const selections = reactive<Selections>({
   pens: [],
 })
 
+export function normalizeActivePens(pens?: Pen[]): Pen[] {
+  if (!pens?.length) return []
+  const ids = new Set(pens.map(pen => pen.id).filter(Boolean))
+  return pens.filter(pen => !pen.parentId || !ids.has(pen.parentId))
+}
+
 export function resolveSelectionMode(pens?: Pen[]): SelectionMode {
-  if (!pens || pens.length === 0) {
+  const list = normalizeActivePens(pens)
+  if (list.length === 0) {
     return SelectionMode.File
   }
 
-  if (pens.length > 1) {
+  if (list.length > 1) {
     return SelectionMode.Multi
   }
 
@@ -34,7 +41,7 @@ export function resolveSelectionMode(pens?: Pen[]): SelectionMode {
   // name 以 'point-combine' 开头 默认为测点
   // type === 1 为连线
   // 其余为基础图元
-  const pen = pens[0]
+  const pen = list[0]
   const penName = pen.name || ''
   if (penName === 'image') {
     return SelectionMode.Equip
@@ -54,23 +61,24 @@ export function canUncombine(pen?: Pick<Pen, 'children' | 'name'>) {
 
 export function useSelection() {
   const select = (pens?: Pen[]) => {
-    const mode = resolveSelectionMode(pens)
+    const list = normalizeActivePens(pens)
+    const mode = resolveSelectionMode(list)
     selections.mode = mode
 
-    if (!pens || pens.length === 0) {
+    if (list.length === 0) {
       selections.pen = undefined
       selections.pens = []
       return
     }
 
-    if (pens.length > 1) {
+    if (list.length > 1) {
       selections.pen = undefined
-      selections.pens = pens
+      selections.pens = list
       return
     }
 
-    selections.pen = pens[0]
-    selections.pens = pens
+    selections.pen = list[0]
+    selections.pens = list
   }
 
   return {

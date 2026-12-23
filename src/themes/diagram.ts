@@ -32,6 +32,30 @@ const POINT_BORDER_COLORS = new Set([
   '#a9b7ca',
 ])
 
+const DIVIDER_COLORS = new Set([
+  '#d8e1ec',
+  '#243248',
+])
+
+const TEXT_THEME_PAIRS: [string, string][] = [
+  ['#64748B', '#94A3B8'],
+  ['#722ED1', '#A78BFA'],
+  ['#165DFF', '#76ADFF'],
+  ['#0284C7', '#38BDF8'],
+  ['#D97706', '#FBBF24'],
+  ['#059669', '#34D399'],
+]
+
+function mapPairColor(value: string | undefined, pairs: [string, string][], toDark: boolean): string | undefined {
+  if (!value) return undefined
+  const lower = value.toLowerCase()
+  for (const [lightHex, darkHex] of pairs) {
+    if (toDark && lower === lightHex.toLowerCase()) return darkHex
+    if (!toDark && lower === darkHex.toLowerCase()) return lightHex
+  }
+  return undefined
+}
+
 const LEGACY_BG_COLORS = new Set([
   DEFAULT_BACKGROUND_COLOR.LIGHT.toLowerCase(),
   DEFAULT_BACKGROUND_COLOR.DARK.toLowerCase(),
@@ -94,6 +118,9 @@ export function diagramTheme(data: Partial<ExtendedMeta2dData>, dark: boolean) {
         if (pen.activeColor !== pen.background) patch.activeColor = pen.background
         if (pen.hoverColor !== pen.background) patch.hoverColor = pen.background
       }
+    } else if (pen.name === 'line' && DIVIDER_COLORS.has(pen.color?.toLowerCase() || '')) {
+      const divider = dark ? '#243248' : '#D8E1EC'
+      if (pen.color !== divider) patch.color = divider
     } else {
       const needsStroke = pen.color != null || (pen.name !== 'image' && pen.name !== 'text' && pen.lineWidth !== 0)
       if (needsStroke && isDefault(pen.color) && pen.color !== foreground) patch.color = foreground
@@ -105,8 +132,12 @@ export function diagramTheme(data: Partial<ExtendedMeta2dData>, dark: boolean) {
     if (point && ['#52647d', '#a9b7ca'].includes(pen.textColor?.toLowerCase() || '')) {
       patch.textColor = dark ? '#A9B7CA' : '#52647D'
     }
-    if (pen.name === 'line' && pen.textBackground && pen.autoPlay && ['#165dff', '#76adff'].includes(pen.textColor?.toLowerCase() || '')) {
-      patch.textColor = dark ? '#76ADFF' : '#165DFF'
+    const pairedText = mapPairColor(pen.textColor, TEXT_THEME_PAIRS, dark)
+    if (!point && pairedText && (pen.name === 'text' || (pen.name === 'line' && pen.autoPlay))) {
+      patch.textColor = pairedText
+      if (pen.name === 'text' && pen.color && mapPairColor(pen.color, TEXT_THEME_PAIRS, dark)) {
+        patch.color = pairedText
+      }
     }
     if (pen.textBackground && LEGACY_BG_COLORS.has(pen.textBackground.toLowerCase())) patch.textBackground = defaultBackground
     if (point && pen.name === 'text') {

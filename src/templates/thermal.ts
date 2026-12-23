@@ -3,6 +3,7 @@ import { s8 } from '@meta2d/core'
 
 import { useTheme } from '~/composables/useTheme'
 import { SIGNAL_INFO_MAP } from '~/constants/signals'
+import type { MachineKind } from '~/graphics/machineSvg'
 import { machineImage } from '~/graphics/machineSvg'
 import { createBaseCombinePoint } from '~/graphics/measurementPoint'
 import { getDefaultBackgroundColor, getDefaultPenColor, getPointBorder } from '~/themes/palette'
@@ -12,25 +13,33 @@ import { baseCanvasMeta } from './base'
 
 const { isDark } = useTheme()
 
-function buildPointGroup(opts: {
+interface ThermalPointSpec {
   x: number
   y: number
+  width?: number
   equipId: string
   pointId: string
   pointLabel: string
   signalType: 'A' | 'V' | 'D' | 'T'
+  signalLabel?: string
+  unit?: string
+  precision?: number
+  sampleRange: [number, number]
   initialValue: string
   lightBg: string
   darkBg: string
   alertConfig: PointAlertConfig
-}) {
+}
+
+function buildPointGroup(opts: ThermalPointSpec) {
   const id = s8()
   const dataId = `${opts.pointId}-${opts.signalType}`
   const signalInfo = SIGNAL_INFO_MAP[opts.signalType]
   const textColor = getDefaultPenColor()
+  const signalText = opts.signalLabel || signalInfo.nameText
   const pens = createBaseCombinePoint(
     opts.pointLabel,
-    signalInfo.nameText,
+    signalText,
     opts.initialValue,
     '实时在线',
     {
@@ -40,18 +49,22 @@ function buildPointGroup(opts: {
     },
   ) as ExtendedPen[]
 
-  pens[0].layerName = `${opts.pointLabel} (${signalInfo.nameText})`
+  const cardWidth = opts.width ?? 176
+  pens[0].layerName = `${opts.pointLabel} (${signalText})`
   pens[0].x = opts.x
   pens[0].y = opts.y
-  pens[0].width = 140
+  pens[0].width = cardWidth
   pens[0].height = 98
+  if (opts.unit !== undefined) pens[0].unit = opts.unit
+  pens[0].precision = opts.precision ?? 1
+  pens[0].sampleRange = opts.sampleRange
   pens[0].alertConfig = opts.alertConfig
 
   // 外框卡片与分割线：自适应亮/暗色柔和底色与边框
   const border = getPointBorder()
   pens[1].background = isDark.value ? opts.darkBg : opts.lightBg
   pens[1].color = border
-  pens[1].globalAlpha = 0.92
+  pens[1].globalAlpha = 0.94
   pens[1].borderRadius = 0.08
   pens[6].color = border
   pens[6].activeColor = border
@@ -63,15 +76,15 @@ function buildPointGroup(opts: {
   pens[2].textColor = textColor
   pens[3].textColor = textColor
   pens[4].fontWeight = 'bold'
-  pens[4].fontSize = 13
+  pens[4].fontSize = 15
   pens[4].textColor = textColor
   pens[5].fontSize = 11
   pens[5].textColor = isDark.value ? '#A9B7CA' : '#52647D'
 
-  // 在 140×98 卡片中 0.068×0.097 ≈ 9.5×9.5px 正圆指示灯
-  pens[7].x = 0.16
+  // 适配 176×98 卡片的正圆指示灯（≈ 9.5×9.5px）
+  pens[7].x = 0.14
   pens[7].y = 0.325
-  pens[7].width = 0.068
+  pens[7].width = +(9.5 / cardWidth).toFixed(4)
   pens[7].height = 0.097
 
   pens.forEach((p, idx) => {
@@ -86,61 +99,149 @@ function buildPointGroup(opts: {
   return pens
 }
 
+function buildMachineUnit(opts: {
+  x: number
+  y: number
+  labelY: number
+  name: string
+  kind: MachineKind
+  equipId?: string
+  sourceKey: string
+  initialValue?: number
+  textColor: string
+}): ExtendedPen[] {
+  const tags = opts.equipId ? [opts.equipId, 'hasEquipId'] : ['hasEquipId']
+  return [
+    {
+      id: s8(),
+      layerName: `${opts.name} (设备)`,
+      name: 'image',
+      x: opts.x,
+      y: opts.y,
+      width: 160,
+      height: 120,
+      machineKind: opts.kind,
+      sourceKey: opts.sourceKey,
+      image: machineImage(opts.kind, opts.initialValue ?? 65),
+      dataId: opts.equipId,
+      tags,
+      disableInput: true,
+    },
+    {
+      id: s8(),
+      layerName: `${opts.name}标签`,
+      name: 'text',
+      x: opts.x,
+      y: opts.labelY,
+      width: 160,
+      height: 24,
+      text: opts.name,
+      fontSize: 13,
+      fontWeight: 'bold',
+      color: opts.textColor,
+      textColor: opts.textColor,
+    },
+  ]
+}
+
 export function buildScadaBoilerTemplate(): Meta2dData {
+  const dark = isDark.value
   const textColor = getDefaultPenColor()
+  const mutedColor = dark ? '#94A3B8' : '#64748B'
+  const dividerColor = dark ? '#243248' : '#D8E1EC'
   const canvasBg = getDefaultBackgroundColor()
 
-  const p1 = buildPointGroup({
-    x: 105,
-    y: 416,
+  // 底部 5 路核心测点卡：x = 70..1038（宽 176，间距 22），与上方工艺回路左右精准对齐
+  const pTank = buildPointGroup({
+    x: 70,
+    y: 506,
+    equipId: 'equip-mock-tank',
+    pointId: 'point-tank-level',
+    pointLabel: '除氧罐液位',
+    signalType: 'D',
+    signalLabel: '液位',
+    unit: '%',
+    precision: 0,
+    sampleRange: [38, 88],
+    initialValue: '68 %',
+    lightBg: '#E8FFEA',
+    darkBg: '#132A1C',
+    alertConfig: { enabled: true, min: 30, max: 84, alertColor: '#F53F3F', normalColor: '#00B42A' },
+  })
+
+  const pMill = buildPointGroup({
+    x: 268,
+    y: 506,
     equipId: 'equip-mock-1',
     pointId: 'point-1-equip-mock-1',
     pointLabel: '磨煤机速度',
     signalType: 'V',
+    sampleRange: [32, 86],
     initialValue: '54.2 m/s',
     lightBg: '#E8F3FF',
     darkBg: '#17253B',
-    alertConfig: { enabled: true, min: 35, max: 85, alertColor: '#F53F3F', normalColor: '#00B42A' },
+    alertConfig: { enabled: true, min: 35, max: 82, alertColor: '#F53F3F', normalColor: '#00B42A' },
   })
 
-  const p2 = buildPointGroup({
-    x: 405,
-    y: 416,
+  const pBoiler = buildPointGroup({
+    x: 466,
+    y: 506,
     equipId: 'equip-mock-2',
     pointId: 'point-2-equip-mock-2',
     pointLabel: '热锅炉温度',
     signalType: 'T',
+    sampleRange: [44, 86],
     initialValue: '72.6 ℃',
     lightBg: '#FFF7E8',
     darkBg: '#2C2214',
     alertConfig: { enabled: true, min: 40, max: 82, alertColor: '#F53F3F', normalColor: '#00B42A' },
   })
 
-  const p3 = buildPointGroup({
-    x: 705,
-    y: 416,
+  const pCylinder = buildPointGroup({
+    x: 664,
+    y: 506,
     equipId: 'equip-mock-3',
     pointId: 'point-3-equip-mock-3',
     pointLabel: '高压缸振动',
     signalType: 'A',
+    sampleRange: [28, 82],
     initialValue: '46.8 m/s²',
     lightBg: '#F5E8FF',
     darkBg: '#271A38',
-    alertConfig: { enabled: true, min: 30, max: 78, alertColor: '#F53F3F', normalColor: '#00B42A' },
+    alertConfig: { enabled: true, min: 30, max: 76, alertColor: '#F53F3F', normalColor: '#00B42A' },
+  })
+
+  const pFan = buildPointGroup({
+    x: 862,
+    y: 506,
+    equipId: 'equip-mock-fan',
+    pointId: 'point-fan-speed',
+    pointLabel: '引风机转速',
+    signalType: 'V',
+    signalLabel: '转速',
+    unit: 'rpm',
+    precision: 0,
+    sampleRange: [980, 1480],
+    initialValue: '1240 rpm',
+    lightBg: '#E8F3FF',
+    darkBg: '#17253B',
+    alertConfig: { enabled: true, min: 950, max: 1420, alertColor: '#F53F3F', normalColor: '#00B42A' },
   })
 
   return {
     ...baseCanvasMeta('SCADA 热电联产监控'),
     pens: [
+      // 顶部标题与状态概览区
       {
         id: s8(),
         layerName: '主标题',
         name: 'text',
-        x: 230,
-        y: 52,
-        width: 490,
-        height: 44,
+        x: 70,
+        y: 26,
+        width: 540,
+        height: 36,
         text: '热电联产机组 2D SCADA 实时监控大屏',
+        textAlign: 'left',
         fontSize: 22,
         fontWeight: 'bold',
         color: textColor,
@@ -150,114 +251,148 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         id: s8(),
         layerName: '操作提示副标题',
         name: 'text',
-        x: 230,
-        y: 96,
-        width: 490,
-        height: 24,
-        text: '点击顶部「实时预览」→「启动模拟数据」即可体验实时遥测与越限告警',
+        x: 70,
+        y: 62,
+        width: 600,
+        height: 22,
+        text: '点击右上角「实时预览」→「启动模拟数据」即可体验动态设备、管道流向与越限告警',
+        textAlign: 'left',
         fontSize: 12,
-        color: '#86909C',
-        textColor: '#86909C',
-      },
-      // 设备 1：磨煤机
-      {
-        id: s8(),
-        layerName: '1# 磨煤机 (设备)',
-        name: 'image',
-        x: 95,
-        y: 192,
-        width: 160,
-        height: 120,
-        machineKind: 'mill',
-        sourceKey: p1[0].dataId,
-        image: machineImage('mill'),
-        dataId: 'equip-mock-1',
-        tags: ['equip-mock-1', 'hasEquipId'],
-        disableInput: true,
+        color: mutedColor,
+        textColor: mutedColor,
       },
       {
         id: s8(),
-        layerName: '1# 磨煤机标签',
+        layerName: '机组状态概览',
         name: 'text',
-        x: 95,
-        y: 314,
-        width: 160,
-        height: 26,
-        text: '1# 磨煤机',
-        fontSize: 14,
+        x: 700,
+        y: 34,
+        width: 340,
+        height: 24,
+        text: '#01 机组  ·  闭环运行中  ·  5 路实时测点',
+        textAlign: 'right',
+        fontSize: 12,
         fontWeight: 'bold',
-        color: textColor,
+        color: dark ? '#A78BFA' : '#722ED1',
+        textColor: dark ? '#A78BFA' : '#722ED1',
+      },
+      {
+        id: s8(),
+        layerName: '顶部分割线',
+        name: 'line',
+        type: 1,
+        x: 70,
+        y: 92,
+        width: 970,
+        height: 0,
+        anchors: [
+          { id: s8(), x: 0, y: 0 },
+          { id: s8(), x: 1, y: 0 },
+        ],
+        lineName: 'line',
+        color: dividerColor,
+        lineWidth: 1,
+        disableAnchor: true,
+      },
+
+      // 上排主工艺回路（y = 138，管道中心线 y = 198）
+      ...buildMachineUnit({
+        x: 70,
+        y: 138,
+        labelY: 110,
+        name: '1# 磨煤机',
+        kind: 'mill',
+        equipId: 'equip-mock-1',
+        sourceKey: pMill[0].dataId as string,
+        initialValue: 54.2,
         textColor,
-      },
-      // 设备 2：热锅炉
-      {
-        id: s8(),
-        layerName: '2# 超临界热锅炉 (设备)',
-        name: 'image',
-        x: 395,
-        y: 192,
-        width: 160,
-        height: 120,
-        machineKind: 'boiler',
-        sourceKey: p2[0].dataId,
-        image: machineImage('boiler'),
-        dataId: 'equip-mock-2',
-        tags: ['equip-mock-2', 'hasEquipId'],
-        disableInput: true,
-      },
-      {
-        id: s8(),
-        layerName: '2# 超临界热锅炉标签',
-        name: 'text',
-        x: 395,
-        y: 314,
-        width: 160,
-        height: 26,
-        text: '2# 超临界热锅炉',
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: textColor,
+      }),
+      ...buildMachineUnit({
+        x: 340,
+        y: 138,
+        labelY: 110,
+        name: '2# 超临界热锅炉',
+        kind: 'boiler',
+        equipId: 'equip-mock-2',
+        sourceKey: pBoiler[0].dataId as string,
+        initialValue: 72.6,
         textColor,
-      },
-      // 设备 3：高压缸
-      {
-        id: s8(),
-        layerName: '3# 汽轮机高压缸 (设备)',
-        name: 'image',
-        x: 695,
-        y: 192,
-        width: 160,
-        height: 120,
-        machineKind: 'cylinder',
-        sourceKey: p3[0].dataId,
-        image: machineImage('cylinder'),
-        dataId: 'equip-mock-3',
-        tags: ['equip-mock-3', 'hasEquipId'],
-        disableInput: true,
-      },
-      {
-        id: s8(),
-        layerName: '3# 汽轮机高压缸标签',
-        name: 'text',
-        x: 695,
-        y: 314,
-        width: 160,
-        height: 26,
-        text: '3# 汽轮机高压缸',
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: textColor,
+      }),
+      ...buildMachineUnit({
+        x: 610,
+        y: 138,
+        labelY: 110,
+        name: '3# 汽轮机高压缸',
+        kind: 'cylinder',
+        equipId: 'equip-mock-3',
+        sourceKey: pCylinder[0].dataId as string,
+        initialValue: 46.8,
         textColor,
-      },
-      // 流动管道 1：磨煤机 -> 热锅炉
+      }),
+      ...buildMachineUnit({
+        x: 880,
+        y: 138,
+        labelY: 110,
+        name: '4# 烟气引风机',
+        kind: 'fan',
+        equipId: 'equip-mock-fan',
+        sourceKey: pFan[0].dataId as string,
+        initialValue: 1240,
+        textColor,
+      }),
+
+      // 下排辅机闭环回路（y = 312，管道中心线 y = 372）
+      ...buildMachineUnit({
+        x: 70,
+        y: 312,
+        labelY: 434,
+        name: '5# 除氧给水罐',
+        kind: 'tank',
+        equipId: 'equip-mock-tank',
+        sourceKey: pTank[0].dataId as string,
+        initialValue: 68,
+        textColor,
+      }),
+      ...buildMachineUnit({
+        x: 340,
+        y: 312,
+        labelY: 434,
+        name: '6# 高压给水泵',
+        kind: 'pump',
+        sourceKey: pTank[0].dataId as string,
+        initialValue: 68,
+        textColor,
+      }),
+      ...buildMachineUnit({
+        x: 610,
+        y: 312,
+        labelY: 434,
+        name: '7# 供汽调节阀',
+        kind: 'valve',
+        sourceKey: pBoiler[0].dataId as string,
+        initialValue: 1,
+        textColor,
+      }),
+      ...buildMachineUnit({
+        x: 880,
+        y: 312,
+        labelY: 434,
+        name: '8# 冷却循环电机',
+        kind: 'motor',
+        sourceKey: pFan[0].dataId as string,
+        initialValue: 1240,
+        textColor,
+      }),
+
+      // 上排主管道 1：磨煤机 -> 热锅炉（煤粉输送）
       {
         id: s8(),
         layerName: '煤粉输送管道',
         name: 'line',
         type: 1,
-        x: 255,
-        y: 252,
-        width: 140,
+        x: 230,
+        y: 198,
+        width: 110,
         height: 0,
         anchors: [
           { id: s8(), x: 0, y: 0 },
@@ -273,21 +408,21 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateSpan: 2,
         autoPlay: true,
         text: '煤粉输送',
-        textColor: isDark.value ? '#76ADFF' : '#165DFF',
+        textColor: dark ? '#76ADFF' : '#165DFF',
         textBackground: canvasBg,
         textTop: -18,
         fontSize: 12,
         fontWeight: 'bold',
       },
-      // 流动管道 2：热锅炉 -> 高压缸
+      // 上排主管道 2：热锅炉 -> 高压缸（高压主蒸汽）
       {
         id: s8(),
         layerName: '高压主蒸汽管道',
         name: 'line',
         type: 1,
-        x: 555,
-        y: 252,
-        width: 140,
+        x: 500,
+        y: 198,
+        width: 110,
         height: 0,
         anchors: [
           { id: s8(), x: 0, y: 0 },
@@ -303,20 +438,120 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateSpan: 2,
         autoPlay: true,
         text: '高压主蒸汽',
-        textColor: '#D9531E',
+        textColor: '#EA580C',
         textBackground: canvasBg,
         textTop: -18,
         fontSize: 12,
         fontWeight: 'bold',
       },
-      // 测点指示虚线
+      // 上排主管道 3：高压缸 -> 引风机（排汽引风）
       {
         id: s8(),
-        layerName: '1# 测点连接线',
+        layerName: '排汽引风管道',
         name: 'line',
         type: 1,
-        x: 175,
-        y: 344,
+        x: 770,
+        y: 198,
+        width: 110,
+        height: 0,
+        anchors: [
+          { id: s8(), x: 0, y: 0 },
+          { id: s8(), x: 1, y: 0 },
+        ],
+        lineName: 'line',
+        color: '#8B5CF6',
+        lineWidth: 4,
+        toArrow: 'triangleSolid',
+        lineAnimateType: 2,
+        animateColor: '#C4B5FD',
+        animateDotSize: 4,
+        animateSpan: 2,
+        autoPlay: true,
+        text: '排汽引风',
+        textColor: dark ? '#A78BFA' : '#722ED1',
+        textBackground: canvasBg,
+        textTop: -18,
+        fontSize: 12,
+        fontWeight: 'bold',
+      },
+
+      // 下排辅机管道 1：除氧给水罐 -> 高压给水泵（除氧给水）
+      {
+        id: s8(),
+        layerName: '除氧给水管道',
+        name: 'line',
+        type: 1,
+        x: 230,
+        y: 372,
+        width: 110,
+        height: 0,
+        anchors: [
+          { id: s8(), x: 0, y: 0 },
+          { id: s8(), x: 1, y: 0 },
+        ],
+        lineName: 'line',
+        color: '#0EA5E9',
+        lineWidth: 4,
+        toArrow: 'triangleSolid',
+        lineAnimateType: 1,
+        animateColor: '#38BDF8',
+        animateLineDash: [6, 6],
+        animateSpan: 2,
+        autoPlay: true,
+        text: '除氧给水',
+        textColor: dark ? '#38BDF8' : '#0284C7',
+        textBackground: canvasBg,
+        textTop: -18,
+        fontSize: 12,
+        fontWeight: 'bold',
+      },
+      // 垂直给水管道：高压给水泵 -> 上行汇入热锅炉底部
+      {
+        id: s8(),
+        layerName: '锅炉高压给水立管',
+        name: 'line',
+        type: 1,
+        x: 420,
+        y: 254,
+        width: 0,
+        height: 76,
+        anchors: [
+          { id: s8(), x: 0, y: 1 },
+          { id: s8(), x: 0, y: 0 },
+        ],
+        lineName: 'line',
+        color: '#0EA5E9',
+        lineWidth: 3.5,
+        toArrow: 'triangleSolid',
+        lineAnimateType: 1,
+        animateColor: '#38BDF8',
+        animateLineDash: [5, 5],
+        animateSpan: 2,
+        autoPlay: true,
+      },
+      {
+        id: s8(),
+        layerName: '高压给水标注',
+        name: 'text',
+        x: 430,
+        y: 278,
+        width: 72,
+        height: 20,
+        text: '高压给水',
+        textAlign: 'left',
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: dark ? '#38BDF8' : '#0284C7',
+        textColor: dark ? '#38BDF8' : '#0284C7',
+      },
+      // 垂直抽汽管道：汽轮机高压缸 -> 下行送至供汽调节阀
+      {
+        id: s8(),
+        layerName: '中压抽汽立管',
+        name: 'line',
+        type: 1,
+        x: 690,
+        y: 254,
         width: 0,
         height: 68,
         anchors: [
@@ -324,49 +559,101 @@ export function buildScadaBoilerTemplate(): Meta2dData {
           { id: s8(), x: 0, y: 1 },
         ],
         lineName: 'line',
-        color: '#94A3B8',
-        lineDash: [4, 4],
-        lineWidth: 1.5,
+        color: '#F59E0B',
+        lineWidth: 3.5,
+        toArrow: 'triangleSolid',
+        lineAnimateType: 1,
+        animateColor: '#FDE68A',
+        animateLineDash: [5, 5],
+        animateSpan: 2,
+        autoPlay: true,
       },
       {
         id: s8(),
-        layerName: '2# 测点连接线',
+        layerName: '中压抽汽标注',
+        name: 'text',
+        x: 700,
+        y: 276,
+        width: 72,
+        height: 20,
+        text: '中压抽汽',
+        textAlign: 'left',
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: dark ? '#FBBF24' : '#D97706',
+        textColor: dark ? '#FBBF24' : '#D97706',
+      },
+      // 下排辅机管道 2：供汽调节阀 -> 冷却循环电机（热网循环）
+      {
+        id: s8(),
+        layerName: '热网循环管道',
         name: 'line',
         type: 1,
-        x: 475,
-        y: 344,
-        width: 0,
-        height: 68,
+        x: 770,
+        y: 372,
+        width: 110,
+        height: 0,
         anchors: [
           { id: s8(), x: 0, y: 0 },
-          { id: s8(), x: 0, y: 1 },
+          { id: s8(), x: 1, y: 0 },
         ],
         lineName: 'line',
-        color: '#94A3B8',
-        lineDash: [4, 4],
-        lineWidth: 1.5,
+        color: '#10B981',
+        lineWidth: 4,
+        toArrow: 'triangleSolid',
+        lineAnimateType: 2,
+        animateColor: '#6EE7B7',
+        animateDotSize: 4,
+        animateSpan: 2,
+        autoPlay: true,
+        text: '循环回水',
+        textColor: dark ? '#34D399' : '#059669',
+        textBackground: canvasBg,
+        textTop: -18,
+        fontSize: 12,
+        fontWeight: 'bold',
+      },
+
+      // 底部实时遥测区分割线与标题
+      {
+        id: s8(),
+        layerName: '遥测区分割线',
+        name: 'line',
+        type: 1,
+        x: 70,
+        y: 472,
+        width: 970,
+        height: 0,
+        anchors: [
+          { id: s8(), x: 0, y: 0 },
+          { id: s8(), x: 1, y: 0 },
+        ],
+        lineName: 'line',
+        color: dividerColor,
+        lineWidth: 1,
+        disableAnchor: true,
       },
       {
         id: s8(),
-        layerName: '3# 测点连接线',
-        name: 'line',
-        type: 1,
-        x: 775,
-        y: 344,
-        width: 0,
-        height: 68,
-        anchors: [
-          { id: s8(), x: 0, y: 0 },
-          { id: s8(), x: 0, y: 1 },
-        ],
-        lineName: 'line',
-        color: '#94A3B8',
-        lineDash: [4, 4],
-        lineWidth: 1.5,
+        layerName: '遥测区标题',
+        name: 'text',
+        x: 70,
+        y: 478,
+        width: 320,
+        height: 22,
+        text: '关键工艺测点实时遥测 · 支持阈值越限告警',
+        textAlign: 'left',
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: mutedColor,
+        textColor: mutedColor,
       },
-      ...p1,
-      ...p2,
-      ...p3,
+
+      ...pTank,
+      ...pMill,
+      ...pBoiler,
+      ...pCylinder,
+      ...pFan,
     ] as ExtendedPen[],
   } as Meta2dData
 }

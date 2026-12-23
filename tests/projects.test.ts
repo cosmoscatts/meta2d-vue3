@@ -1,13 +1,22 @@
 import type { Meta2dData } from '@meta2d/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { hasVisibleModal } from '../src/composables/editor/useEditorShortcuts'
 import { usePreview } from '../src/composables/editor/usePreview'
 import { persistProjectsToStorage, useProjects } from '../src/composables/editor/useProjects'
 import { point } from '../src/graphics/measurementPoint'
 import { diagramTemplates } from '../src/templates'
 import type { ProjectRecord } from '../src/types'
 import { parseDiagramFile, projectSnapshot, withoutConnections } from '../src/utils/diagramFile'
-import { dragStart, duplicatePens } from '../src/utils/meta2d/drag'
+import {
+  clearClipboardPens,
+  copyPensToClipboard,
+  cutPensToClipboard,
+  dragStart,
+  duplicatePens,
+  hasClipboardPens,
+  pastePensFromClipboard,
+} from '../src/utils/meta2d/drag'
 
 vi.mock('../src/utils/arco', () => ({ Message: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
@@ -291,6 +300,78 @@ it('duplicatePens 原地创建偏移副本并清理外部悬空连接', () => {
     expect(copied[0].connectedLines).toEqual([])
     expect(copied[1].parentId).toBe(copied[0].id)
     expect(active).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('内存剪贴板支持复制递增粘贴、跨缩放粘贴和剪切回原位', () => {
+  vi.stubGlobal('HTMLImageElement', class {})
+  vi.stubGlobal('HTMLMediaElement', class {})
+  const addPens = vi.fn()
+  const del = vi.fn()
+  const active = vi.fn()
+  const render = vi.fn()
+  const root = { id: 'p1', name: 'rectangle', x: 100, y: 120, width: 80, height: 60 }
+  const storeData = { scale: 1, origin: { x: 0, y: 0 }, locked: 0 }
+  vi.stubGlobal('meta2d', {
+    store: { data: storeData, pens: { p1: root } },
+    addPens,
+    delete: del,
+    findOne: (id: string) => ({ id }),
+    active,
+    render,
+  })
+  try {
+    clearClipboardPens()
+    expect(hasClipboardPens()).toBe(false)
+    expect(copyPensToClipboard([root as unknown as Meta2dData['pens'][number]])).toBe(true)
+    expect(hasClipboardPens()).toBe(true)
+
+    expect(pastePensFromClipboard()).toBe(true)
+    expect(addPens.mock.calls[0][0][0]).toMatchObject({ x: 124, y: 144, width: 80, height: 60 })
+
+    // 缩放到 2 倍后第二次粘贴：位置与尺寸按新比例换算并继续偏移
+    storeData.scale = 2
+    expect(pastePensFromClipboard()).toBe(true)
+    expect(addPens.mock.calls[1][0][0]).toMatchObject({ x: 296, y: 336, width: 160, height: 120 })
+    expect(addPens.mock.calls[1][0][0].id).not.toBe(addPens.mock.calls[0][0][0].id)
+
+    // 剪切后首次粘贴落回原位
+    storeData.scale = 1
+    expect(cutPensToClipboard([root as unknown as Meta2dData['pens'][number]])).toBe(true)
+    expect(del).toHaveBeenCalledOnce()
+    expect(pastePensFromClipboard()).toBe(true)
+    expect(addPens.mock.calls[2][0][0]).toMatchObject({ x: 100, y: 120 })
+  } finally {
+    clearClipboardPens()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('hasVisibleModal 忽略隐藏的 Arco 弹窗容器，仅识别真实可见弹窗', () => {
+  const hiddenContainer = { style: { display: 'none' } }
+  const visibleContainer = { style: { display: '' } }
+  const hiddenModal = {
+    style: { display: 'none' },
+    closest: () => hiddenContainer,
+    getClientRects: () => [],
+  }
+  const hiddenByContainer = {
+    style: { display: '' },
+    closest: () => hiddenContainer,
+    getClientRects: () => [],
+  }
+  const visibleModal = {
+    style: { display: '' },
+    closest: () => visibleContainer,
+    getClientRects: () => [{ width: 400, height: 300 }],
+  }
+  vi.stubGlobal('document', { querySelectorAll: () => [hiddenModal, hiddenByContainer] })
+  try {
+    expect(hasVisibleModal()).toBe(false)
+    vi.stubGlobal('document', { querySelectorAll: () => [hiddenModal, visibleModal] })
+    expect(hasVisibleModal()).toBe(true)
   } finally {
     vi.unstubAllGlobals()
   }

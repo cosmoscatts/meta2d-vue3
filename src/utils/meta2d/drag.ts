@@ -64,11 +64,8 @@ function cloneWithFreshIds(rawData: Partial<ExtendedPen>[]): ExtendedPen[] {
   return cloned
 }
 
-/**
- * 原地创建选中图元的副本（带偏移量并立即选中，不依赖浏览器剪贴板权限）
- */
-export function duplicatePens(pens: Pen[]) {
-  if (typeof meta2d === 'undefined' || !meta2d || !pens.length) return
+function collectPenTree(pens: Pen[]): Pen[] {
+  if (typeof meta2d === 'undefined' || !meta2d || !pens.length) return []
   const seen = new Set<string>()
   const raw: Pen[] = []
   function collect(pen?: Pen) {
@@ -81,7 +78,95 @@ export function duplicatePens(pens: Pen[]) {
     }
   }
   pens.forEach(collect)
-  if (!raw.length) return
+  return raw
+}
+
+interface ClipboardSnapshot {
+  pens: Partial<ExtendedPen>[]
+  scale: number
+  origin: { x: number; y: number }
+  pasteCount: number
+}
+
+let clipboardSnapshot: ClipboardSnapshot | null = null
+
+export function hasClipboardPens(): boolean {
+  return Boolean(clipboardSnapshot?.pens.length)
+}
+
+export function clearClipboardPens() {
+  clipboardSnapshot = null
+}
+
+/**
+ * 复制选中图元到编辑器内存剪贴板（不挑焦点位置、不依赖系统剪贴板权限，支持跨图纸粘贴）
+ */
+export function copyPensToClipboard(pens: Pen[]): boolean {
+  const raw = collectPenTree(pens)
+  if (!raw.length) return false
+  const data = meta2d.store.data
+  clipboardSnapshot = {
+    pens: cloneWithFreshIds(raw as Partial<ExtendedPen>[]),
+    scale: data.scale || 1,
+    origin: { x: data.origin?.x || 0, y: data.origin?.y || 0 },
+    pasteCount: 0,
+  }
+  return true
+}
+
+/**
+ * 剪切选中图元：先复制到内存剪贴板，再删除当前画布中的对应图元
+ */
+export function cutPensToClipboard(pens: Pen[]): boolean {
+  if (typeof meta2d === 'undefined' || !meta2d || meta2d.store.data.locked || !pens.length) return false
+  if (!copyPensToClipboard(pens)) return false
+  // 剪切后首次粘贴默认落回原位，后续连续粘贴再递增偏移
+  if (clipboardSnapshot) clipboardSnapshot.pasteCount = -1
+  meta2d.delete(pens)
+  return true
+}
+
+/**
+ * 从编辑器内存剪贴板粘贴图元（支持缩放换算、连续递增偏移与一次撤销）
+ */
+export function pastePensFromClipboard(): boolean {
+  if (typeof meta2d === 'undefined' || !meta2d || meta2d.store.data.locked || !clipboardSnapshot?.pens.length) {
+    return false
+  }
+  clipboardSnapshot.pasteCount += 1
+  const freshPens = cloneWithFreshIds(clipboardSnapshot.pens)
+  const data = meta2d.store.data
+  const curScale = data.scale || 1
+  const curOrigin = { x: data.origin?.x || 0, y: data.origin?.y || 0 }
+  const ratio = curScale / (clipboardSnapshot.scale || 1)
+  const delta = Math.round(24 * curScale * clipboardSnapshot.pasteCount)
+
+  const roots = freshPens.filter(pen => !pen.parentId)
+  for (const pen of roots) {
+    const worldX = ((pen.x || 0) - clipboardSnapshot.origin.x) / (clipboardSnapshot.scale || 1)
+    const worldY = ((pen.y || 0) - clipboardSnapshot.origin.y) / (clipboardSnapshot.scale || 1)
+    pen.x = worldX * curScale + curOrigin.x + delta
+    pen.y = worldY * curScale + curOrigin.y + delta
+    if (typeof pen.width === 'number') pen.width *= ratio
+    if (typeof pen.height === 'number') pen.height *= ratio
+  }
+
+  meta2d.addPens(freshPens as Pen[], true)
+  const inserted = roots.map(pen => pen.id && meta2d.findOne(pen.id)).filter((p): p is Pen => Boolean(p))
+  if (inserted.length) {
+    meta2d.active(inserted, true)
+    meta2d.render()
+  }
+  return true
+}
+
+/**
+ * 原地创建选中图元的副本（带偏移量并立即选中，不覆盖用户的复制剪贴板）
+ */
+export function duplicatePens(pens: Pen[]): boolean {
+  if (typeof meta2d === 'undefined' || !meta2d || meta2d.store.data.locked || !pens.length) return false
+  const raw = collectPenTree(pens)
+  if (!raw.length) return false
 
   const freshPens = cloneWithFreshIds(raw as Partial<ExtendedPen>[])
   const scale = meta2d.store.data.scale || 1
@@ -98,6 +183,7 @@ export function duplicatePens(pens: Pen[]) {
     meta2d.active(inserted, true)
     meta2d.render()
   }
+  return true
 }
 
 /**
