@@ -47,11 +47,15 @@ function buildPointGroup(opts: {
   pens[0].height = 98
   pens[0].alertConfig = opts.alertConfig
 
-  // 外框卡片：自适应亮/暗色柔和底色
+  // 外框卡片与分割线：自适应亮/暗色柔和底色与边框
+  const border = getPointBorder()
   pens[1].background = isDark.value ? opts.darkBg : opts.lightBg
-  pens[1].color = getPointBorder()
+  pens[1].color = border
   pens[1].globalAlpha = 0.92
   pens[1].borderRadius = 0.08
+  pens[6].color = border
+  pens[6].activeColor = border
+  pens[6].hoverColor = border
 
   // 文本子图元统一高对比度
   pens[2].fontWeight = 'bold'

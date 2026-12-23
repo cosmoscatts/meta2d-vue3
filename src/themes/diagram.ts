@@ -20,9 +20,16 @@ const LIGHT_PEN_COLORS = new Set([
 
 const DARK_PEN_COLORS = new Set([
   DEFAULT_PEN_COLOR.DARK.toLowerCase(),
+  '#e5e7eb',
   '#f6f6f6',
   '#f3f3f3',
   '#ffffff',
+])
+
+const POINT_BORDER_COLORS = new Set([
+  '#3b4e6b',
+  '#64748b',
+  '#a9b7ca',
 ])
 
 const LEGACY_BG_COLORS = new Set([
@@ -71,10 +78,25 @@ export function diagramTheme(data: Partial<ExtendedMeta2dData>, dark: boolean) {
     if (point && pen.__normalTextColor && isDefault(pen.__normalTextColor)) patch.__normalTextColor = foreground
     const fill = mapCardBackground(pen.background, dark)
     if (fill) patch.background = fill
-    const needsStroke = pen.color != null || (pen.name !== 'image' && pen.name !== 'text' && pen.lineWidth !== 0)
-    if (needsStroke && isDefault(pen.color) && pen.color !== foreground) patch.color = foreground
-    if (point && (pen.name === 'rectangle' || pen.name === 'line') && ['#64748b', '#a9b7ca'].includes(pen.color?.toLowerCase() || '')) {
-      patch.color = dark ? '#64748B' : '#A9B7CA'
+    if (point && (pen.name === 'rectangle' || pen.name === 'line')) {
+      const lowerColor = pen.color?.toLowerCase() || ''
+      if (isDefault(pen.color) || POINT_BORDER_COLORS.has(lowerColor)) {
+        const border = dark ? '#3B4E6B' : '#A9B7CA'
+        if (pen.color !== border) patch.color = border
+        if (pen.name === 'line') {
+          if (pen.activeColor !== border) patch.activeColor = border
+          if (pen.hoverColor !== border) patch.hoverColor = border
+        }
+      }
+    } else if (point && pen.name === 'circle') {
+      if (isDefault(pen.color) && pen.background) {
+        if (pen.color !== pen.background) patch.color = pen.background
+        if (pen.activeColor !== pen.background) patch.activeColor = pen.background
+        if (pen.hoverColor !== pen.background) patch.hoverColor = pen.background
+      }
+    } else {
+      const needsStroke = pen.color != null || (pen.name !== 'image' && pen.name !== 'text' && pen.lineWidth !== 0)
+      if (needsStroke && isDefault(pen.color) && pen.color !== foreground) patch.color = foreground
     }
     const needsText = pen.textColor != null || Boolean(pen.text)
     if (needsText && (!pen.background || fill || LEGACY_BG_COLORS.has(pen.background.toLowerCase())) && isDefault(pen.textColor) && pen.textColor !== foreground) {

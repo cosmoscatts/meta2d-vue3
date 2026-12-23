@@ -297,10 +297,14 @@ function autoGeneratePoints() {
     }
 
     // 统一亮/暗色主题卡片外观与正圆指示灯
+    const border = getPointBorder()
     pointObj[1].background = isDark.value ? meta.darkBg : meta.lightBg
-    pointObj[1].color = getPointBorder()
+    pointObj[1].color = border
     pointObj[1].globalAlpha = 0.92
     pointObj[1].borderRadius = 0.08
+    pointObj[6].color = border
+    pointObj[6].activeColor = border
+    pointObj[6].hoverColor = border
     pointObj[2].fontWeight = 'bold'
     pointObj[2].textColor = textColor
     pointObj[3].textColor = textColor

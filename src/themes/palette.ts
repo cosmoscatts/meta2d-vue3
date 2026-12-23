@@ -4,7 +4,7 @@ import { DEFAULT_BACKGROUND_COLOR, DEFAULT_GRID_COLOR, DEFAULT_PEN_COLOR, DEFAUL
 const { isDark } = useTheme()
 
 export const getDotColor = () => isDark.value ? '#29364C' : '#D1D9E5'
-export const getPointBorder = () => isDark.value ? '#64748B' : '#A9B7CA'
+export const getPointBorder = () => isDark.value ? '#3B4E6B' : '#A9B7CA'
 
 export const getDefaultGridColor = () => isDark.value ? DEFAULT_GRID_COLOR.DARK : DEFAULT_GRID_COLOR.LIGHT
 export const getDefaultRuleColor = () => isDark.value ? DEFAULT_RULE_COLOR.DARK : DEFAULT_RULE_COLOR.LIGHT

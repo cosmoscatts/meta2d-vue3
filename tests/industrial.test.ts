@@ -81,6 +81,11 @@ describe('图纸背景跟随策略', () => {
     expect(theme.background).toBe('#0B1120')
     expect(theme.penColors({ background: '#E8F3FF', textColor: '#1E293B' })).toMatchObject({ background: '#17253B', textColor: '#F1F5F9' })
     expect(theme.penColors({ name: 'image', image: 'data:image/svg+xml,x' })).toEqual({})
+    const pointParent = { name: 'point-combine-abc' }
+    expect(theme.penColors({ name: 'rectangle', color: '#F1F5F9', background: '#E8F3FF' }, pointParent)).toMatchObject({ color: '#3B4E6B', background: '#17253B' })
+    expect(theme.penColors({ name: 'line', color: '#1E293B' }, pointParent)).toMatchObject({ color: '#3B4E6B', activeColor: '#3B4E6B', hoverColor: '#3B4E6B' })
+    expect(theme.penColors({ name: 'circle', background: '#00B42A', color: '#F1F5F9' }, pointParent)).toMatchObject({ color: '#00B42A', activeColor: '#00B42A', hoverColor: '#00B42A' })
+    expect(theme.penColors({ name: 'rectangle', color: '#722ED1' }, pointParent)).toEqual({})
     expect(diagramTheme({}, false).background).toBe('#F6F8FC')
   })
 
