@@ -17,7 +17,7 @@ export function useScale() {
       disableScale.value = true
       return
     }
-    disableScale.value = meta2d.getOptions()?.disableScale || false
+    disableScale.value = meta2d.store.data.disableScale ?? false
   }
 
   function syncScale(instance: Meta2d = meta2d) {
@@ -25,7 +25,7 @@ export function useScale() {
       return
     }
     scaleSubscriber(instance.store.data.scale ?? 1)
-    disableScale.value = instance.getOptions()?.disableScale || false
+    disableScale.value = instance.store.data.disableScale ?? false
   }
 
   function bindScaleListener(instance: Meta2d = meta2d) {

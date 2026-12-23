@@ -10,7 +10,6 @@ defineOptions({ name: 'CanvasView' })
 const el = useTemplateRef<HTMLElement>('el')
 const { width, height } = useElementSize(el)
 
-const { snapshotDisableScale } = usePreview()
 const { bindEditorStatusListeners } = useEditorState()
 const { initWorkspace } = useProjects()
 const { bindScaleListener } = useScale()
@@ -97,7 +96,7 @@ function onPanMouseUp() {
 const cleanups: (() => void)[] = []
 
 onMounted(() => {
-  const instance = new Meta2d('meta2d', { ...getDefaultOptions(), disableScale: snapshotDisableScale.value })
+  const instance = new Meta2d('meta2d', getDefaultOptions())
   cleanups.push(installDotGrid(instance))
   registerMeta2dPlugins()
   bindSocketHandler(instance)

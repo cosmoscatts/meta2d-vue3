@@ -6,6 +6,7 @@
 // biome-ignore lint: disable
 export {}
 declare global {
+  const ARROW_LABELS: typeof import('./composables/editor/useArrow')['ARROW_LABELS']
   const DEMO_DEVICES: typeof import('./utils/deviceCatalog')['DEMO_DEVICES']
   const EffectScope: typeof import('vue')['EffectScope']
   const Message: typeof import('./utils/arco')['Message']
@@ -381,6 +382,7 @@ import { UnwrapRef } from 'vue'
 declare module 'vue' {
   interface GlobalComponents {}
   interface ComponentCustomProperties {
+    readonly ARROW_LABELS: UnwrapRef<typeof import('./composables/editor/useArrow')['ARROW_LABELS']>
     readonly DEMO_DEVICES: UnwrapRef<typeof import('./utils/deviceCatalog')['DEMO_DEVICES']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
     readonly Message: UnwrapRef<typeof import('./utils/arco')['Message']>

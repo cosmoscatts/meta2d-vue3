@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import type { Pen } from '@meta2d/core'
 
+import { ARROW_LABELS } from '~/composables/editor/useArrow'
 import type { ExtendedPen } from '~/types'
 
 defineOptions({ name: 'PropsLine' })
@@ -13,13 +14,7 @@ const animateLineDash = [undefined, [5, 5], undefined] // 虚线段，lineAnimat
 
 const arrowOptions = [
   { label: '无 / None', value: '' },
-  { label: '实心三角', value: 'triangleSolid' },
-  { label: '空心三角', value: 'triangle' },
-  { label: '实心菱形', value: 'diamondSolid' },
-  { label: '空心菱形', value: 'diamond' },
-  { label: '实心圆', value: 'circleSolid' },
-  { label: '空心圆', value: 'circle' },
-  { label: '单线箭头', value: 'line' },
+  ...Object.entries(ARROW_LABELS).map(([value, label]) => ({ value, label })),
 ]
 
 interface LineForm {

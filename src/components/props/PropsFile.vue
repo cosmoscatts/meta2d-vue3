@@ -40,11 +40,11 @@ function setForm() {
     return
   }
   const options = meta2d.getOptions()
-  form.disableScale = options.disableScale
   form.hoverColor = options.hoverColor
   form.activeColor = options.activeColor
 
   const data = meta2d.store.data as ExtendedMeta2dData
+  form.disableScale = data.disableScale ?? false
   form.gridStyle = data.gridStyle || 'lines'
   let gridColor = data.gridColor
   // 初次加载时覆盖默认颜色
@@ -145,8 +145,8 @@ function onChangeOptions() {
   const data = meta2d.store.data as ExtendedMeta2dData
   data.editorActiveColor = activeColor?.toLowerCase() === getDefaultActiveColor().toLowerCase() ? undefined : activeColor
   data.editorHoverColor = hoverColor?.toLowerCase() === getDefaultHoverColor().toLowerCase() ? undefined : hoverColor
+  data.disableScale = disableScale
   meta2d.setOptions({
-    disableScale,
     activeColor,
     hoverColor,
   })

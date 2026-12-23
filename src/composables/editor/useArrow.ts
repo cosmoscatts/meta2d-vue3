@@ -8,22 +8,22 @@ export interface ArrowOption {
   value: string
 }
 
-const ARROW_TYPES = [
-  'triangle',
-  'diamond',
-  'circle',
-  'lineDown',
-  'lineUp',
-  'triangleSolid',
-  'diamondSolid',
-  'circleSolid',
-  'line',
-] as const
+export const ARROW_LABELS: Record<string, string> = {
+  triangle: '空心三角',
+  diamond: '空心菱形',
+  circle: '空心圆',
+  lineDown: '下斜线箭头',
+  lineUp: '上斜线箭头',
+  triangleSolid: '实心三角',
+  diamondSolid: '实心菱形',
+  circleSolid: '实心圆',
+  line: '单线箭头',
+}
 
 function createArrowOptions(direction: 'from' | 'to'): ArrowOption[] {
   return [
     { icon: '#l-line', value: '' },
-    ...ARROW_TYPES.map(value => ({
+    ...Object.keys(ARROW_LABELS).map(value => ({
       icon: `#l-${direction}-${value}`,
       value,
     })),
@@ -57,6 +57,8 @@ function applyArrowToActiveLines(field: 'fromArrow' | 'toArrow', value: string) 
 }
 
 export function useArrow(field: 'fromArrow' | 'toArrow') {
+  const { t, graphicLabel } = useI18n()
+  const arrowLabel = (value: string) => value ? graphicLabel(ARROW_LABELS[value]) : t('toolbar.noArrow')
   const currentArrow = ref('')
   function sync() {
     if (!meta2d) return
@@ -75,5 +77,5 @@ export function useArrow(field: 'fromArrow' | 'toArrow') {
     applyArrowToActiveLines(field, value)
   }
 
-  return { currentArrow, arrows, changeArrow }
+  return { currentArrow, arrows, changeArrow, arrowLabel }
 }

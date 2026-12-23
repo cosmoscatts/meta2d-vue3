@@ -4,6 +4,7 @@ import { normalizeActivePens } from '~/composables/editor/useSelection'
 import {
   copyPensToClipboard,
   cutPensToClipboard,
+  dragStart,
   duplicatePens,
   hasClipboardPens,
   pastePensFromClipboard,
@@ -83,9 +84,47 @@ export function useEditorShortcuts() {
       : []
   }
 
+  function modalOpen() {
+    return previewVisible.value || shortcutModalVisible.value || projectModalVisible.value
+      || templateModalVisible.value || leavePrompt.value || hasVisibleModal()
+  }
+
+  function onCopyOrCut(e: ClipboardEvent) {
+    if (isEditableTarget(e.target) || modalOpen() || hasNativeTextSelection()) return
+    const active = getActivePens()
+    if (!active.length) return
+    const copied = e.type === 'cut' ? cutPensToClipboard(active) : copyPensToClipboard(active)
+    if (!copied) return
+    e.preventDefault()
+    e.stopPropagation()
+    // 系统剪贴板只写可读名称，覆盖之前的截图。完整图元留在编辑器内存。
+    e.clipboardData?.setData('text/plain', active.map(pen => pen.text || pen.name || 'Meta2d').join('\n'))
+  }
+
+  // 到 paste 事件才能区分系统截图和图元粘贴，不在 keydown 阶段截断。
+  async function onPaste(e: ClipboardEvent) {
+    if (isEditableTarget(e.target) || modalOpen() || typeof meta2d === 'undefined' || !meta2d) return
+    const data = meta2d.store.data
+    if (data.locked) return
+    const file = Array.from(e.clipboardData?.files ?? []).find(item => item.type.startsWith('image/'))
+    if (!file && !hasClipboardPens()) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (!file) {
+      pastePensFromClipboard()
+      return
+    }
+    const image = await readImage(file)
+    if (!image || meta2d.store.data !== data || data.locked || modalOpen()) return
+    const width = 240
+    dragStart(e, {
+      name: file.name,
+      data: { name: 'image', image: image.src, imageRatio: true, width, height: width * image.naturalHeight / image.naturalWidth },
+    })
+  }
+
   function onKeyDown(e: KeyboardEvent) {
-    const modalOpen = previewVisible.value || shortcutModalVisible.value || projectModalVisible.value || templateModalVisible.value || leavePrompt.value
-    if (modalOpen || hasVisibleModal()) {
+    if (modalOpen()) {
       if (e.key !== 'Escape' && e.key !== 'Tab' && !isEditableTarget(e.target) && (e.target === document.body || !((e.target as HTMLElement)?.closest?.('.arco-modal')))) {
         e.stopPropagation()
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') e.preventDefault()
@@ -133,38 +172,6 @@ export function useEditorShortcuts() {
         meta2d.redo()
       } else {
         meta2d.undo()
-      }
-      return
-    }
-
-    // ⌘/Ctrl + C 复制选中图元（若用户框选了页面文字则放行原生复制）
-    if (mod && key === 'c' && !e.shiftKey && !e.altKey) {
-      const active = getActivePens()
-      if (hasMeta2d && active.length && !hasNativeTextSelection()) {
-        e.preventDefault()
-        e.stopPropagation()
-        copyPensToClipboard(active)
-      }
-      return
-    }
-
-    // ⌘/Ctrl + X 剪切选中图元
-    if (mod && key === 'x' && !e.shiftKey && !e.altKey) {
-      const active = getActivePens()
-      if (hasMeta2d && !canvasLocked && active.length && !hasNativeTextSelection()) {
-        e.preventDefault()
-        e.stopPropagation()
-        cutPensToClipboard(active)
-      }
-      return
-    }
-
-    // ⌘/Ctrl + V 粘贴（内存剪贴板有内容时直接粘贴；为空则放行原生事件以支持粘贴截图）
-    if (mod && key === 'v' && !e.shiftKey && !e.altKey) {
-      if (hasMeta2d && !canvasLocked && hasClipboardPens()) {
-        e.preventDefault()
-        e.stopPropagation()
-        pastePensFromClipboard()
       }
       return
     }
@@ -274,11 +281,17 @@ export function useEditorShortcuts() {
 
   onMounted(() => {
     window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('copy', onCopyOrCut, true)
+    window.addEventListener('cut', onCopyOrCut, true)
+    window.addEventListener('paste', onPaste, true)
     window.addEventListener('beforeunload', onBeforeUnload)
   })
 
   onUnmounted(() => {
     window.removeEventListener('keydown', onKeyDown, true)
+    window.removeEventListener('copy', onCopyOrCut, true)
+    window.removeEventListener('cut', onCopyOrCut, true)
+    window.removeEventListener('paste', onPaste, true)
     window.removeEventListener('beforeunload', onBeforeUnload)
   })
 }

@@ -87,6 +87,41 @@ describe('parseTelemetryNumber & evaluatePointAlert', () => {
 })
 
 describe('setPointData & bindSocketHandler', () => {
+  it('复制测点后可独立改绑，共用数据源时分别计算精度、告警和恢复状态', () => {
+    const pens: MockPenMap = {}
+    for (const id of ['A', 'B']) {
+      const children = ['box', 'name', 'label', 'value', 'time', 'line', 'dot'].map(key => id + key)
+      pens[id] = {
+        id,
+        children,
+        dataId: 'shared',
+        sourceKey: id,
+        tags: ['hasPointId'],
+        precision: id === 'A' ? 1 : 2,
+        alertConfig: { enabled: true, max: id === 'A' ? 80 : 50 },
+      }
+      pens[id + 'value'] = { id: id + 'value', tags: ['shared__value'] }
+      pens[id + 'time'] = { id: id + 'time', tags: ['shared__time'] }
+      pens[id + 'dot'] = { id: id + 'dot' }
+    }
+    const instance = createMockMeta2d(pens)
+    const alerts = getActiveAlerts(instance)
+    const send = (id: string, value: number) => dispatchTelemetryPayload({ id, value, time: id }, instance)
+    send('A', 20)
+    send('B', 60)
+    expect([pens.Avalue.text, pens.Bvalue.text]).toEqual(['20.0', '60.00'])
+    expect([pens.Atime.text, pens.Btime.text]).toEqual(['A', 'B'])
+    expect(alerts.value.map(a => a.penId)).toEqual(['B'])
+    expect(pens.Bdot.background).toBe('#F53F3F')
+
+    pens.B.sourceKey = 'A'
+    send('A', 90)
+    expect(alerts.value).toHaveLength(2)
+    send('A', 60)
+    expect(alerts.value.map(a => a.penId)).toEqual(['B'])
+    expect([pens.Adot.background, pens.Bdot.background]).toEqual(['#00B42A', '#F53F3F'])
+  })
+
   it('updates value/time pens and triggers/clears threshold alerts', () => {
     const pens: MockPenMap = {
       parent: {

@@ -84,6 +84,8 @@ export const GRAPHIC_LABELS: Record<string, string> = {
   '实心圆': 'Filled circle',
   '空心圆': 'Open circle',
   '单线箭头': 'Arrow',
+  '下斜线箭头': 'Lower half arrow',
+  '上斜线箭头': 'Upper half arrow',
   '曲线': 'Curve',
   '线段': 'Polyline',
   '折线': 'Polyline',

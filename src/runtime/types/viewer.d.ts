@@ -2,6 +2,7 @@ import type { DefineComponent } from 'vue'
 
 export interface ViewerAlert {
   id: string
+  penId?: string
   label: string
   value: number | null
   precision?: number

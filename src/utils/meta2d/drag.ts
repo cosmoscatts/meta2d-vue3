@@ -191,7 +191,7 @@ export function duplicatePens(pens: Pen[]): boolean {
  * - 拖拽（DragEvent）：通过 DataTransfer 拖放到画布任意位置
  * - 单击（MouseEvent）：直接在画布可视区中心智能落位（带级联微偏移防重叠）并自动选中
  */
-export function dragStart(e: DragEvent | MouseEvent, elem: GraphicItem) {
+export function dragStart(e: DragEvent | MouseEvent | ClipboardEvent, elem: GraphicItem) {
   if (!elem || !elem.data) {
     return
   }

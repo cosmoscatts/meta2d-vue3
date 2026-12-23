@@ -332,7 +332,7 @@ onBeforeUnmount(destroyInstance)
         >
           <div
             v-for="alert in activeAlerts"
-            :key="alert.id"
+            :key="alert.penId ?? alert.id"
             px-3
             py-2
             rounded-lg

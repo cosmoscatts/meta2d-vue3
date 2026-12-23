@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'ToolbarToArrow' })
 
-const { currentArrow, arrows, changeArrow } = useArrow('toArrow')
+const { currentArrow, arrows, changeArrow, arrowLabel } = useArrow('toArrow')
 
 const { t } = useI18n()
 </script>
@@ -15,8 +15,8 @@ const { t } = useI18n()
         :key="item.value"
         type="button"
         class="toolbar-btn"
-        :aria-label="item.value || t('toolbar.noArrow')"
-        :title="item.value || t('toolbar.noArrow')"
+        :aria-label="arrowLabel(item.value)"
+        :title="arrowLabel(item.value)"
         :aria-pressed="currentArrow === item.value"
         @click="changeArrow(item.value)"
       >

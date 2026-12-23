@@ -263,6 +263,10 @@ function updateBinding() {
   if (!children || children.length !== 7) return
   form.sourceKey = form.sourceKey.trim()
   const dataId = form.dataId || (form.sourceKey ? 'custom-' + form.id : '')
+  const point = meta2d.store.pens[form.id] as ExtendedPen
+  if ((point.sourceKey || point.dataId) !== (form.sourceKey || dataId)) {
+    clearThresholdAlert(meta2d, point, true)
+  }
   const tags = dataId ? [form.equipId, form.pointId, 'hasPointId'] : [form.equipId]
   const patch = { id: form.id, tags, dataId, sourceKey: form.sourceKey, unit: form.unit, precision: form.precision }
   form.dataId = dataId
