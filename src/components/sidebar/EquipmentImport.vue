@@ -11,9 +11,16 @@ const raw = ref('')
 const fileInput = useTemplateRef('fileInput')
 const sample = JSON.stringify([{ id: 'P101', name: '提升泵', points: [
   { id: 'P101.T', name: '轴承温度', signal: 'T', unit: '℃', precision: 1 },
+  { id: 'P101.P', name: '出口压力', signal: 'P', unit: 'MPa', precision: 2 },
+  { id: 'P101.F', name: '出口流量', signal: 'F', unit: 'm³/h', precision: 1 },
 ] }], null, 2)
 
-const csvSample = [CSV_HEADER, 'P101,提升泵,P101.T,轴承温度,T,℃,1', 'P101,提升泵,P101.V,振动速度,V,mm/s,2'].join('\n')
+const csvSample = [
+  CSV_HEADER,
+  'P101,提升泵,P101.T,轴承温度,T,℃,1',
+  'P101,提升泵,P101.P,出口压力,P,MPa,2',
+  'P101,提升泵,P101.F,出口流量,F,m³/h,1',
+].join('\n')
 const preview = computed(() => {
   if (!raw.value.trim()) return
   try {

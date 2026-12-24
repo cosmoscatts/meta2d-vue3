@@ -1,16 +1,13 @@
 import { DEFAULT_BACKGROUND_COLOR, DEFAULT_PEN_COLOR } from '~/constants/defaults'
+import { SIGNAL_CARD_FILL_PAIRS } from '~/constants/signals'
 import { isPointCard } from '~/runtime/identity'
 import { industrialColor, industrialPenColors } from '~/themes/industrial'
 import type { ExtendedMeta2dData, ExtendedPen } from '~/types'
 
-// 亮/暗模式卡片配色成对映射，保证测点与模板卡片在暗色画布上同样具有高对比度
+// 亮/暗模式卡片配色成对映射，所有内置信号自动从 SIGNAL_REGISTRY 派生
 const CARD_FILL_PAIRS: [string, string][] = [
   ['#F8FAFC', '#162032'],
-  ['#E8F3FF', '#17253B'],
-  ['#FFF7E8', '#2C2214'],
-  ['#F5E8FF', '#271A38'],
-  ['#E8FFEA', '#132A1C'],
-  ['#FFECE8', '#2F191A'],
+  ...SIGNAL_CARD_FILL_PAIRS,
 ]
 
 const LIGHT_PEN_COLORS = new Set([

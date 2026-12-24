@@ -1,5 +1,8 @@
+import { SIGNAL_GRAPHIC_LABELS } from '~/constants/signals'
+
 // 仅翻译内置库的名称和新插入的占位文字，不转换用户图纸内容。
 export const GRAPHIC_LABELS: Record<string, string> = {
+  ...SIGNAL_GRAPHIC_LABELS,
   '变压器': 'Transformer',
   '断路器': 'Circuit breaker',
   '配电柜': 'Switchboard',
@@ -77,10 +80,6 @@ export const GRAPHIC_LABELS: Record<string, string> = {
   '流程图': 'Flowcharts',
   '脑图': 'Mind maps',
   '监测信号': 'Signals',
-  '加速度': 'Acceleration',
-  '速度': 'Velocity',
-  '位移': 'Displacement',
-  '温度': 'Temperature',
   '储液罐': 'Tank',
   '离心泵': 'Centrifugal pump',
   '电动阀': 'Electric valve',
@@ -110,8 +109,4 @@ export const GRAPHIC_LABELS: Record<string, string> = {
   '时间': 'Time',
   '实时在线': 'Online',
   '无 / None': 'None',
-  '测点值（m/s²）': 'Value (m/s²)',
-  '测点值（m/s）': 'Value (m/s)',
-  '测点值（m）': 'Value (m)',
-  '测点值（℃）': 'Value (℃)',
 }

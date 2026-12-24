@@ -21,7 +21,8 @@ describe('设备清单', () => {
     [{ ...device, id: 'equip-mock-1' }],
     [{ ...device, points: [{ ...point, id: '__proto__' }] }],
     [{ ...device, points: [{ ...point, precision: 7 }] }],
-    [{ ...device, points: [{ ...point, signal: 'x' }] }],
+    [{ ...device, points: [{ ...point, signal: 'x'.repeat(20) }] }],
+    [{ ...device, points: [{ ...point, signal: 'a\nb' }] }],
   ])('拒绝重复、保留编号和错误字段', (...devices) => {
     expect(() => parseCatalog(JSON.stringify(devices))).toThrow()
   })
@@ -173,4 +174,27 @@ it('一框多测点卡片（按设备 / 按测点）支持白名单校验、亮�
     dataId: 'P202.T-T',
     tags: ['P202', 'P202.T', 'hasPointId', 'P202.T-T__value'],
   })
+})
+
+it('单一信号注册表支持 10 种工业信号与点表自定义信号透传', async () => {
+  const { SIGNAL_REGISTRY, SIGNAL_UNIT_MAP, extractSignalKeyFromDataId, findSignalKeyByLabel } = await import('../src/constants/signals')
+  expect(SIGNAL_REGISTRY).toHaveLength(10)
+  expect(SIGNAL_UNIT_MAP.P).toBe('MPa')
+  expect(SIGNAL_UNIT_MAP.F).toBe('m³/h')
+  expect(SIGNAL_UNIT_MAP.I).toBe('A')
+  expect(extractSignalKeyFromDataId('pt1-P')).toBe('P')
+  expect(extractSignalKeyFromDataId('PUMP_P')).toBe('')
+  expect(findSignalKeyByLabel('压力')).toBe('P')
+  expect(findSignalKeyByLabel('Pressure')).toBe('P')
+
+  const csv = [
+    CSV_HEADER,
+    'P201,循环泵,P201.P,出口压力,p,MPa,2',
+    'P201,循环泵,P201.CL,出水余氯,余氯,mg/L,2',
+  ].join('\n')
+  const devices = parseCatalog(csv)
+  expect(devices[0].points).toEqual([
+    { id: 'P201.P', name: '出口压力', signal: 'P', unit: 'MPa', precision: 2 },
+    { id: 'P201.CL', name: '出水余氯', signal: '余氯', unit: 'mg/L', precision: 2 },
+  ])
 })

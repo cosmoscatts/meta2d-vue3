@@ -380,7 +380,7 @@ declare global {
   export type { SelectionMode, Selections } from './composables/editor/useSelection'
   import('./composables/editor/useSelection')
   // @ts-ignore
-  export type { CatalogRowError, Device } from './utils/deviceCatalog'
+  export type { CatalogRowError, CatalogPoint, Device } from './utils/deviceCatalog'
   import('./utils/deviceCatalog')
   // @ts-ignore
   export type { HostDocument } from './utils/editorHost'

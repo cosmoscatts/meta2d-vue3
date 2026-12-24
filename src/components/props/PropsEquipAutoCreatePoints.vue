@@ -2,9 +2,9 @@
 import type { Pen } from '@meta2d/core'
 import { deepClone, EditType, s8 } from '@meta2d/core'
 
-import { SIGNAL_INFO_MAP } from '~/constants/signals'
+import { SIGNAL_INFO_MAP, SIGNAL_KEYS } from '~/constants/signals'
 import type { PointGroupItem } from '~/graphics/measurementPoint'
-import { computePointGroupSize, createBaseCombinePoint, createPointGroupCard, LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
+import { computePointGroupSize, createBaseCombinePoint, createPointGroupCard, LONG_SIGNAL_LAYOUT, POINT_GROUP_COLORS } from '~/graphics/measurementPoint'
 import { designPen } from '~/runtime/design'
 import { isPointCard, isPointCombine, isPointGroup, resolvePointParts } from '~/runtime/identity'
 import { getDefaultPenColor, getPointBorder } from '~/themes/palette'
@@ -24,18 +24,48 @@ const { equipId, hasSelectedEquip } = defineProps<{
   hasSelectedEquip: boolean
 }>()
 
-const { catalogPoint, createPointOptions, equipOptions } = useDeviceCatalog()
+const { catalog, catalogPoint, createPointOptions, equipOptions } = useDeviceCatalog()
 const { isDark } = useTheme()
 const { t, isZh, graphicLabel } = useI18n()
 const { selections } = useSelection()
 const { refreshCanvasStats } = useEditorState()
 
-const signalMeta: { key: 'A' | 'V' | 'D' | 'T'; label: string; unit: string; lightBg: string; darkBg: string }[] = [
-  { key: 'A', label: '加速度', unit: 'm/s²', lightBg: '#F5E8FF', darkBg: '#271A38' },
-  { key: 'V', label: '速度', unit: 'm/s', lightBg: '#E8F3FF', darkBg: '#17253B' },
-  { key: 'D', label: '位移', unit: 'm', lightBg: '#E8FFEA', darkBg: '#132A1C' },
-  { key: 'T', label: '温度', unit: '℃', lightBg: '#FFF7E8', darkBg: '#2C2214' },
-]
+const SIGNAL_GROUPS = [
+  { id: 'general', labelKey: 'equip.sigGeneral', keys: ['A', 'V', 'D', 'T'] },
+  { id: 'process', labelKey: 'equip.sigProcess', keys: ['T', 'P', 'F', 'L'] },
+  { id: 'power', labelKey: 'equip.sigPower', keys: ['S', 'P', 'I', 'U'] },
+] as const
+
+type SignalGroupId = (typeof SIGNAL_GROUPS)[number]['id']
+
+const activeSignalGroup = ref<SignalGroupId>('general')
+const catalogDevice = computed(() => catalog.find(d => d.id === equipId))
+const visibleSignalKeys = computed<readonly string[]>(() =>
+  SIGNAL_GROUPS.find(g => g.id === activeSignalGroup.value)?.keys ?? SIGNAL_GROUPS[0].keys,
+)
+const visibleSignals = computed(() =>
+  visibleSignalKeys.value.map(key => SIGNAL_INFO_MAP[key]).filter(Boolean),
+)
+
+function resolveSignalDisplay(signalType: string, customUnit?: string) {
+  const builtin = SIGNAL_INFO_MAP[signalType]
+  if (builtin) {
+    return {
+      label: graphicLabel(builtin.nameText),
+      valueText: graphicLabel(builtin.valueText),
+      unit: builtin.unit,
+      lightBg: builtin.lightBg,
+      darkBg: builtin.darkBg,
+    }
+  }
+  return {
+    label: signalType || graphicLabel('测点'),
+    valueText: customUnit ? `-- ${customUnit}` : '--',
+    unit: '',
+    lightBg: POINT_GROUP_COLORS.lightBg,
+    darkBg: POINT_GROUP_COLORS.darkBg,
+  }
+}
 
 // 生成配置：支持「按设备 / 按测点 / 按信号」三种粒度自由选择与一键互转
 const displayMode = ref<PointDisplayMode>('device')
@@ -44,8 +74,6 @@ const layoutMode = ref<PointLayoutMode>('bottom')
 const existingLayout = ref<PointLayoutMode | null>(null)
 const autoConnect = ref(true)
 const autoAlert = ref(true)
-
-const ALL_SIGNAL_KEYS: ('A' | 'V' | 'D' | 'T')[] = ['A', 'V', 'D', 'T']
 
 // 已经创建的测点 { [pointId]: ['A', 'V', ...] }
 const createdPointInfo = ref<Record<string, string[]>>({})
@@ -94,16 +122,20 @@ function isPointScopedGroup(pen: ExtendedPen) {
 }
 
 function isRowAllChecked(pointId: string) {
-  return (signalCheckData.value[pointId]?.length || 0) === ALL_SIGNAL_KEYS.length
+  const selected = signalCheckData.value[pointId] || []
+  return visibleSignalKeys.value.every(key => selected.includes(key))
 }
 
 function isRowIndeterminate(pointId: string) {
-  const len = signalCheckData.value[pointId]?.length || 0
-  return len > 0 && len < ALL_SIGNAL_KEYS.length
+  const selected = signalCheckData.value[pointId] || []
+  const count = visibleSignalKeys.value.filter(key => selected.includes(key)).length
+  return count > 0 && count < visibleSignalKeys.value.length
 }
 
 function toggleRowSignals(pointId: string) {
-  const next = isRowAllChecked(pointId) ? [] : [...ALL_SIGNAL_KEYS]
+  const visibleSet = new Set(visibleSignalKeys.value)
+  const others = (signalCheckData.value[pointId] || []).filter(key => !visibleSet.has(key))
+  const next = isRowAllChecked(pointId) ? others : [...others, ...visibleSignalKeys.value]
   signalCheckData.value = {
     ...signalCheckData.value,
     [pointId]: next,
@@ -111,10 +143,67 @@ function toggleRowSignals(pointId: string) {
 }
 
 function updateRowSignals(pointId: string, values: (string | number | boolean)[]) {
+  const visibleSet = new Set(visibleSignalKeys.value)
+  const others = (signalCheckData.value[pointId] || []).filter(key => !visibleSet.has(key))
+  const nextVisible = values.map(String).filter(key => visibleSet.has(key))
   signalCheckData.value = {
     ...signalCheckData.value,
-    [pointId]: values.map(String),
+    [pointId]: [...others, ...nextVisible],
   }
+}
+
+function groupCheckedCount(keys: readonly string[]) {
+  const keySet = new Set(keys)
+  let total = 0
+  for (const list of Object.values(signalCheckData.value)) {
+    for (const sig of list) {
+      if (keySet.has(sig)) total++
+    }
+  }
+  return total
+}
+
+function isCatalogPointChecked(pointId: string) {
+  return (signalCheckData.value[pointId]?.length || 0) > 0
+}
+
+function toggleCatalogPoint(pointId: string, signal?: string) {
+  const next = isCatalogPointChecked(pointId) ? [] : [signal || 'T']
+  signalCheckData.value = {
+    ...signalCheckData.value,
+    [pointId]: next,
+  }
+}
+
+const catalogCheckedCount = computed(() =>
+  (catalogDevice.value?.points ?? []).filter(p => isCatalogPointChecked(p.id)).length,
+)
+
+const isAllCatalogChecked = computed(() => {
+  const list = catalogDevice.value?.points ?? []
+  return list.length > 0 && catalogCheckedCount.value === list.length
+})
+
+const isCatalogIndeterminate = computed(() => {
+  const list = catalogDevice.value?.points ?? []
+  return catalogCheckedCount.value > 0 && catalogCheckedCount.value < list.length
+})
+
+function toggleAllCatalogPoints() {
+  const list = catalogDevice.value?.points ?? []
+  const selectAll = !isAllCatalogChecked.value
+  const next: Record<string, string[]> = {}
+  for (const pt of list) {
+    next[pt.id] = selectAll ? [pt.signal || 'T'] : []
+  }
+  signalCheckData.value = next
+}
+
+function catalogPointBadge(signal?: string, unit?: string) {
+  const spec = signal ? SIGNAL_INFO_MAP[signal] : undefined
+  const sigText = spec ? graphicLabel(spec.nameText) : (signal || '')
+  const unitText = unit || spec?.unit || ''
+  return [sigText, unitText].filter(Boolean).join(' · ')
 }
 
 const isAllPointsChecked = computed(() => {
@@ -128,14 +217,19 @@ const isAllPointsIndeterminate = computed(() => {
   if (!pointOptions.value.length || isAllPointsChecked.value) {
     return false
   }
-  return pointOptions.value.some(({ value }) => (signalCheckData.value[value]?.length || 0) > 0)
+  return pointOptions.value.some(({ value }) => {
+    const selected = signalCheckData.value[value] || []
+    return visibleSignalKeys.value.some(key => selected.includes(key))
+  })
 })
 
 function toggleAllPoints() {
   const shouldSelectAll = !isAllPointsChecked.value
+  const visibleSet = new Set(visibleSignalKeys.value)
   const nextSignals: Record<string, string[]> = {}
   pointOptions.value.forEach(({ value }) => {
-    nextSignals[value] = shouldSelectAll ? [...ALL_SIGNAL_KEYS] : []
+    const others = (signalCheckData.value[value] || []).filter(key => !visibleSet.has(key))
+    nextSignals[value] = shouldSelectAll ? [...others, ...visibleSignalKeys.value] : others
   })
   signalCheckData.value = nextSignals
 }
@@ -208,6 +302,7 @@ function getAllCreatedPoints() {
     }
     const o = prev[pointId] || []
     const sig = getSignalTypeValue(cur)
+      || (cur.dataId?.startsWith(`${pointId}-`) ? cur.dataId.slice(pointId.length + 1) : '')
     if (sig && !o.includes(sig)) {
       prev[pointId] = [...o, sig]
     }
@@ -266,9 +361,16 @@ function formatSignKeys(obj: Record<string, string[]>) {
   for (const { value: pointId } of pointOptions.value) {
     const list = obj[pointId]
     if (!list?.length) continue
-    for (const sig of ALL_SIGNAL_KEYS) {
+    for (const sig of SIGNAL_KEYS) {
       if (list.includes(sig)) {
         const key = `${pointId}-${sig}`
+        seen.add(key)
+        ordered.push(key)
+      }
+    }
+    for (const sig of list) {
+      const key = `${pointId}-${sig}`
+      if (!seen.has(key)) {
         seen.add(key)
         ordered.push(key)
       }
@@ -316,14 +418,20 @@ const hasChanges = computed(() =>
 
 function selectRecommended() {
   const nextSignals: Record<string, string[]> = {}
+  if (catalogDevice.value) {
+    catalogDevice.value.points.forEach((pt, idx) => {
+      nextSignals[pt.id] = idx < 6 ? [pt.signal || 'T'] : []
+    })
+    signalCheckData.value = nextSignals
+    return
+  }
+  const picks = activeSignalGroup.value === 'process'
+    ? ['T', 'P', 'F']
+    : activeSignalGroup.value === 'power'
+      ? ['S', 'I', 'U']
+      : ['T', 'V', 'A']
   pointOptions.value.slice(0, 3).forEach(({ value }, idx) => {
-    const spec = catalogPoint(equipId, value)
-    if (spec) {
-      nextSignals[value] = [spec.signal || 'T']
-      return
-    }
-    const preset: ('T' | 'V' | 'A')[] = idx === 0 ? ['T'] : idx === 1 ? ['V'] : ['A']
-    nextSignals[value] = preset
+    nextSignals[value] = [picks[idx] || 'T']
   })
   pointOptions.value.slice(3).forEach(({ value }) => {
     nextSignals[value] = []
@@ -436,9 +544,9 @@ function buildGroupItem(
 ): PointGroupItem {
   const { pointId, signalType } = parseKey(key)
   const spec = catalogPoint(equipId, pointId)
-  const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
+  const display = resolveSignalDisplay(signalType, preserved?.unit ?? spec?.unit)
   const matchedSpec = spec && (spec.signal ?? 'T') === signalType ? spec : undefined
-  const unit = preserved?.unit ?? matchedSpec?.unit ?? meta.unit
+  const unit = preserved?.unit ?? matchedSpec?.unit ?? display.unit
   const placeholder = unit ? `-- ${unit}` : '--'
 
   return {
@@ -466,21 +574,20 @@ function buildStandalonePoint(
 ) {
   const { pointId, signalType } = parseKey(key)
   const pointName = (keepLabel && preserved?.label) || pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
-  const signalInfo = SIGNAL_INFO_MAP[signalType] || SIGNAL_INFO_MAP.A
-  const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
+  const spec = catalogPoint(equipId, pointId)
+  const display = resolveSignalDisplay(signalType, preserved?.unit ?? spec?.unit)
   const textColor = getDefaultPenColor()
   const id = s8()
 
   const pointObj = createBaseCombinePoint(
     pointName,
-    graphicLabel(signalInfo.nameText),
-    graphicLabel(signalInfo.valueText),
+    display.label,
+    display.valueText,
     graphicLabel('实时在线'),
     { id, dataId: key, tags: [equipId, pointId, 'hasPointId'] },
   ) as ExtendedPen[]
 
   const root = pointObj[0]
-  const spec = catalogPoint(equipId, pointId)
   if (preserved?.sourceKey !== undefined) {
     root.sourceKey = preserved.sourceKey
     root.unit = preserved.unit
@@ -492,7 +599,7 @@ function buildStandalonePoint(
     root.unit = spec.unit
     root.precision = spec.precision
   }
-  root.layerName = `${pointName} (${signalInfo.nameText})`
+  root.layerName = `${pointName} (${display.label})`
   // addPens(pens, false) 接收缩放后的画布坐标；子图元保持 0..1 相对比例。
   root.x = Math.round(placement.x * scale + origin.x)
   root.y = Math.round(placement.y * scale + origin.y)
@@ -504,7 +611,7 @@ function buildStandalonePoint(
 
   // 统一亮/暗色主题卡片外观与正圆指示灯
   const border = getPointBorder()
-  pointObj[1].background = isDark.value ? meta.darkBg : meta.lightBg
+  pointObj[1].background = isDark.value ? display.darkBg : display.lightBg
   pointObj[1].color = border
   pointObj[1].globalAlpha = 0.92
   pointObj[1].borderRadius = 0.08
@@ -677,8 +784,7 @@ function autoGeneratePoints() {
         const { pointId, signalType } = parseKey(key)
         const spec = catalogPoint(equipId, pointId)
         const pointName = pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
-        const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
-        const signalText = graphicLabel(meta.label)
+        const signalText = resolveSignalDisplay(signalType, spec?.unit).label
         const needsSignalSuffix = !spec || (signalCountByPoint.get(pointId) ?? 0) > 1
         const defaultLabel = needsSignalSuffix ? `${pointName}·${signalText}` : pointName
         return buildGroupItem(key, defaultLabel, existingConfigs.get(key), keepLabel)
@@ -811,8 +917,8 @@ function autoGeneratePoints() {
       const pointLabel = prev?.title || pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
       const items: PointGroupItem[] = keys.map((key) => {
         const { signalType } = parseKey(key)
-        const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
-        return buildGroupItem(key, graphicLabel(meta.label), existingConfigs.get(key), keepLabel)
+        const spec = catalogPoint(equipId, pointId)
+        return buildGroupItem(key, resolveSignalDisplay(signalType, spec?.unit).label, existingConfigs.get(key), keepLabel)
       })
 
       const groupId = s8()
@@ -987,11 +1093,12 @@ function autoGeneratePoints() {
         </div>
       </div>
 
-      <!-- 测点 × 信号矩阵 -->
-      <div max-h-210px of-y-auto pr-0.5>
+      <!-- 点表设备：直接展示测点清单（自带信号与单位徽标） -->
+      <div v-if="catalogDevice" max-h-210px of-y-auto pr-0.5>
         <div
-          grid="~ cols-12"
+          flex
           items-center
+          justify-between
           pb-1.5
           mb-1
           border-b="1 solid"
@@ -1000,57 +1107,139 @@ function autoGeneratePoints() {
           op75
           font-semibold
         >
-          <div col-span-4 truncate>
-            <a-checkbox
-              :model-value="isAllPointsChecked"
-              :indeterminate="isAllPointsIndeterminate"
-              @change="toggleAllPoints"
-            >
-              <span text-11px font-semibold>{{ t('props.point') }}</span>
-            </a-checkbox>
-          </div>
-          <div v-for="sig in signalMeta" :key="sig.key" col-span-2 text-center>
-            <a-tooltip :content="graphicLabel(sig.label)">
-              <span cursor-help>{{ isZh ? sig.label : sig.key }}</span>
-            </a-tooltip>
-          </div>
+          <a-checkbox
+            :model-value="isAllCatalogChecked"
+            :indeterminate="isCatalogIndeterminate"
+            @change="toggleAllCatalogPoints"
+          >
+            <span text-11px font-semibold>
+              {{ t('equip.catalogPoints', { selected: catalogCheckedCount, total: catalogDevice.points.length }) }}
+            </span>
+          </a-checkbox>
         </div>
 
-        <div w-full>
+        <div flex="~ col" gap-0.5>
           <div
-            v-for="item in pointOptions"
-            :key="item.value"
-            grid="~ cols-12"
+            v-for="pt in catalogDevice.points"
+            :key="pt.id"
+            flex
             items-center
+            justify-between
+            gap-2
             py-1
+            px-1
             rounded
             hover:bg-hover
           >
-            <div col-span-4 truncate>
-              <a-checkbox
-                :model-value="isRowAllChecked(item.value)"
-                :indeterminate="isRowIndeterminate(item.value)"
-                @change="toggleRowSignals(item.value)"
-              >
-                <span text-11px>{{ item.label }}</span>
-              </a-checkbox>
-            </div>
-            <div col-span-8>
-              <a-checkbox-group
-                :model-value="signalCheckData[item.value] || []"
-                w-full
-                @change="(vals: (string | number | boolean)[]) => updateRowSignals(item.value, vals)"
-              >
-                <div grid="~ cols-4" items-center>
-                  <div v-for="sig in signalMeta" :key="sig.key" flex justify-center>
-                    <a-checkbox :value="sig.key" :aria-label="`${item.label} ${graphicLabel(sig.label)}`" />
-                  </div>
-                </div>
-              </a-checkbox-group>
-            </div>
+            <a-checkbox
+              :model-value="isCatalogPointChecked(pt.id)"
+              min-w-0
+              flex-1
+              @change="toggleCatalogPoint(pt.id, pt.signal)"
+            >
+              <span text-11px truncate>{{ pt.name }}</span>
+            </a-checkbox>
+            <span
+              v-if="catalogPointBadge(pt.signal, pt.unit)"
+              shrink-0
+              px-1.5
+              py-0.5
+              rounded
+              text-10px
+              font-mono
+              op70
+              bg="[var(--c-field)]"
+            >
+              {{ catalogPointBadge(pt.signal, pt.unit) }}
+            </span>
           </div>
         </div>
       </div>
+
+      <!-- 内置演示设备：3 组工业信号切换 + 4 列紧凑勾选矩阵 -->
+      <template v-else>
+        <div class="seg-track" w-full role="tablist">
+          <button
+            v-for="group in SIGNAL_GROUPS"
+            :key="group.id"
+            type="button"
+            role="tab"
+            flex-1
+            :aria-selected="activeSignalGroup === group.id"
+            class="seg-btn"
+            :class="{ active: activeSignalGroup === group.id }"
+            @click="activeSignalGroup = group.id"
+          >
+            {{ t(group.labelKey) }}<template v-if="groupCheckedCount(group.keys) > 0">
+              ({{ groupCheckedCount(group.keys) }})
+            </template>
+          </button>
+        </div>
+
+        <div max-h-210px of-y-auto pr-0.5>
+          <div
+            grid="~ cols-12"
+            items-center
+            pb-1.5
+            mb-1
+            border-b="1 solid"
+            border-base
+            text-11px
+            op75
+            font-semibold
+          >
+            <div col-span-4 truncate>
+              <a-checkbox
+                :model-value="isAllPointsChecked"
+                :indeterminate="isAllPointsIndeterminate"
+                @change="toggleAllPoints"
+              >
+                <span text-11px font-semibold>{{ t('props.point') }}</span>
+              </a-checkbox>
+            </div>
+            <div v-for="sig in visibleSignals" :key="sig.key" col-span-2 text-center>
+              <a-tooltip :content="`${graphicLabel(sig.nameText)} (${sig.unit})`" :mouse-enter-delay="250">
+                <span cursor-help>{{ isZh ? sig.nameText : sig.key }}</span>
+              </a-tooltip>
+            </div>
+          </div>
+
+          <div w-full>
+            <div
+              v-for="item in pointOptions"
+              :key="item.value"
+              grid="~ cols-12"
+              items-center
+              py-1
+              rounded
+              hover:bg-hover
+            >
+              <div col-span-4 truncate>
+                <a-checkbox
+                  :model-value="isRowAllChecked(item.value)"
+                  :indeterminate="isRowIndeterminate(item.value)"
+                  @change="toggleRowSignals(item.value)"
+                >
+                  <span text-11px>{{ item.label }}</span>
+                </a-checkbox>
+              </div>
+              <div col-span-8>
+                <a-checkbox-group
+                  :model-value="(signalCheckData[item.value] || []).filter(k => visibleSignalKeys.includes(k))"
+                  w-full
+                  @change="(vals: (string | number | boolean)[]) => updateRowSignals(item.value, vals)"
+                >
+                  <div grid="~ cols-4" items-center>
+                    <div v-for="sig in visibleSignals" :key="sig.key" flex justify-center>
+                      <a-checkbox :value="sig.key" :aria-label="`${item.label} ${graphicLabel(sig.nameText)}`" />
+                    </div>
+                  </div>
+                </a-checkbox-group>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
 
       <!-- 卡片粒度、智能排布与联动选项 -->
       <div

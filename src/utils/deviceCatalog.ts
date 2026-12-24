@@ -1,7 +1,9 @@
-interface CatalogPoint {
+import { getSignalSpec } from '~/constants/signals'
+
+export interface CatalogPoint {
   id: string
   name: string
-  signal?: 'A' | 'V' | 'D' | 'T'
+  signal?: string
   unit?: string
   precision?: number
 }
@@ -30,13 +32,22 @@ function validName(name: unknown): name is string {
   return typeof name === 'string' && name.trim().length > 0 && name.length <= 64
 }
 
+function normalizeSignal(raw: unknown): string | undefined {
+  if (raw === undefined || raw === '') return undefined
+  if (typeof raw !== 'string') throw new Error('point')
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 16 || /[\r\n\t]/.test(trimmed)) throw new Error('point')
+  const upper = trimmed.toUpperCase()
+  return getSignalSpec(upper) ? upper : trimmed
+}
+
 function parsePoint(point: unknown, ids: Set<string>): CatalogPoint {
   if (!isRecord(point) || !validId(point.id) || ids.has(point.id) || !validName(point.name)
     || (point.unit !== undefined && (typeof point.unit !== 'string' || point.unit.length > 16))
-    || (point.precision !== undefined && (typeof point.precision !== 'number' || !Number.isInteger(point.precision) || point.precision < 0 || point.precision > 6))
-    || (point.signal !== undefined && point.signal !== 'A' && point.signal !== 'V' && point.signal !== 'D' && point.signal !== 'T')) throw new Error('point')
+    || (point.precision !== undefined && (typeof point.precision !== 'number' || !Number.isInteger(point.precision) || point.precision < 0 || point.precision > 6))) throw new Error('point')
+  const signal = normalizeSignal(point.signal)
   ids.add(point.id)
-  const { id, name, unit, precision, signal } = point
+  const { id, name, unit, precision } = point
   return { id, name, unit, precision, signal }
 }
 

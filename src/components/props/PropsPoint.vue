@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core'
 
-import { SIGNAL_INFO_MAP, SIGNAL_OPTIONS } from '~/constants/signals'
+import { findSignalKeyByLabel, SIGNAL_INFO_MAP, SIGNAL_OPTIONS } from '~/constants/signals'
 import { LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
-import { GRAPHIC_LABELS } from '~/locales/graphics'
 import { designPen, editDesign } from '~/runtime/design'
 import { clearThresholdAlert } from '~/runtime/telemetry'
 import type { ExtendedPen, PointAlertConfig } from '~/types'
@@ -148,7 +147,8 @@ function getPen() {
   form.textBaseline = child[1]?.textBaseline || 'middle'
   form.signalBackground = alertCfg?.normalColor || child[6]?.background || '#00B42A'
   form.valueTextColor = child[3]?.textColor || ''
-  form.signalType = SIGNAL_OPTIONS.find(i => i.label === child[2]?.text || GRAPHIC_LABELS[i.label] === child[2]?.text)?.value || ''
+  const signalText = child[2]?.text || ''
+  form.signalType = findSignalKeyByLabel(signalText) || signalText
 
   form.hasBorder = child[0]?.lineWidth !== 0
 }
@@ -297,15 +297,23 @@ function changeValue(prop: keyof PointForm) {
       form.pointLabel = pointOptions.value.find(i => i.value === form.pointId)?.label || ''
       updatePointLabel()
     }
+    form.signalType = form.signalType.trim()
     const signal = SIGNAL_INFO_MAP[form.signalType]
-    if (signal && child[2] && child[3]) {
-      meta2d.setValue({ id: child[2].id, text: graphicLabel(signal.nameText), ...(!isZh.value && LONG_SIGNAL_LAYOUT.label) })
-      if (!isZh.value && child[6]) meta2d.setValue({ id: child[6].id, ...LONG_SIGNAL_LAYOUT.dot })
-      meta2d.setValue({ id: child[3].id, text: graphicLabel(signal.valueText) })
+    if (child[2] && child[3]) {
+      if (signal) {
+        meta2d.setValue({ id: child[2].id, text: graphicLabel(signal.nameText), ...(!isZh.value && LONG_SIGNAL_LAYOUT.label) })
+        if (!isZh.value && child[6]) meta2d.setValue({ id: child[6].id, ...LONG_SIGNAL_LAYOUT.dot })
+        meta2d.setValue({ id: child[3].id, text: graphicLabel(signal.valueText) })
+      } else if (form.signalType) {
+        meta2d.setValue({ id: child[2].id, text: form.signalType, ...(!isZh.value && LONG_SIGNAL_LAYOUT.label) })
+        if (!isZh.value && child[6]) meta2d.setValue({ id: child[6].id, ...LONG_SIGNAL_LAYOUT.dot })
+        const customPlaceholder = form.unit ? `-- ${form.unit}` : '--'
+        meta2d.setValue({ id: child[3].id, text: customPlaceholder })
+      }
     }
     if (form.pointId && form.equipId) {
       const matched = spec && (spec.signal ?? 'T') === form.signalType ? spec : undefined
-      form.dataId = `${form.pointId}-${form.signalType}`
+      form.dataId = `${form.pointId}-${form.signalType || 'T'}`
       form.sourceKey = matched?.id || ''
       form.unit = matched?.unit
       form.precision = matched?.precision ?? 1
@@ -413,8 +421,19 @@ usePenLifecycleEvents(getPen)
           </a-select>
         </a-form-item>
 
-        <a-form-item v-if="form.signalType || hasSelectedEquip" :label="t('props.signalType')" name="signalType">
-          <a-select v-model="form.signalType" @change="changeValue('signalType')">
+        <a-form-item :label="t('props.signalType')" name="signalType">
+          <a-select
+            v-model="form.signalType"
+            allow-create
+            allow-search
+            :placeholder="t('props.signalPlaceholder')"
+            @change="changeValue('signalType')"
+          >
+            <a-option
+              v-if="form.signalType && !SIGNAL_INFO_MAP[form.signalType]"
+              :value="form.signalType"
+              :label="form.signalType"
+            />
             <a-option v-for="item in SIGNAL_OPTIONS" :key="item.value" :value="item.value" :label="graphicLabel(item.label)" />
           </a-select>
         </a-form-item>

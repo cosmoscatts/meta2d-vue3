@@ -2,6 +2,7 @@ import type { Meta2d } from '@meta2d/core'
 import type { Ref } from 'vue'
 import { ref } from 'vue'
 
+import { extractSignalKeyFromDataId, SIGNAL_UNIT_MAP } from '~/constants/signals'
 import type { ExtendedMeta2dData, ExtendedPen, PointAlertConfig } from '~/types'
 
 import { clearDesign, paint, pruneDesign } from './design'
@@ -30,13 +31,6 @@ export interface AlertEvaluation {
 }
 
 export type ActiveAlert = ViewerAlert
-
-const unitMap: Record<string, string> = {
-  A: 'm/s²',
-  V: 'm/s',
-  D: 'm',
-  T: '℃',
-}
 
 // 每个画布独立维护告警与遥测写入状态，预览和嵌入实例互不干扰。
 const alertsByInstance = new WeakMap<Meta2d, Ref<ActiveAlert[]>>()
@@ -331,7 +325,7 @@ function writePoint(instance: Meta2d, reading: PointData, point?: ExtendedPen) {
 
   const numeric = parseTelemetryNumber(value)
   const config = point?.alertConfig
-  const unit = point?.unit ?? unitMap[/-[AVDT]$/.test(id) ? id.slice(-1) : ''] ?? ''
+  const unit = point?.unit ?? SIGNAL_UNIT_MAP[extractSignalKeyFromDataId(id)] ?? ''
   const precision = Math.max(0, Math.min(6, point?.precision ?? 1))
   const evaluation = evaluatePointAlert(value, config)
   const color = config?.alertColor || '#F53F3F'

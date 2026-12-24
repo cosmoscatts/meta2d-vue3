@@ -4,7 +4,7 @@
 
 import { s8 } from '@meta2d/core'
 
-import { SIGNAL_INFO_MAP } from '~/constants/signals'
+import { SIGNAL_REGISTRY } from '~/constants/signals'
 import type { ExtendedPen, PointAlertConfig } from '~/types'
 
 interface Option {
@@ -50,12 +50,9 @@ export const POINT_GROUP_COLORS = {
 export const POINT_GROUP_HEADER_CHILDREN = 3
 export const POINT_GROUP_ROW_CHILDREN = 3
 
-export const SIGNAL_CARD_COLORS: Record<string, { lightBg: string; darkBg: string }> = {
-  A: { lightBg: '#F5E8FF', darkBg: '#271A38' },
-  V: { lightBg: '#E8F3FF', darkBg: '#17253B' },
-  D: { lightBg: '#E8FFEA', darkBg: '#132A1C' },
-  T: { lightBg: '#FFF7E8', darkBg: '#2C2214' },
-}
+export const SIGNAL_CARD_COLORS: Record<string, { lightBg: string; darkBg: string }> = Object.fromEntries(
+  SIGNAL_REGISTRY.map(item => [item.key, { lightBg: item.lightBg, darkBg: item.darkBg }]),
+)
 
 export function computePointGroupSize(itemCount: number, compact = false) {
   const count = Math.max(1, itemCount)
@@ -493,34 +490,11 @@ export const point = {
   key: 'point',
   name: '监测信号',
   show: true,
-  list: [
-    {
-      name: '加速度',
-      icon: 'i-lucide:gauge',
-      id: s8(),
-      point: true,
-      data: createBaseCombinePoint('测点名称', SIGNAL_INFO_MAP.A.nameText, SIGNAL_INFO_MAP.A.valueText, '实时在线', { background: SIGNAL_CARD_COLORS.A.lightBg }),
-    },
-    {
-      name: '速度',
-      icon: 'i-lucide:wind',
-      id: s8(),
-      point: true,
-      data: createBaseCombinePoint('测点名称', SIGNAL_INFO_MAP.V.nameText, SIGNAL_INFO_MAP.V.valueText, '实时在线', { background: SIGNAL_CARD_COLORS.V.lightBg }),
-    },
-    {
-      name: '位移',
-      icon: 'i-lucide:waves',
-      id: s8(),
-      point: true,
-      data: createBaseCombinePoint('测点名称', SIGNAL_INFO_MAP.D.nameText, SIGNAL_INFO_MAP.D.valueText, '实时在线', { background: SIGNAL_CARD_COLORS.D.lightBg }),
-    },
-    {
-      name: '温度',
-      icon: 'i-lucide:thermometer',
-      id: s8(),
-      point: true,
-      data: createBaseCombinePoint('测点名称', SIGNAL_INFO_MAP.T.nameText, SIGNAL_INFO_MAP.T.valueText, '实时在线', { background: SIGNAL_CARD_COLORS.T.lightBg }),
-    },
-  ],
+  list: SIGNAL_REGISTRY.map(item => ({
+    name: item.nameText,
+    icon: item.icon,
+    id: s8(),
+    point: true,
+    data: createBaseCombinePoint('测点名称', item.nameText, item.valueText, '实时在线', { background: item.lightBg }),
+  })),
 }

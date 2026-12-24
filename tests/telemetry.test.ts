@@ -448,3 +448,20 @@ it('一框多测点卡片支持逐行遥测、告警、超时隔离及精准点�
     vi.useRealTimers()
   }
 })
+
+it('遥测单位自动从全局信号注册表派生新增工业信号单位', () => {
+  const pens: MockPenMap = {
+    pVal: { id: 'pVal', text: '', tags: ['pt-P__value'] },
+    fVal: { id: 'fVal', text: '', tags: ['pt-F__value'] },
+    iVal: { id: 'iVal', text: '', tags: ['pt-I__value'] },
+  }
+  const instance = createMockMeta2d(pens)
+  dispatchTelemetryPayload([
+    { id: 'pt-P', value: 1.25, time: '12:00:00' },
+    { id: 'pt-F', value: 86.4, time: '12:00:00' },
+    { id: 'pt-I', value: 14.2, time: '12:00:00' },
+  ], instance)
+  expect(pens.pVal.text).toBe('1.3 MPa')
+  expect(pens.fVal.text).toBe('86.4 m³/h')
+  expect(pens.iVal.text).toBe('14.2 A')
+})
