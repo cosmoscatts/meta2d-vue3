@@ -25,6 +25,7 @@ watch(() => [selections.mode, selections.pen?.id], () => inspector.value?.scroll
       <PropsPen v-else-if="selections.mode === SelectionMode.Pen" />
       <PropsEquip v-else-if="selections.mode === SelectionMode.Equip" />
       <PropsPoint v-else-if="selections.mode === SelectionMode.Point" />
+      <PropsPointGroup v-else-if="selections.mode === SelectionMode.PointGroup" />
       <PropsLine v-else-if="selections.mode === SelectionMode.Line" />
     </div>
   </div>

@@ -3,6 +3,7 @@ import { deepClone, s8 } from '@meta2d/core'
 
 import { LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
 import { designPen } from '~/runtime/design'
+import { isPointCard } from '~/runtime/identity'
 import { diagramTheme } from '~/themes/diagram'
 import { getDefaultPenColor } from '~/themes/palette'
 import type { ExtendedPen, GraphicItem } from '~/types'
@@ -22,7 +23,7 @@ function cloneWithFreshIds(rawData: Partial<ExtendedPen>[]): ExtendedPen[] {
     } else {
       item.id = s8()
     }
-    if (!item.color && item.name !== 'image' && item.name !== 'text' && !item.name?.startsWith('point-combine')) {
+    if (!item.color && item.name !== 'image' && item.name !== 'text' && !isPointCard(item.name)) {
       item.color = color
     }
   })
@@ -208,7 +209,7 @@ export function dragStart(e: DragEvent | MouseEvent | ClipboardEvent, elem: Grap
     : [deepClone(data) as Partial<ExtendedPen>]
   list.forEach((item) => {
     if (item.text && !elem.template && !elem.customId && (elem.point || typeof elem.id === 'number')) item.text = graphicLabel(item.text)
-    if (!item.color && item.name !== 'image' && item.name !== 'text' && !item.name?.startsWith('point-combine')) {
+    if (!item.color && item.name !== 'image' && item.name !== 'text' && !isPointCard(item.name)) {
       item.color = color
     }
     if (!item.layerName && elem.name) {

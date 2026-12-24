@@ -3,36 +3,43 @@ import type { Pen } from '@meta2d/core'
 import { deepClone, EditType, s8 } from '@meta2d/core'
 
 import { SIGNAL_INFO_MAP } from '~/constants/signals'
-import { createBaseCombinePoint, LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
+import type { PointGroupItem } from '~/graphics/measurementPoint'
+import { computePointGroupSize, createBaseCombinePoint, createPointGroupCard, LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
+import { designPen } from '~/runtime/design'
+import { isPointCard, isPointCombine, isPointGroup, resolvePointParts } from '~/runtime/identity'
 import { getDefaultPenColor, getPointBorder } from '~/themes/palette'
 import type { ExtendedPen, PointAlertConfig } from '~/types'
 import { connectEquipToPoint } from '~/utils/meta2d/point/connect'
-import type { PointLayoutMode } from '~/utils/meta2d/point/layout'
+import type { AnchorSide, PointLayoutMode } from '~/utils/meta2d/point/layout'
 import { computeSmartPointPositions } from '~/utils/meta2d/point/layout'
 
 defineOptions({
   name: 'PropsEquipAutoCreatePoints',
 })
 
+type PointDisplayMode = 'device' | 'point' | 'signal'
+
 const { equipId, hasSelectedEquip } = defineProps<{
   equipId: string
   hasSelectedEquip: boolean
 }>()
 
-const { catalogPoint, createPointOptions } = useDeviceCatalog()
+const { catalogPoint, createPointOptions, equipOptions } = useDeviceCatalog()
 const { isDark } = useTheme()
 const { t, isZh, graphicLabel } = useI18n()
 const { selections } = useSelection()
 const { refreshCanvasStats } = useEditorState()
 
-const signalMeta: { key: 'A' | 'V' | 'D' | 'T'; label: string; lightBg: string; darkBg: string }[] = [
-  { key: 'A', label: '加速度', lightBg: '#F5E8FF', darkBg: '#271A38' },
-  { key: 'V', label: '速度', lightBg: '#E8F3FF', darkBg: '#17253B' },
-  { key: 'D', label: '位移', lightBg: '#E8FFEA', darkBg: '#132A1C' },
-  { key: 'T', label: '温度', lightBg: '#FFF7E8', darkBg: '#2C2214' },
+const signalMeta: { key: 'A' | 'V' | 'D' | 'T'; label: string; unit: string; lightBg: string; darkBg: string }[] = [
+  { key: 'A', label: '加速度', unit: 'm/s²', lightBg: '#F5E8FF', darkBg: '#271A38' },
+  { key: 'V', label: '速度', unit: 'm/s', lightBg: '#E8F3FF', darkBg: '#17253B' },
+  { key: 'D', label: '位移', unit: 'm', lightBg: '#E8FFEA', darkBg: '#132A1C' },
+  { key: 'T', label: '温度', unit: '℃', lightBg: '#FFF7E8', darkBg: '#2C2214' },
 ]
 
-// 生成配置
+// 生成配置：支持「按设备 / 按测点 / 按信号」三种粒度自由选择与一键互转
+const displayMode = ref<PointDisplayMode>('device')
+const existingMode = ref<PointDisplayMode | null>(null)
 const layoutMode = ref<PointLayoutMode>('bottom')
 const autoConnect = ref(true)
 const autoAlert = ref(true)
@@ -44,6 +51,40 @@ const createdPointInfo = ref<Record<string, string[]>>({})
 const pointOptions = ref<{ value: string; label: string }[]>([])
 const signalCheckData = ref<Record<string, string[]>>({})
 const pointIdKeyMap = ref<Record<string, string[]>>({})
+
+const modeChoices = [
+  ['device', 'equip.modeDevice'],
+  ['point', 'equip.modePoint'],
+  ['signal', 'equip.modeSignal'],
+] as const
+
+const modeHintKey = computed(() => {
+  if (displayMode.value === 'device') return 'equip.modeDeviceHint'
+  if (displayMode.value === 'point') return 'equip.modePointHint'
+  return 'equip.modeSignalHint'
+})
+
+const modeLabelKey = computed(() => {
+  if (displayMode.value === 'device') return 'equip.modeDevice'
+  if (displayMode.value === 'point') return 'equip.modePoint'
+  return 'equip.modeSignal'
+})
+
+const layoutChoices = computed(() =>
+  displayMode.value === 'device'
+    ? ([['bottom', 'equip.layoutBottom'], ['right', 'equip.layoutRight']] as const)
+    : ([['bottom', 'equip.layoutBottom'], ['sides', 'equip.layoutSides'], ['right', 'equip.layoutRight']] as const),
+)
+
+watch(displayMode, (mode) => {
+  if (mode === 'device' && layoutMode.value === 'sides') {
+    layoutMode.value = 'bottom'
+  }
+})
+
+function isPointScopedGroup(pen: ExtendedPen) {
+  return isPointGroup(pen.name) && (pen.tags?.length ?? 0) >= 3 && pen.tags?.[2] === 'hasPointGroup'
+}
 
 function isRowAllChecked(pointId: string) {
   return (signalCheckData.value[pointId]?.length || 0) === ALL_SIGNAL_KEYS.length
@@ -92,19 +133,48 @@ function toggleAllPoints() {
   signalCheckData.value = nextSignals
 }
 
+function findEquipmentGroupCards(): ExtendedPen[] {
+  if (!meta2d || !equipId) return []
+  return (meta2d.find('hasPointGroup') as ExtendedPen[])
+    .filter(pen => pen.tags?.[0] === equipId && isPointGroup(pen.name))
+}
+
+function findEquipmentPoints(): ExtendedPen[] {
+  if (!meta2d || !equipId) return []
+  const pointPens = meta2d.find('hasPointId') as ExtendedPen[]
+  if (!pointPens.length) return []
+  const pointPenIds = new Set(pointPens.map(pen => pen.id))
+  return (meta2d.find(equipId) as ExtendedPen[]).filter(pen => pointPenIds.has(pen.id))
+}
+
 function getAllCreatedPoints() {
   if (!meta2d || !hasSelectedEquip) {
+    existingMode.value = null
     return
   }
-  const pointPens = meta2d.find('hasPointId')
-  if (!pointPens.length) {
+
+  const currentEquipPoints = findEquipmentPoints()
+  const groupCards = findEquipmentGroupCards()
+  const hasSeparate = currentEquipPoints.some(pen => isPointCombine(pen.name))
+  const hasPointGroups = groupCards.some(isPointScopedGroup)
+  const hasDeviceGroups = groupCards.some(pen => !isPointScopedGroup(pen))
+
+  if (hasDeviceGroups && !hasPointGroups && !hasSeparate) {
+    existingMode.value = 'device'
+  } else if (hasPointGroups && !hasDeviceGroups && !hasSeparate) {
+    existingMode.value = 'point'
+  } else if (hasSeparate || groupCards.length) {
+    existingMode.value = 'signal'
+  } else {
+    existingMode.value = null
+  }
+
+  if (!currentEquipPoints.length) {
     createdPointInfo.value = {}
     pointIdKeyMap.value = {}
     return
   }
 
-  const pointPenIds = new Set(pointPens.map(pen => pen.id))
-  const currentEquipPoints = meta2d.find(equipId).filter(pen => pointPenIds.has(pen.id))
   createdPointInfo.value = currentEquipPoints.reduce((prev, cur) => {
     const tags = cur.tags || []
     const pointId = tags.length >= 2 ? tags[1] : ''
@@ -120,7 +190,7 @@ function getAllCreatedPoints() {
   }, {} as Record<string, string[]>)
 
   pointIdKeyMap.value = currentEquipPoints.reduce((prev, cur) => {
-    const dataId = (cur as ExtendedPen).dataId
+    const dataId = cur.dataId
     if (!dataId) {
       return prev
     }
@@ -132,6 +202,9 @@ function getAllCreatedPoints() {
 
 function setSignalData() {
   getAllCreatedPoints()
+  if (existingMode.value) {
+    displayMode.value = existingMode.value
+  }
   const currentCreated = createdPointInfo.value
   const createdPointIds = Object.keys(currentCreated)
   const nextSignalCheckData: Record<string, string[]> = {}
@@ -152,25 +225,59 @@ watch(() => createPointOptions(equipId), (options) => {
     pointOptions.value = []
     createdPointInfo.value = {}
     signalCheckData.value = {}
+    existingMode.value = null
   }
 }, { immediate: true })
 
 function formatSignKeys(obj: Record<string, string[]>) {
-  return Object.entries(obj).reduce((prev, [key, value]) => {
-    if (value?.length) {
-      value.forEach(val => prev.push(`${key}-${val}`))
+  const ordered: string[] = []
+  const seen = new Set<string>()
+  for (const { value: pointId } of pointOptions.value) {
+    const list = obj[pointId]
+    if (!list?.length) continue
+    for (const sig of ALL_SIGNAL_KEYS) {
+      if (list.includes(sig)) {
+        const key = `${pointId}-${sig}`
+        seen.add(key)
+        ordered.push(key)
+      }
     }
-    return prev
-  }, [] as string[])
+  }
+  for (const [key, value] of Object.entries(obj)) {
+    if (!value?.length) continue
+    for (const sig of value) {
+      const full = `${key}-${sig}`
+      if (!seen.has(full)) ordered.push(full)
+    }
+  }
+  return ordered
 }
+
+const checkedKeys = computed(() => formatSignKeys(signalCheckData.value))
+
+const checkedPointCount = computed(() => {
+  const ids = new Set<string>()
+  for (const key of checkedKeys.value) {
+    ids.add(parseKey(key).pointId)
+  }
+  return ids.size
+})
 
 const pendingDiff = computed(() => {
   const oldSigns = formatSignKeys(createdPointInfo.value)
-  const currentSigns = formatSignKeys(signalCheckData.value)
+  const currentSigns = checkedKeys.value
   const add = currentSigns.filter(i => !oldSigns.includes(i))
   const remove = oldSigns.filter(i => !currentSigns.includes(i))
   return { add, remove }
 })
+
+const modeChanged = computed(() =>
+  existingMode.value !== null && existingMode.value !== displayMode.value && checkedKeys.value.length > 0,
+)
+
+const hasChanges = computed(() =>
+  pendingDiff.value.add.length > 0 || pendingDiff.value.remove.length > 0 || modeChanged.value,
+)
 
 function selectRecommended() {
   const nextSignals: Record<string, string[]> = {}
@@ -209,150 +316,561 @@ function snapshotBatch(deviceId: string, ids: Set<string>): Pen[] {
   return snapshot.reverse()
 }
 
-/**
- * 智能批量生成/同步测点：
- * - 围绕当前选中设备自动排布（下方 / 右侧 / 网格），杜绝左上角叠罗汉
- * - 可选自动生成设备→测点虚线连线与默认阈值告警
- * - 移除未勾选测点时同步清理对应连线
- */
-function autoGeneratePoints() {
-  const { add, remove } = pendingDiff.value
-  if (!add.length && !remove.length) {
-    return
+interface PreservedPointConfig {
+  label?: string
+  sourceKey?: string
+  unit?: string
+  precision?: number
+  staleTimeout?: number
+  alertConfig?: PointAlertConfig
+  sampleRange?: [number, number]
+}
+
+interface PreservedCardStyle {
+  x?: number
+  y?: number
+  title?: string
+  background?: string
+  borderColor?: string
+  hasBorder?: boolean
+  borderRadius?: number
+  globalAlpha?: number
+}
+
+function readCardStyle(group?: ExtendedPen): PreservedCardStyle | undefined {
+  if (!group) return undefined
+  const rect = meta2d.getPenRect(group as Pen)
+  const bg = group.children?.[0] ? designPen(meta2d, meta2d.store.pens[group.children[0]]) : undefined
+  const header = group.children?.[1] ? designPen(meta2d, meta2d.store.pens[group.children[1]]) : undefined
+  return {
+    x: rect && Number.isFinite(rect.x) ? rect.x : undefined,
+    y: rect && Number.isFinite(rect.y) ? rect.y : undefined,
+    title: header?.text || undefined,
+    background: bg?.background,
+    borderColor: bg?.color,
+    hasBorder: bg ? bg.lineWidth !== 0 : true,
+    borderRadius: bg?.borderRadius,
+    globalAlpha: bg?.globalAlpha,
+  }
+}
+
+function collectExistingConfigs(): Map<string, PreservedPointConfig> {
+  const map = new Map<string, PreservedPointConfig>()
+  const pens = meta2d.store.pens as Record<string, ExtendedPen>
+  for (const pen of findEquipmentPoints()) {
+    if (!pen.dataId || map.has(pen.dataId)) continue
+    const base = designPen(meta2d, pen)
+    const parts = resolvePointParts(pens, pen)
+    map.set(pen.dataId, {
+      label: parts.label?.text || undefined,
+      sourceKey: base.sourceKey,
+      unit: base.unit,
+      precision: base.precision,
+      staleTimeout: base.staleTimeout,
+      alertConfig: base.alertConfig ? deepClone(base.alertConfig) : undefined,
+      sampleRange: base.sampleRange ? [...base.sampleRange] : undefined,
+    })
+  }
+  return map
+}
+
+function parseKey(key: string) {
+  const lastDividerIndex = key.lastIndexOf('-')
+  return {
+    pointId: key.slice(0, lastDividerIndex),
+    signalType: key.slice(lastDividerIndex + 1),
+  }
+}
+
+function defaultAlertConfig(): PointAlertConfig | undefined {
+  if (!autoAlert.value) return undefined
+  return {
+    enabled: true,
+    min: 30,
+    max: 85,
+    alertColor: '#F53F3F',
+    normalColor: '#00B42A',
+  }
+}
+
+function buildGroupItem(
+  key: string,
+  defaultLabel: string,
+  preserved: PreservedPointConfig | undefined,
+  keepLabel: boolean,
+): PointGroupItem {
+  const { pointId, signalType } = parseKey(key)
+  const spec = catalogPoint(equipId, pointId)
+  const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
+  const matchedSpec = spec && (spec.signal ?? 'T') === signalType ? spec : undefined
+  const unit = preserved?.unit ?? matchedSpec?.unit ?? meta.unit
+  const placeholder = unit ? `-- ${unit}` : '--'
+
+  return {
+    pointId,
+    signalType,
+    dataId: key,
+    label: (keepLabel && preserved?.label) || defaultLabel,
+    placeholder,
+    sourceKey: preserved?.sourceKey ?? matchedSpec?.id,
+    unit: preserved?.unit ?? matchedSpec?.unit,
+    precision: preserved?.precision ?? matchedSpec?.precision,
+    staleTimeout: preserved?.staleTimeout,
+    alertConfig: preserved?.alertConfig ?? defaultAlertConfig(),
+    sampleRange: preserved?.sampleRange,
+  }
+}
+
+function buildStandalonePoint(
+  key: string,
+  placement: { x: number; y: number; width: number; height: number },
+  preserved: PreservedPointConfig | undefined,
+  keepLabel: boolean,
+  scale: number,
+  origin: { x: number; y: number },
+) {
+  const { pointId, signalType } = parseKey(key)
+  const pointName = (keepLabel && preserved?.label) || pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
+  const signalInfo = SIGNAL_INFO_MAP[signalType] || SIGNAL_INFO_MAP.A
+  const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
+  const textColor = getDefaultPenColor()
+  const id = s8()
+
+  const pointObj = createBaseCombinePoint(
+    pointName,
+    graphicLabel(signalInfo.nameText),
+    graphicLabel(signalInfo.valueText),
+    graphicLabel('实时在线'),
+    { id, dataId: key, tags: [equipId, pointId, 'hasPointId'] },
+  ) as ExtendedPen[]
+
+  const root = pointObj[0]
+  const spec = catalogPoint(equipId, pointId)
+  if (preserved?.sourceKey !== undefined) {
+    root.sourceKey = preserved.sourceKey
+    root.unit = preserved.unit
+    root.precision = preserved.precision
+    root.staleTimeout = preserved.staleTimeout
+    root.sampleRange = preserved.sampleRange
+  } else if (spec && (spec.signal ?? 'T') === signalType) {
+    root.sourceKey = spec.id
+    root.unit = spec.unit
+    root.precision = spec.precision
+  }
+  root.layerName = `${pointName} (${signalInfo.nameText})`
+  // addPens(pens, false) 接收缩放后的画布坐标；子图元保持 0..1 相对比例。
+  root.x = Math.round(placement.x * scale + origin.x)
+  root.y = Math.round(placement.y * scale + origin.y)
+  root.width = Math.round(placement.width * scale)
+  root.height = Math.round(placement.height * scale)
+
+  const alertConfig = preserved?.alertConfig ?? defaultAlertConfig()
+  if (alertConfig) root.alertConfig = alertConfig
+
+  // 统一亮/暗色主题卡片外观与正圆指示灯
+  const border = getPointBorder()
+  pointObj[1].background = isDark.value ? meta.darkBg : meta.lightBg
+  pointObj[1].color = border
+  pointObj[1].globalAlpha = 0.92
+  pointObj[1].borderRadius = 0.08
+  pointObj[6].color = border
+  pointObj[6].activeColor = border
+  pointObj[6].hoverColor = border
+  pointObj[2].fontWeight = 'bold'
+  pointObj[2].textColor = textColor
+  pointObj[3].textColor = textColor
+  pointObj[4].fontWeight = 'bold'
+  pointObj[4].textColor = textColor
+  pointObj[5].fontSize = 11
+  pointObj[5].textColor = isDark.value ? '#A9B7CA' : '#52647D'
+  if (!isZh.value) {
+    Object.assign(pointObj[3], LONG_SIGNAL_LAYOUT.label)
+    Object.assign(pointObj[7], LONG_SIGNAL_LAYOUT.dot)
+  }
+  pointObj[7].y = 0.325
+  pointObj[7].width = 0.068
+  pointObj[7].height = 0.097
+  if (alertConfig?.normalColor) {
+    pointObj[7].background = alertConfig.normalColor
+    pointObj[7].color = alertConfig.normalColor
+    pointObj[7].activeColor = alertConfig.normalColor
+    pointObj[7].hoverColor = alertConfig.normalColor
   }
 
-  const equipPen = selections.pen as Pen | undefined
-  const equipRect = equipPen ? meta2d.getPenRect(equipPen) : { x: 240, y: 180, width: 150, height: 110 }
+  pointObj.forEach((o, i) => {
+    if (o.name === 'text') {
+      o.activeTextColor = o.hoverTextColor = o.textColor
+    }
+    if (i > 0) {
+      o.parentId = id
+    }
+  })
 
-  // 收集当前画布上已存在且不在本次移除列表中的测点占位区域，避免分批增量生成时互相重叠
-  const removeKeySet = new Set(remove)
-  const occupiedRects = meta2d.store.data.pens.filter(p => p.name?.startsWith('point-combine'))
-    .filter(pen => !removeKeySet.has((pen as ExtendedPen).dataId ?? ''))
+  return { pens: pointObj, rootId: id, pointName }
+}
+
+function collectRemovedIds(keysToRemove: string[], removeAllGroups: boolean, removeAllSeparate: boolean) {
+  const removed = new Set<string>()
+  const addTree = (pen?: Pen) => {
+    if (!pen?.id) return
+    removed.add(pen.id)
+    for (const childId of pen.children ?? []) removed.add(childId)
+  }
+
+  if (removeAllGroups) {
+    for (const group of findEquipmentGroupCards()) addTree(group)
+    // 清理该设备对应的所有聚合连线（按设备 & 按测点）
+    for (const pen of meta2d.store.data.pens) {
+      if (pen.id && pen.tags?.includes(equipId) && pen.tags.some(tag => tag.startsWith('point-link-group-'))) {
+        removed.add(pen.id)
+      }
+    }
+  }
+
+  if (removeAllSeparate) {
+    for (const pen of findEquipmentPoints()) {
+      if (!isPointCombine(pen.name)) continue
+      addTree(pen)
+      if (pen.dataId) {
+        for (const link of meta2d.find('point-link-' + pen.dataId)) {
+          if (link.id && link.tags?.includes(equipId)) removed.add(link.id)
+        }
+      }
+    }
+  } else {
+    for (const key of keysToRemove) {
+      for (const id of pointIdKeyMap.value[key] ?? []) {
+        const pen = meta2d.store.pens[id]
+        if (pen && isPointCombine(pen.name)) addTree(pen)
+      }
+      for (const link of meta2d.find('point-link-' + key)) {
+        if (link.id && link.tags?.includes(equipId)) removed.add(link.id)
+      }
+    }
+  }
+
+  return removed
+}
+
+function collectOccupiedRects(removed: Set<string>) {
+  return meta2d.store.data.pens
+    .filter(p => isPointCard(p.name) && p.id && !removed.has(p.id))
     .map(pen => meta2d.getPenRect(pen))
     .filter((r): r is NonNullable<typeof r> => Boolean(r && Number.isFinite(r.x) && Number.isFinite(r.y)))
     .map(r => ({ x: r.x, y: r.y, width: r.width || 140, height: r.height || 98 }))
+}
+
+/**
+ * 智能批量生成/同步测点：
+ * - 支持「按设备（整机 1 卡）/ 按测点（每测点 1 卡）/ 按信号（每信号 1 卡）」三种粒度及一键互转
+ * - 围绕当前选中设备自动排布，支持自动连线与默认阈值告警
+ * - 全程单条 Replace 历史记录，可一步完整撤销/重做
+ */
+function autoGeneratePoints() {
+  const { add, remove } = pendingDiff.value
+  if (!hasChanges.value) {
+    return
+  }
+
+  const equipPen = selections.pen as ExtendedPen | undefined
+  if (!equipPen?.id) {
+    Message.warning(t('equip.layoutFailed'))
+    return
+  }
+
+  const equipRect = meta2d.getPenRect(equipPen as Pen) || { x: 240, y: 180, width: 150, height: 110 }
+  const normalizedEquipRect = {
+    x: equipRect.x ?? 240,
+    y: equipRect.y ?? 180,
+    width: equipRect.width || 150,
+    height: equipRect.height || 110,
+  }
+  const { scale = 1, origin = { x: 0, y: 0 } } = meta2d.store.data
+  const existingConfigs = collectExistingConfigs()
+  const wasModeChange = modeChanged.value
+  const keepLabel = existingMode.value === displayMode.value
+  const notifyApplied = () => {
+    if (wasModeChange && !add.length && !remove.length) {
+      Message.success(t('equip.modeSwitched', { mode: t(modeLabelKey.value) }))
+    } else {
+      Message.success(t('equip.pointsApplied', { add: add.length, remove: remove.length }))
+    }
+  }
+
+  // 1. 按设备合并：整台设备所有勾选测点与信号合为 1 张卡片
+  if (displayMode.value === 'device') {
+    const existingDeviceCard = findEquipmentGroupCards().find(pen => !isPointScopedGroup(pen))
+    const preservedCard = readCardStyle(existingDeviceCard)
+    const removed = collectRemovedIds(remove, true, true)
+    const keys = checkedKeys.value
+    const before = snapshotBatch(equipPen.id, removed)
+    const added = new Set<string>()
+
+    if (keys.length) {
+      const size = computePointGroupSize(keys.length, false)
+      let placement: { x: number; y: number; width: number; height: number }
+      if (preservedCard?.x !== undefined && preservedCard.y !== undefined) {
+        placement = { x: preservedCard.x, y: preservedCard.y, width: size.width, height: size.height }
+      } else {
+        const occupied = collectOccupiedRects(removed)
+        const groupLayout: PointLayoutMode = layoutMode.value === 'right' ? 'right' : 'bottom'
+        const placements = computeSmartPointPositions(
+          normalizedEquipRect,
+          1,
+          groupLayout,
+          { width: size.width, height: size.height },
+          { x: 18, y: 18 },
+          occupied,
+        )
+        if (!placements.length) {
+          Message.warning(t('equip.layoutFailed'))
+          return
+        }
+        placement = placements[0]
+      }
+
+      const signalCountByPoint = new Map<string, number>()
+      for (const key of keys) {
+        const { pointId } = parseKey(key)
+        signalCountByPoint.set(pointId, (signalCountByPoint.get(pointId) ?? 0) + 1)
+      }
+
+      const items: PointGroupItem[] = keys.map((key) => {
+        const { pointId, signalType } = parseKey(key)
+        const spec = catalogPoint(equipId, pointId)
+        const pointName = pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
+        const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
+        const signalText = graphicLabel(meta.label)
+        const needsSignalSuffix = !spec || (signalCountByPoint.get(pointId) ?? 0) > 1
+        const defaultLabel = needsSignalSuffix ? `${pointName}·${signalText}` : pointName
+        return buildGroupItem(key, defaultLabel, existingConfigs.get(key), keepLabel)
+      })
+
+      const equipLabel = preservedCard?.title
+        || equipOptions.value.find(i => i.value === equipId)?.label
+        || equipPen.layerName
+        || equipId
+
+      const groupId = s8()
+      const groupPens = createPointGroupCard(items, {
+        id: groupId,
+        equipId,
+        title: equipLabel,
+        dark: isDark.value,
+        background: preservedCard?.background,
+        borderColor: preservedCard?.borderColor,
+        hasBorder: preservedCard?.hasBorder ?? true,
+        borderRadius: preservedCard?.borderRadius,
+        globalAlpha: preservedCard?.globalAlpha,
+      })
+
+      const root = groupPens[0]
+      root.x = Math.round(placement.x * scale + origin.x)
+      root.y = Math.round(placement.y * scale + origin.y)
+      root.width = Math.round(placement.width * scale)
+      root.height = Math.round(placement.height * scale)
+
+      groupPens.forEach(p => p.id && added.add(p.id))
+      meta2d.addPens(groupPens, false)
+
+      if (autoConnect.value) {
+        const groupPen = meta2d.store.pens[groupId]
+        if (groupPen) {
+          const groupLayout: PointLayoutMode = layoutMode.value === 'right' ? 'right' : 'bottom'
+          const line = connectEquipToPoint(equipPen as Pen, groupPen, groupLayout, {
+            layerName: `${equipLabel} ${t('equip.link')}`,
+            tags: ['point-link-group-' + equipId, equipId],
+          })
+          if (line?.id) added.add(line.id)
+        }
+      }
+    }
+
+    const roots = meta2d.store.data.pens.filter(p => p.id && removed.has(p.id) && !p.parentId)
+    if (roots.length) meta2d.delete(roots, true, false)
+    meta2d.pushHistory({ type: EditType.Replace, initPens: before, pens: snapshotBatch(equipPen.id, added) })
+    meta2d.active([meta2d.store.pens[equipPen.id]], true)
+    meta2d.render()
+    refreshCanvasStats(meta2d)
+    setSignalData()
+    notifyApplied()
+    return
+  }
+
+  // 2. 按测点合并：每个物理测点生成 1 张紧凑卡片，汇总该测点下的多个信号
+  if (displayMode.value === 'point') {
+    const existingByPoint = new Map<string, PreservedCardStyle>()
+    for (const card of findEquipmentGroupCards()) {
+      if (!isPointScopedGroup(card)) continue
+      const pointId = card.tags?.[1]
+      const style = readCardStyle(card)
+      if (pointId && style && !existingByPoint.has(pointId)) {
+        existingByPoint.set(pointId, style)
+      }
+    }
+
+    const keysByPoint = new Map<string, string[]>()
+    for (const key of checkedKeys.value) {
+      const { pointId } = parseKey(key)
+      const list = keysByPoint.get(pointId) ?? []
+      list.push(key)
+      keysByPoint.set(pointId, list)
+    }
+
+    const removed = collectRemovedIds(remove, true, true)
+    const occupied = collectOccupiedRects(removed)
+
+    // 先为保留原位置的测点卡片登记占位，再为新增测点卡片智能分配无重叠槽位
+    const placedByPoint = new Map<string, { x: number; y: number; width: number; height: number; fromSide?: AnchorSide; toSide?: AnchorSide }>()
+    const needAutoPlace: { pointId: string; width: number; height: number }[] = []
+    for (const [pointId, keys] of keysByPoint) {
+      const size = computePointGroupSize(keys.length, true)
+      const prev = existingByPoint.get(pointId)
+      if (prev?.x !== undefined && prev.y !== undefined) {
+        const rect = { x: prev.x, y: prev.y, width: size.width, height: size.height }
+        placedByPoint.set(pointId, rect)
+        occupied.push(rect)
+      } else {
+        needAutoPlace.push({ pointId, width: size.width, height: size.height })
+      }
+    }
+
+    if (needAutoPlace.length) {
+      const slotW = Math.max(...needAutoPlace.map(item => item.width))
+      const slotH = Math.max(...needAutoPlace.map(item => item.height))
+      const placements = computeSmartPointPositions(
+        normalizedEquipRect,
+        needAutoPlace.length,
+        layoutMode.value,
+        { width: slotW, height: slotH },
+        { x: 18, y: 18 },
+        occupied,
+      )
+      if (placements.length !== needAutoPlace.length) {
+        Message.warning(t('equip.layoutFailed'))
+        return
+      }
+      needAutoPlace.forEach((item, idx) => {
+        placedByPoint.set(item.pointId, {
+          x: placements[idx].x,
+          y: placements[idx].y,
+          width: item.width,
+          height: item.height,
+          fromSide: placements[idx].fromSide,
+          toSide: placements[idx].toSide,
+        })
+      })
+    }
+
+    const before = snapshotBatch(equipPen.id, removed)
+    const addPens: ExtendedPen[] = []
+    const createdGroups: { rootId: string; pointId: string; title: string; fromSide?: AnchorSide; toSide?: AnchorSide }[] = []
+
+    for (const [pointId, keys] of keysByPoint) {
+      const placement = placedByPoint.get(pointId)
+      if (!placement) continue
+      const prev = existingByPoint.get(pointId)
+      const pointLabel = prev?.title || pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
+      const items: PointGroupItem[] = keys.map((key) => {
+        const { signalType } = parseKey(key)
+        const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
+        return buildGroupItem(key, graphicLabel(meta.label), existingConfigs.get(key), keepLabel)
+      })
+
+      const groupId = s8()
+      const groupPens = createPointGroupCard(items, {
+        id: groupId,
+        equipId,
+        pointId,
+        title: pointLabel,
+        compact: true,
+        dark: isDark.value,
+        background: prev?.background,
+        borderColor: prev?.borderColor,
+        hasBorder: prev?.hasBorder ?? true,
+        borderRadius: prev?.borderRadius,
+        globalAlpha: prev?.globalAlpha,
+      })
+
+      const root = groupPens[0]
+      root.x = Math.round(placement.x * scale + origin.x)
+      root.y = Math.round(placement.y * scale + origin.y)
+      root.width = Math.round(placement.width * scale)
+      root.height = Math.round(placement.height * scale)
+
+      addPens.push(...groupPens)
+      createdGroups.push({ rootId: groupId, pointId, title: pointLabel, fromSide: placement.fromSide, toSide: placement.toSide })
+    }
+
+    const added = new Set(addPens.flatMap(p => p.id ? [p.id] : []))
+    if (addPens.length) meta2d.addPens(addPens, false)
+    if (autoConnect.value) {
+      for (const { rootId, pointId, title, fromSide, toSide } of createdGroups) {
+        const groupPen = meta2d.store.pens[rootId]
+        if (!groupPen) continue
+        const line = connectEquipToPoint(equipPen as Pen, groupPen, layoutMode.value, {
+          layerName: `${title} ${t('equip.link')}`,
+          tags: ['point-link-group-' + pointId, equipId],
+          fromSide,
+          toSide,
+        })
+        if (line?.id) added.add(line.id)
+      }
+    }
+
+    const roots = meta2d.store.data.pens.filter(p => p.id && removed.has(p.id) && !p.parentId)
+    if (roots.length) meta2d.delete(roots, true, false)
+    meta2d.pushHistory({ type: EditType.Replace, initPens: before, pens: snapshotBatch(equipPen.id, added) })
+    meta2d.active([meta2d.store.pens[equipPen.id]], true)
+    meta2d.render()
+    refreshCanvasStats(meta2d)
+    setSignalData()
+    notifyApplied()
+    return
+  }
+
+  // 3. 按信号独立：若此前为聚合卡片则整体转换，否则按增量差值同步
+  const convertingFromGroup = findEquipmentGroupCards().length > 0
+  const keysToCreate = convertingFromGroup ? checkedKeys.value : add
+  const removed = collectRemovedIds(remove, convertingFromGroup, false)
+  const occupiedRects = collectOccupiedRects(removed)
 
   const placements = computeSmartPointPositions(
-    {
-      x: equipRect?.x ?? 240,
-      y: equipRect?.y ?? 180,
-      width: equipRect?.width || 150,
-      height: equipRect?.height || 110,
-    },
-    add.length,
+    normalizedEquipRect,
+    keysToCreate.length,
     layoutMode.value,
     { width: 140, height: 98 },
     { x: 18, y: 18 },
     occupiedRects,
   )
 
-  if (!equipPen?.id || placements.length !== add.length) {
+  if (placements.length !== keysToCreate.length) {
     Message.warning(t('equip.layoutFailed'))
     return
   }
-  const textColor = getDefaultPenColor()
-  const { scale = 1, origin = { x: 0, y: 0 } } = meta2d.store.data
+
   const addPens: ExtendedPen[] = []
-  const createdPoints: { rootId: string; key: string; pointName: string }[] = []
+  const createdPoints: { rootId: string; key: string; pointName: string; fromSide: AnchorSide; toSide: AnchorSide }[] = []
 
-  add.forEach((key, idx) => {
-    const lastDividerIndex = key.lastIndexOf('-')
-    const [pointId, signalType] = [key.slice(0, lastDividerIndex), key.slice(lastDividerIndex + 1)]
-    const pointName = pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
-    const signalInfo = SIGNAL_INFO_MAP[signalType] || SIGNAL_INFO_MAP.A
-    const meta = signalMeta.find(m => m.key === signalType) || signalMeta[0]
+  keysToCreate.forEach((key, idx) => {
     const placement = placements[idx]
-    const id = s8()
-
-    const pointObj = createBaseCombinePoint(
-      pointName,
-      graphicLabel(signalInfo.nameText),
-      graphicLabel(signalInfo.valueText),
-      graphicLabel('实时在线'),
-      { id, dataId: key, tags: [equipId, pointId, 'hasPointId'] },
-    ) as ExtendedPen[]
-
-    const root = pointObj[0]
-    const spec = catalogPoint(equipId, pointId)
-    if (spec && (spec.signal ?? 'T') === signalType) {
-      root.sourceKey = spec.id
-      root.unit = spec.unit
-      root.precision = spec.precision
-    }
-    root.layerName = `${pointName} (${signalInfo.nameText})`
-    // addPens(pens, false) 接收缩放后的画布坐标；子图元保持 0..1 相对比例。
-    root.x = Math.round(placement.x * scale + origin.x)
-    root.y = Math.round(placement.y * scale + origin.y)
-    root.width = Math.round(placement.width * scale)
-    root.height = Math.round(placement.height * scale)
-
-    if (autoAlert.value) {
-      root.alertConfig = {
-        enabled: true,
-        min: 30,
-        max: 85,
-        alertColor: '#F53F3F',
-        normalColor: '#00B42A',
-      } satisfies PointAlertConfig
-    }
-
-    // 统一亮/暗色主题卡片外观与正圆指示灯
-    const border = getPointBorder()
-    pointObj[1].background = isDark.value ? meta.darkBg : meta.lightBg
-    pointObj[1].color = border
-    pointObj[1].globalAlpha = 0.92
-    pointObj[1].borderRadius = 0.08
-    pointObj[6].color = border
-    pointObj[6].activeColor = border
-    pointObj[6].hoverColor = border
-    pointObj[2].fontWeight = 'bold'
-    pointObj[2].textColor = textColor
-    pointObj[3].textColor = textColor
-    pointObj[4].fontWeight = 'bold'
-    pointObj[4].textColor = textColor
-    pointObj[5].fontSize = 11
-    pointObj[5].textColor = isDark.value ? '#A9B7CA' : '#52647D'
-    if (!isZh.value) {
-      Object.assign(pointObj[3], LONG_SIGNAL_LAYOUT.label)
-      Object.assign(pointObj[7], LONG_SIGNAL_LAYOUT.dot)
-    }
-    pointObj[7].y = 0.325
-    pointObj[7].width = 0.068
-    pointObj[7].height = 0.097
-
-    pointObj.forEach((o, i) => {
-      if (o.name === 'text') {
-        o.activeTextColor = o.hoverTextColor = o.textColor
-      }
-      if (i > 0) {
-        o.parentId = id
-      }
-    })
-    addPens.push(...pointObj)
-    createdPoints.push({ rootId: id, key, pointName })
+    const built = buildStandalonePoint(key, placement, existingConfigs.get(key), keepLabel, scale, origin)
+    addPens.push(...built.pens)
+    createdPoints.push({ rootId: built.rootId, key, pointName: built.pointName, fromSide: placement.fromSide, toSide: placement.toSide })
   })
 
-  // 同步增删和连线只生成一条 Replace 历史，设备的 connectedLines 也必须随之还原。
-  const removed = new Set<string>()
-  for (const key of remove) {
-    for (const id of pointIdKeyMap.value[key] ?? []) {
-      removed.add(id)
-      for (const child of meta2d.store.pens[id]?.children ?? []) removed.add(child)
-    }
-    for (const link of meta2d.find('point-link-' + key)) {
-      if (link.id && link.tags?.includes(equipId)) removed.add(link.id)
-    }
-  }
   const before = snapshotBatch(equipPen.id, removed)
   const added = new Set(addPens.flatMap(p => p.id ? [p.id] : []))
   if (addPens.length) meta2d.addPens(addPens, false)
   if (autoConnect.value) {
-    for (const { rootId, key, pointName } of createdPoints) {
+    for (const { rootId, key, pointName, fromSide, toSide } of createdPoints) {
       const pointPen = meta2d.store.pens[rootId]
       if (!pointPen) continue
-      const line = connectEquipToPoint(equipPen, pointPen, layoutMode.value, {
+      const line = connectEquipToPoint(equipPen as Pen, pointPen, layoutMode.value, {
         layerName: pointName + ' ' + t('equip.link'),
         tags: ['point-link-' + key, equipId],
+        fromSide,
+        toSide,
       })
       if (line?.id) added.add(line.id)
     }
@@ -364,7 +882,7 @@ function autoGeneratePoints() {
   meta2d.render()
   refreshCanvasStats(meta2d)
   setSignalData()
-  Message.success(t('equip.pointsApplied', { add: add.length, remove: remove.length }))
+  notifyApplied()
 }
 </script>
 
@@ -495,7 +1013,7 @@ function autoGeneratePoints() {
         </div>
       </div>
 
-      <!-- 智能排布与联动选项 -->
+      <!-- 卡片粒度、智能排布与联动选项 -->
       <div
         pt-2
         border-t="1 solid"
@@ -503,11 +1021,38 @@ function autoGeneratePoints() {
         flex="~ col"
         gap-2
       >
+        <div flex="~ col" gap-1>
+          <div flex items-center justify-between text-11px>
+            <span op70>{{ t('equip.displayMode') }}</span>
+            <div flex items-center gap-1>
+              <button
+                v-for="m in modeChoices"
+                :key="m[0]"
+                type="button"
+                px-2
+                py-0.5
+                rounded-md
+                text-11px
+                border="1 solid"
+                cursor-pointer
+                transition
+                :class="displayMode === m[0] ? 'border-accent bg-accent-soft text-accent font-medium' : 'border-base op70 hover:op100 hover:bg-hover'"
+                @click="displayMode = m[0]"
+              >
+                {{ t(m[1]) }}
+              </button>
+            </div>
+          </div>
+          <div text-10px op55 leading-snug>
+            {{ t(modeHintKey) }}
+          </div>
+        </div>
+
         <div flex items-center justify-between text-11px>
           <span op70>{{ t('equip.layoutMode') }}</span>
           <div flex items-center gap-1>
             <button
-              v-for="m in ([['bottom', 'equip.layoutBottom'], ['right', 'equip.layoutRight'], ['grid', 'equip.layoutGrid']] as const)"
+              v-for="m in layoutChoices"
               :key="m[0]"
               type="button"
               px-2
@@ -537,20 +1082,31 @@ function autoGeneratePoints() {
       </div>
 
       <div
-        v-if="pendingDiff.add.length || pendingDiff.remove.length"
+        v-if="hasChanges"
         role="status"
         text-xs
         leading-relaxed
         :class="pendingDiff.remove.length ? 'text-red-500' : 'text-accent'"
       >
-        {{ t('equip.changes', { add: pendingDiff.add.length, links: autoConnect ? pendingDiff.add.length : 0, remove: pendingDiff.remove.length }) }}
+        <template v-if="modeChanged">
+          {{ t('equip.changesConvert', { mode: t(modeLabelKey), total: checkedKeys.length }) }}
+        </template>
+        <template v-else-if="displayMode === 'device' && checkedKeys.length">
+          {{ t('equip.changesDevice', { total: checkedKeys.length, add: pendingDiff.add.length, remove: pendingDiff.remove.length }) }}
+        </template>
+        <template v-else-if="displayMode === 'point' && checkedKeys.length">
+          {{ t('equip.changesPoint', { cards: checkedPointCount, total: checkedKeys.length, add: pendingDiff.add.length, remove: pendingDiff.remove.length }) }}
+        </template>
+        <template v-else>
+          {{ t('equip.changes', { add: pendingDiff.add.length, links: autoConnect ? pendingDiff.add.length : 0, remove: pendingDiff.remove.length }) }}
+        </template>
       </div>
       <div flex items-center gap-1.5 pt-1>
         <a-button
           type="primary"
           size="mini"
           flex-1
-          :disabled="!pendingDiff.add.length && !pendingDiff.remove.length"
+          :disabled="!hasChanges"
           @click="autoGeneratePoints"
         >
           {{ t('equip.applyPoints') }}

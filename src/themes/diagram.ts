@@ -1,9 +1,11 @@
 import { DEFAULT_BACKGROUND_COLOR, DEFAULT_PEN_COLOR } from '~/constants/defaults'
+import { isPointCard } from '~/runtime/identity'
 import { industrialColor, industrialPenColors } from '~/themes/industrial'
 import type { ExtendedMeta2dData, ExtendedPen } from '~/types'
 
 // 亮/暗模式卡片配色成对映射，保证测点与模板卡片在暗色画布上同样具有高对比度
 const CARD_FILL_PAIRS: [string, string][] = [
+  ['#F8FAFC', '#162032'],
   ['#E8F3FF', '#17253B'],
   ['#FFF7E8', '#2C2214'],
   ['#F5E8FF', '#271A38'],
@@ -95,10 +97,10 @@ export function diagramTheme(data: Partial<ExtendedMeta2dData>, dark: boolean) {
     // 组合图元的属性会递归写入子项，测点卡片、读数和状态灯需分别转换。
     if (!follows) return {}
     const patch: Partial<ExtendedPen> = industrial ? industrialPenColors(pen, dark) : {}
-    if (pen.name?.startsWith('point-combine')) {
+    if (isPointCard(pen.name)) {
       return patch.alertConfig ? { alertConfig: patch.alertConfig } : {}
     }
-    const point = parent?.name?.startsWith('point-combine')
+    const point = isPointCard(parent?.name)
     if (point && pen.__normalTextColor && isDefault(pen.__normalTextColor)) patch.__normalTextColor = foreground
     const fill = mapCardBackground(pen.background, dark)
     if (fill) patch.background = fill

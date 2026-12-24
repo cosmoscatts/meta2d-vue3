@@ -372,3 +372,79 @@ it('独立状态源驱动四态与管道，质量超时保留告警和用户设�
     vi.useRealTimers()
   }
 })
+
+it('一框多测点卡片支持逐行遥测、告警、超时隔离及精准点击识别', async () => {
+  vi.useFakeTimers()
+  const { createPointGroupCard, computePointGroupSize } = await import('../src/graphics/measurementPoint')
+  const { identify } = await import('../src/runtime/identity')
+
+  expect(computePointGroupSize(4)).toMatchObject({ cols: 1, width: 240 })
+  expect(computePointGroupSize(10)).toMatchObject({ cols: 2, width: 452 })
+
+  const groupPens = createPointGroupCard([
+    {
+      pointId: 'PT_TEMP',
+      signalType: 'T',
+      dataId: 'PT_TEMP-T',
+      label: '轴承温度',
+      placeholder: '-- ℃',
+      sourceKey: 'P101.T',
+      unit: '℃',
+      precision: 1,
+      alertConfig: { enabled: true, min: 10, max: 80, alertColor: '#F53F3F', normalColor: '#00B42A' },
+    },
+    {
+      pointId: 'PT_FLOW',
+      signalType: 'V',
+      dataId: 'PT_FLOW-V',
+      label: '出口流量',
+      placeholder: '-- m³/h',
+      sourceKey: 'P101.F',
+      unit: 'm³/h',
+      precision: 1,
+      alertConfig: { enabled: true, min: 5, max: 100, alertColor: '#F53F3F', normalColor: '#00B42A' },
+    },
+  ], { equipId: 'P101', title: '1# 循环水泵' })
+
+  const pens: MockPenMap = Object.fromEntries(groupPens.map(p => [p.id || '', p]))
+  const [root, _bg, _header, _divider, dot1, label1, val1, dot2, , val2] = groupPens
+  const instance = createMockMeta2d(pens)
+  Object.assign(instance, { store: { pens, animates: new Set(), data: { defaultStaleTimeout: 2, pens: groupPens } } })
+
+  try {
+    startRuntime(instance)
+    // 点击行标签或值命中对应测点，点击卡片标题命中所属设备
+    expect(identify(instance, label1)).toMatchObject({ kind: 'point', penId: val1.id, equipmentId: 'P101', pointId: 'PT_TEMP', sourceKey: 'P101.T', label: '轴承温度' })
+    expect(identify(instance, root)).toMatchObject({ kind: 'equipment', penId: root.id, equipmentId: 'P101', label: '1# 循环水泵' })
+
+    // 遥测更新与越限告警仅影响对应行，互不干扰，且设计态值保持洁净
+    dispatchTelemetryPayload([
+      { id: 'P101.T', value: 88.5, time: '10:00:01' },
+      { id: 'P101.F', value: 42.3, time: '10:00:01' },
+    ], instance)
+    expect(val1.text).toBe('88.5 ℃')
+    expect(val1.textColor).toBe('#F53F3F')
+    expect(dot1.background).toBe('#F53F3F')
+    expect(val2.text).toBe('42.3 m³/h')
+    expect(dot2.background).toBe('#00B42A')
+    expect(getActiveAlerts(instance).value).toHaveLength(1)
+    expect(getActiveAlerts(instance).value[0]).toMatchObject({ penId: val1.id, sourceKey: 'P101.T', label: '轴承温度', reason: 'high' })
+    expect(designPen(instance, val1)).toMatchObject({ text: '-- ℃', textColor: '#1E293B' })
+
+    // 超时后状态灯变灰，保留最后有效值与已有告警
+    vi.advanceTimersByTime(2000)
+    expect(qualityOf(instance, val1.id || '')).toBe('stale')
+    expect(qualityOf(instance, val2.id || '')).toBe('stale')
+    expect(dot1.background).toBe('#94a3b8')
+    expect(val2.text).toBe('42.3 m³/h')
+    expect(val2.textColor).toBe('#94a3b8')
+    expect(getActiveAlerts(instance).value[0].quality).toBe('stale')
+
+    // 重置整个聚合卡片时清理全部子行告警
+    resetBinding(instance, root)
+    expect(getActiveAlerts(instance).value).toHaveLength(0)
+  } finally {
+    disposeRuntime(instance)
+    vi.useRealTimers()
+  }
+})

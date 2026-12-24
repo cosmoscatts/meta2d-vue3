@@ -5,7 +5,7 @@ import { ref } from 'vue'
 import type { ExtendedMeta2dData, ExtendedPen, PointAlertConfig } from '~/types'
 
 import { clearDesign, paint, pruneDesign } from './design'
-import { pointIdentity } from './identity'
+import { isPointGroup, pointIdentity, resolvePointParts } from './identity'
 import { applyLink, paintMachine } from './linkage'
 import type { LinkState } from './linkage'
 import type { DataQuality, ViewerAlert } from './types/viewer'
@@ -171,13 +171,34 @@ function child(instance: Meta2d, pen: ExtendedPen, index: number) {
   return id ? instance.store?.pens?.[id] ?? instance.findOne(id) : undefined
 }
 
+function partsOf(instance: Meta2d, point: ExtendedPen) {
+  const resolved = resolvePointParts(instance.store?.pens as Record<string, ExtendedPen> | undefined, point)
+  if (resolved.grouped) return resolved
+  return {
+    ...resolved,
+    label: resolved.label ?? child(instance, point, 1),
+    value: resolved.value ?? child(instance, point, 3),
+    time: resolved.time ?? child(instance, point, 4),
+    dot: resolved.dot ?? child(instance, point, 6),
+  }
+}
+
 function lamp(instance: Meta2d, point: ExtendedPen, color: string) {
-  const led = child(instance, point, 6)
+  const led = partsOf(instance, point).dot
   if (led) paint(instance, led, { color, background: color })
 }
 
 export function resetBinding(instance: Meta2d, pen: ExtendedPen) {
   if (!pen.id) return
+  if (isPointGroup(pen.name)) {
+    for (const childId of pen.children ?? []) {
+      runtimes.get(instance)?.entries.delete(childId)
+      updateActiveAlertList(getActiveAlerts(instance), null, childId)
+      const item = instance.store.pens[childId]
+      if (item) paint(instance, item, {})
+    }
+    return
+  }
   runtimes.get(instance)?.entries.delete(pen.id)
   updateActiveAlertList(getActiveAlerts(instance), null, pen.id)
   if (pen.type === 1) {
@@ -188,9 +209,14 @@ export function resetBinding(instance: Meta2d, pen: ExtendedPen) {
   if (!instance.store.pens[pen.id]) return
   paint(instance, pen, {})
   if (pen.tags?.includes('hasPointId')) {
-    for (const id of pen.children ?? []) {
-      const item = instance.store.pens[id]
-      if (item) paint(instance, item, {})
+    const p = partsOf(instance, pen)
+    if (p.grouped) {
+      if (p.dot) paint(instance, p.dot, {})
+    } else {
+      for (const id of pen.children ?? []) {
+        const item = instance.store.pens[id]
+        if (item) paint(instance, item, {})
+      }
     }
   }
 }
@@ -203,7 +229,7 @@ export function clearThresholdAlert(instance: Meta2d, point: ExtendedPen, reset 
   const current = alerts.value.find(a => (a.penId ?? a.id) === id)
   if (!current || current.reason === 'invalid') return
   updateActiveAlertList(alerts, null, id)
-  const value = child(instance, point, 3)
+  const value = partsOf(instance, point).value
   if (value) paint(instance, value, { text: value.text })
   const quality = qualityOf(instance, id)
   lamp(instance, point, quality === 'good' ? point.alertConfig?.normalColor || '#00B42A' : quality === 'bad' ? '#FF7D00' : '#94a3b8')
@@ -222,9 +248,9 @@ export function showPending(instance: Meta2d) {
   for (const pen of (instance.store.data.pens || []) as ExtendedPen[]) {
     if (!pen.id || qualityOf(instance, pen.id) !== 'pending') continue
     if (pen.tags?.includes('hasPointId') && (pen.staleTimeout ?? (instance.store.data as ExtendedMeta2dData).defaultStaleTimeout)) {
+      const p = partsOf(instance, pen)
       lamp(instance, pen, '#94a3b8')
-      const time = child(instance, pen, 4)
-      if (time) paint(instance, time, { text: '—' })
+      if (p.time) paint(instance, p.time, { text: '—' })
       changed = true
     }
     if (pen.type === 1 && pen.sourceKey && instance.store.animates?.has(pen)) instance.stopAnimate([pen])
@@ -268,8 +294,12 @@ export function startRuntime(instance: Meta2d, notify?: () => void) {
           const alert = getActiveAlerts(instance).value.find(a => a.penId === id)
           if (alert) alert.quality = 'stale'
           lamp(instance, pen, '#94a3b8')
-          const time = child(instance, pen, 4)
-          if (time) paint(instance, time, { text: '— STALE —' })
+          const p = partsOf(instance, pen)
+          if (p.time) {
+            paint(instance, p.time, { text: '— STALE —' })
+          } else if (p.grouped && p.value && !alert) {
+            paint(instance, p.value, { text: p.value.text, textColor: '#94a3b8', activeTextColor: '#94a3b8', hoverTextColor: '#94a3b8' })
+          }
         } else {
           if (pen.machineKind) {
             entry.status = 'unknown'
@@ -294,13 +324,9 @@ function writePoint(instance: Meta2d, reading: PointData, point?: ExtendedPen) {
   const { time, value } = reading
   const id = point?.dataId || reading.id
   const penId = point?.id ?? id
-  const targets = (index: number, suffix: string) => {
-    if (!point) return instance.find(id + suffix)
-    const pen = child(instance, point, index)
-    return pen ? [pen] : []
-  }
-  const values = targets(3, '__value')
-  const times = targets(4, '__time')
+  const p = point ? partsOf(instance, point) : undefined
+  const values = p ? (p.value ? [p.value] : []) : instance.find(id + '__value')
+  const times = p ? (p.time ? [p.time] : []) : instance.find(id + '__time')
   if (!values.length && !times.length) return false
 
   const numeric = parseTelemetryNumber(value)
@@ -318,10 +344,14 @@ function writePoint(instance: Meta2d, reading: PointData, point?: ExtendedPen) {
       paint(instance, pen, evaluation.isAlert ? { text, textColor: color, activeTextColor: color, hoverTextColor: color } : { text })
     }
   }
-  if (point?.children?.length !== 7) return true
+  if (!point || (!p?.grouped && point.children?.length !== 7)) return true
   const list = getActiveAlerts(instance)
   const previous = list.value.find(a => (a.penId ?? a.id) === penId)
   const keepAlarm = numeric === null && previous && previous.reason !== 'invalid'
+  if (numeric === null && p?.grouped && p.value && !keepAlarm) {
+    // 聚合行无独立时间戳，恢复非法值时的文本颜色并保留最后有效值
+    paint(instance, p.value, { text: p.value.text })
+  }
   lamp(instance, point, keepAlarm ? color : numeric === null ? '#FF7D00' : evaluation.isAlert ? color : config?.normalColor || '#00B42A')
   if (keepAlarm) {
     previous.quality = 'bad'
@@ -336,7 +366,7 @@ function writePoint(instance: Meta2d, reading: PointData, point?: ExtendedPen) {
       ...pointIdentity(point.tags),
       sourceKey: point.sourceKey,
       dataId: id,
-      label: child(instance, point, 1)?.text || id,
+      label: p?.label?.text || id,
       value: numeric,
       rawValue: numeric === null ? String(value ?? '') : undefined,
       reason: evaluation.reason,

@@ -18,7 +18,8 @@ const multi = computed(() => selections.mode === SelectionMode.Multi)
 const inspectLabel = computed(() => {
   switch (selections.mode) {
     case SelectionMode.Equip: return t('equip.batchTitle')
-    case SelectionMode.Point: return t('props.sectionBinding')
+    case SelectionMode.Point:
+    case SelectionMode.PointGroup: return t('props.sectionBinding')
     case SelectionMode.Line: return t('props.sectionAnimate')
     default: return t('toolbar.inspect')
   }
@@ -83,6 +84,7 @@ function inspect() {
   inspectorTarget.value = {
     [SelectionMode.Line]: 'props.sectionAnimate',
     [SelectionMode.Point]: 'props.sectionBinding',
+    [SelectionMode.PointGroup]: 'props.sectionBinding',
     [SelectionMode.Equip]: 'props.sectionBinding',
     [SelectionMode.Pen]: 'props.sectionStyle',
     [SelectionMode.Multi]: 'props.sectionAlign',

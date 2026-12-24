@@ -385,10 +385,7 @@ declare global {
   export type { HostDocument } from './utils/editorHost'
   import('./utils/editorHost')
   // @ts-ignore
-  export type { AnchorSide } from './utils/meta2d/point/connect'
-  import('./utils/meta2d/point/connect')
-  // @ts-ignore
-  export type { PointLayoutMode, BoxRect, PointPlacement } from './utils/meta2d/point/layout'
+  export type { PointLayoutMode, AnchorSide, BoxRect, PointPlacement } from './utils/meta2d/point/layout'
   import('./utils/meta2d/point/layout')
 }
 

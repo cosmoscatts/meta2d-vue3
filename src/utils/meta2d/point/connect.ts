@@ -2,9 +2,7 @@ import type { Pen, Point } from '@meta2d/core'
 
 import type { ExtendedPen } from '~/types'
 
-import type { PointLayoutMode } from './layout'
-
-export type AnchorSide = 'top' | 'right' | 'bottom' | 'left'
+import type { AnchorSide, PointLayoutMode } from './layout'
 
 /**
  * 根据几何位置从图元已计算的 worldAnchors 中挑选指定方位（上/右/下/左）的锚点
@@ -38,14 +36,14 @@ export function connectEquipToPoint(
   equipPen: Pen,
   pointPen: Pen,
   mode: PointLayoutMode,
-  opts: { layerName: string; tags: string[] },
+  opts: { layerName: string; tags: string[]; fromSide?: AnchorSide; toSide?: AnchorSide },
 ): Pen | undefined {
   if (!meta2d || !equipPen || !pointPen) {
     return undefined
   }
 
-  const fromSide: AnchorSide = mode === 'right' ? 'right' : 'bottom'
-  const toSide: AnchorSide = mode === 'right' ? 'left' : 'top'
+  const fromSide: AnchorSide = opts.fromSide ?? (mode === 'right' ? 'right' : 'bottom')
+  const toSide: AnchorSide = opts.toSide ?? (mode === 'right' ? 'left' : 'top')
   const fromAnchor = pickAnchorBySide(equipPen, fromSide)
   const toAnchor = pickAnchorBySide(pointPen, toSide)
 

@@ -67,7 +67,7 @@ export function parseDiagramFile(text: string): ExtendedMeta2dData {
   }
   const ids = new Set<string>()
   const pens = raw.pens.map((item: unknown) => {
-    if (!record(item) || typeof item.name !== 'string' || (!SHAPES.has(item.name) && !/^point-combine-[\w-]+$/.test(item.name))) throw new Error('Unsupported shape')
+    if (!record(item) || typeof item.name !== 'string' || (!SHAPES.has(item.name) && !/^point-(?:combine|group)-[\w-]+$/.test(item.name))) throw new Error('Unsupported shape')
     if (item.id != null) {
       if (!validId(item.id) || ids.has(item.id)) throw new Error('Invalid id')
       ids.add(item.id)

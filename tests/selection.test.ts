@@ -1,7 +1,7 @@
 import type { Pen } from '@meta2d/core'
 import { describe, expect, it } from 'vitest'
 
-import { resolveSelectionMode, SelectionMode, useSelection } from '../src/composables/editor/useSelection'
+import { canUncombine, resolveSelectionMode, SelectionMode, useSelection } from '../src/composables/editor/useSelection'
 
 describe('selection mode resolution', () => {
   it('returns File when nothing is selected', () => {
@@ -14,11 +14,14 @@ describe('selection mode resolution', () => {
     expect(resolveSelectionMode(pens)).toBe(SelectionMode.Multi)
   })
 
-  it('distinguishes Equip, Point, Line, and generic Pen', () => {
+  it('distinguishes Equip, Point, PointGroup, Line, and generic Pen', () => {
     expect(resolveSelectionMode([{ id: '1', name: 'image' }] as Pen[])).toBe(SelectionMode.Equip)
     expect(resolveSelectionMode([{ id: '2', name: 'point-combine-abc123' }] as Pen[])).toBe(SelectionMode.Point)
+    expect(resolveSelectionMode([{ id: '2b', name: 'point-group-abc123', children: ['c1'] }] as Pen[])).toBe(SelectionMode.PointGroup)
     expect(resolveSelectionMode([{ id: '3', name: 'line', type: 1 }] as Pen[])).toBe(SelectionMode.Line)
     expect(resolveSelectionMode([{ id: '4', name: 'rectangle' }] as Pen[])).toBe(SelectionMode.Pen)
+    expect(canUncombine({ name: 'point-group-abc123', children: ['c1'] })).toBe(false)
+    expect(canUncombine({ name: 'combine', children: ['c1'] })).toBe(true)
   })
 
   it('updates reactive selections state via useSelection', () => {

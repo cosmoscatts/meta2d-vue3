@@ -433,15 +433,22 @@ usePenLifecycleEvents(getPen)
           />
         </a-form-item>
         <a-form-item :label="t('data.unit')">
-          <a-input v-model="form.unit" :placeholder="t('data.auto')" @change="updateBinding" />
-          <a-input-number
-            v-model="form.precision"
-            :min="0"
-            :max="6"
-            :precision="0"
-            :title="t('data.precision')"
-            @change="updateBinding"
-          />
+          <div grid="~ cols-[minmax(0,1fr)_52px] gap-1.5" w-full>
+            <a-input
+              v-model="form.unit"
+              :placeholder="t('data.auto')"
+              @change="updateBinding"
+            />
+            <a-input-number
+              v-model="form.precision"
+              hide-button
+              :min="0"
+              :max="6"
+              :precision="0"
+              :title="t('data.precision')"
+              @change="updateBinding"
+            />
+          </div>
         </a-form-item>
       </a-form>
 

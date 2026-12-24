@@ -1,4 +1,5 @@
-export type PointLayoutMode = 'bottom' | 'right' | 'grid'
+export type PointLayoutMode = 'bottom' | 'sides' | 'right'
+export type AnchorSide = 'top' | 'right' | 'bottom' | 'left'
 
 export interface BoxRect {
   x: number
@@ -7,7 +8,10 @@ export interface BoxRect {
   height: number
 }
 
-export type PointPlacement = BoxRect
+export interface PointPlacement extends BoxRect {
+  fromSide: AnchorSide
+  toSide: AnchorSide
+}
 
 export function rectsOverlap(a: BoxRect, b: BoxRect, margin = 6): boolean {
   return !(
@@ -19,7 +23,10 @@ export function rectsOverlap(a: BoxRect, b: BoxRect, margin = 6): boolean {
 }
 
 /**
- * 纯函数：根据设备包围盒、排布模式与已有占位矩形，计算新增测点的无重叠位置
+ * 纯函数：根据设备包围盒、排布模式与已有占位矩形，计算新增测点的无重叠位置及最优连线锚点方位
+ * - bottom：1~3 张居中单排；≥4 张自动切换双列中轴走线通道，避免挡住左右工艺管道且连线不穿卡
+ * - sides：左右两侧对称分列，分别连设备左/右锚点，适合竖向工艺流
+ * - right：设备右侧竖列展开，优先单列排布
  */
 export function computeSmartPointPositions(
   equipRect: BoxRect,
@@ -49,7 +56,7 @@ export function computeSmartPointPositions(
     occupied.every(existing => !rectsOverlap(candidate, existing))
 
   if (mode === 'right') {
-    const maxRows = Math.min(3, Math.max(count, totalExpected))
+    const maxRows = Math.min(4, Math.max(count, totalExpected))
     const totalH = maxRows * cardH + (maxRows - 1) * gap.y
     const startX = Math.round(equipRightX + 52)
     const startY = Math.round(equipCenterY - totalH / 2)
@@ -62,43 +69,79 @@ export function computeSmartPointPositions(
       const x = startX + col * (cardW + gap.x)
       const y = startY + row * (cardH + gap.y)
       const candidate: BoxRect = { x, y, width: cardW, height: cardH }
-      if (!isFree(candidate)) {
-        continue
-      }
+      if (!isFree(candidate)) continue
+      occupied.push(candidate)
+      results.push({ x, y, width: cardW, height: cardH, fromSide: 'right', toSide: 'left' })
+    }
+    return results
+  }
+
+  if (mode === 'sides') {
+    const rowsPerBand = Math.min(4, Math.max(1, Math.ceil(count / 2)))
+    const totalH = rowsPerBand * cardH + (rowsPerBand - 1) * gap.y
+    const startY = Math.round(equipCenterY - totalH / 2)
+    const bandCapacity = rowsPerBand * 2
+
+    let slot = 0
+    while (results.length < count && slot < maxSlots) {
+      const band = Math.floor(slot / bandCapacity)
+      const inBand = slot % bandCapacity
+      const isRight = inBand % 2 === 1
+      const row = Math.floor(inBand / 2)
+      slot += 1
+      const x = isRight
+        ? Math.round(equipRightX + 52) + band * (cardW + gap.x)
+        : Math.round(equipRect.x - 52 - cardW) - band * (cardW + gap.x)
+      const y = startY + row * (cardH + gap.y)
+      const candidate: BoxRect = { x, y, width: cardW, height: cardH }
+      if (!isFree(candidate)) continue
       occupied.push(candidate)
       results.push({
         x,
         y,
         width: cardW,
         height: cardH,
+        fromSide: isRight ? 'right' : 'left',
+        toSide: isRight ? 'left' : 'right',
       })
     }
     return results
   }
 
-  const maxCols = mode === 'grid' ? 2 : 3
-  const cols = occupied.length > 0 ? maxCols : Math.min(maxCols, count)
-  const totalW = cols * cardW + (cols - 1) * gap.x
-  const startX = Math.round(equipCenterX - totalW / 2)
-  const startY = Math.round(equipBottomY + 52)
+  // 下方模式：1~3 张居中单排（顶锚点接入），≥4 张或增量多卡切换为双列中轴 40px 走线通道（零穿卡）
+  if (occupied.length === 0 && count <= 3) {
+    const totalW = count * cardW + (count - 1) * gap.x
+    const startX = Math.round(equipCenterX - totalW / 2)
+    const y = Math.round(equipBottomY + 52)
+    for (let i = 0; i < count; i++) {
+      const x = startX + i * (cardW + gap.x)
+      results.push({ x, y, width: cardW, height: cardH, fromSide: 'bottom', toSide: 'top' })
+    }
+    return results
+  }
+
+  const channelGap = Math.max(40, gap.x * 2)
+  const leftX = Math.round(equipCenterX - channelGap / 2 - cardW)
+  const rightX = Math.round(equipCenterX + channelGap / 2)
+  const startY = Math.round(equipBottomY + 44)
 
   let slot = 0
   while (results.length < count && slot < maxSlots) {
-    const row = Math.floor(slot / cols)
-    const col = slot % cols
+    const row = Math.floor(slot / 2)
+    const isRight = slot % 2 === 1
     slot += 1
-    const x = startX + col * (cardW + gap.x)
+    const x = isRight ? rightX : leftX
     const y = startY + row * (cardH + gap.y)
     const candidate: BoxRect = { x, y, width: cardW, height: cardH }
-    if (!isFree(candidate)) {
-      continue
-    }
+    if (!isFree(candidate)) continue
     occupied.push(candidate)
     results.push({
       x,
       y,
       width: cardW,
       height: cardH,
+      fromSide: 'bottom',
+      toSide: isRight ? 'left' : 'right',
     })
   }
 

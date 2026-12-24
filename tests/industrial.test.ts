@@ -129,3 +129,48 @@ it('组合换绑按 ID 去重，只有明确重新关联才更新子标签', () 
   expect(changes[0].patch.tags).toEqual(['P202', 'P202.T', 'hasPointId', 'keep'])
   expect(changes[1].patch.tags).toEqual(['style', 'P202.T__value'])
 })
+
+it('一框多测点卡片（按设备 / 按测点）支持白名单校验、亮暗主题、数据引用及批量换绑', async () => {
+  if (typeof globalThis.location === 'undefined') {
+    Object.defineProperty(globalThis, 'location', { configurable: true, writable: true, value: { href: 'http://localhost/', host: 'localhost', hostname: 'localhost', origin: 'http://localhost', pathname: '/', search: '', hash: '' } })
+  }
+  const { createPointGroupCard, computePointGroupSize } = await import('../src/graphics/measurementPoint')
+  const { parseDiagramFile } = await import('../src/utils/diagramFile')
+
+  expect(computePointGroupSize(4, true)).toMatchObject({ cols: 1, width: 204 })
+
+  const groupPens = createPointGroupCard([
+    { pointId: 'P101.T', signalType: 'T', dataId: 'P101.T-T', label: '温度', placeholder: '-- ℃', sourceKey: 'P101.T', unit: '℃' },
+    { pointId: 'P101.F', signalType: 'V', dataId: 'P101.F-V', label: '流量', placeholder: '-- m³/h', sourceKey: 'P101.F', unit: 'm³/h' },
+  ], { equipId: 'P101', title: '1# 水泵' })
+
+  const pointScopedPens = createPointGroupCard([
+    { pointId: 'P101.B1', signalType: 'A', dataId: 'P101.B1-A', label: '加速度', placeholder: '-- m/s²', sourceKey: 'P101.B1.A' },
+    { pointId: 'P101.B1', signalType: 'T', dataId: 'P101.B1-T', label: '温度', placeholder: '-- ℃', sourceKey: 'P101.B1.T' },
+  ], { equipId: 'P101', pointId: 'P101.B1', title: '前轴承', compact: true })
+
+  // JSON 导入校验通过（按设备 + 按测点卡片）
+  const parsed = parseDiagramFile(JSON.stringify({ pens: [...groupPens, ...pointScopedPens] }))
+  expect(parsed.pens).toHaveLength(groupPens.length + pointScopedPens.length)
+
+  // 亮暗主题背景和边框映射
+  const darkTheme = diagramTheme({}, true)
+  expect(darkTheme.penColors(groupPens[1], groupPens[0])).toMatchObject({ background: '#162032', color: '#3B4E6B' })
+
+  // 数据引用跳过容器本身，只列出真实测点行；批量换绑同步容器、按测点标签与测点行
+  const penMap = Object.fromEntries([...groupPens, ...pointScopedPens].map(p => [p.id || '', p]))
+  const refs = dataReferences(penMap, [])
+  expect(refs.rows).toHaveLength(4)
+  expect(refs.rows.map(r => r.key)).toEqual(['P101.T', 'P101.F', 'P101.B1.A', 'P101.B1.T'])
+
+  const targets = collectBindings([groupPens[0], pointScopedPens[0]], penMap)
+  const changes = planRebind(targets, penMap, 'P101', 'P202', true)
+  expect(changes.find(c => c.id === groupPens[0].id)?.patch.tags).toEqual(['P202', 'hasPointGroup'])
+  expect(changes.find(c => c.id === pointScopedPens[0].id)?.patch.tags).toEqual(['P202', 'P202.B1', 'hasPointGroup'])
+  const row1Change = changes.find(c => c.id === groupPens[6].id)
+  expect(row1Change?.patch).toMatchObject({
+    sourceKey: 'P202.T',
+    dataId: 'P202.T-T',
+    tags: ['P202', 'P202.T', 'hasPointId', 'P202.T-T__value'],
+  })
+})

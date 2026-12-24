@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core'
 
+import { isPointCard, isPointGroup } from '~/runtime/identity'
 import type { ExtendedPen } from '~/types'
 
 defineOptions({ name: 'LayersPanel' })
@@ -30,7 +31,10 @@ function getPenIcon(pen: Pen): string {
   if (name === 'image') {
     return 'i-lucide:cpu'
   }
-  if (name.startsWith('point-combine')) {
+  if (isPointGroup(name)) {
+    return 'i-lucide:list-checks'
+  }
+  if (isPointCard(name)) {
     return 'i-lucide:activity'
   }
   if (name === 'text') {
@@ -51,7 +55,7 @@ function getPenLabel(pen: Pen): string {
   if (text) {
     return text
   }
-  if (pen.name?.startsWith('point-combine') && pen.children?.length) {
+  if (isPointCard(pen.name) && pen.children?.length) {
     const titleChild = meta2d?.findOne(pen.children[1])
     if (titleChild?.text) {
       return titleChild.text

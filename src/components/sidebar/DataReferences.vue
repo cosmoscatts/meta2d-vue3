@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPointGroup } from '~/runtime/identity'
 import { dataReferences } from '~/utils/bindings'
 
 defineOptions({ name: 'DataReferences' })
@@ -22,8 +23,10 @@ const rows = computed(() => {
 function locate(id: string) {
   const pen = meta2d.store.pens[id]
   if (!pen) return
-  meta2d.active([pen], true)
-  meta2d.gotoView(pen)
+  const parent = pen.parentId ? meta2d.store.pens[pen.parentId] : undefined
+  const target = parent && isPointGroup(parent.name) ? parent : pen
+  meta2d.active([target], true)
+  meta2d.gotoView(target)
 }
 </script>
 

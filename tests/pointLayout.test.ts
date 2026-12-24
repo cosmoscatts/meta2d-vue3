@@ -9,30 +9,47 @@ describe('computeSmartPointPositions', () => {
     expect(computeSmartPointPositions(equipRect, 0)).toEqual([])
   })
 
-  it('lays out points horizontally centered beneath the equipment without overlap', () => {
+  it('lays out 1~3 points horizontally centered beneath the equipment with top anchors', () => {
     const spots = computeSmartPointPositions(equipRect, 3, 'bottom')
     expect(spots).toHaveLength(3)
     // 全部位于设备下方 y = 150 + 110 + 52 = 312
     expect(spots.every(s => s.y === 312)).toBe(true)
+    expect(spots.every(s => s.fromSide === 'bottom' && s.toSide === 'top')).toBe(true)
     // 水平严格递增无重叠
     expect(spots[1].x).toBeGreaterThan(spots[0].x + spots[0].width)
     expect(spots[2].x).toBeGreaterThan(spots[1].x + spots[1].width)
   })
 
-  it('lays out points to the right of the equipment when mode is right', () => {
-    const spots = computeSmartPointPositions(equipRect, 2, 'right')
-    expect(spots).toHaveLength(2)
-    // 全部位于设备右侧 x = 200 + 150 + 52 = 402
-    expect(spots.every(s => s.x === 402)).toBe(true)
-    expect(spots[1].y).toBeGreaterThan(spots[0].y + spots[0].height)
+  it('switches to 2-column center-bus layout for >= 4 points under bottom mode without crossing cards', () => {
+    const spots = computeSmartPointPositions(equipRect, 6, 'bottom')
+    expect(spots).toHaveLength(6)
+    // 左列连右锚点、右列连左锚点，中间留出 >= 40px 走线通道
+    expect(spots[0].y).toBe(spots[1].y)
+    expect(spots[1].x - (spots[0].x + spots[0].width)).toBeGreaterThanOrEqual(40)
+    expect(spots[0]).toMatchObject({ fromSide: 'bottom', toSide: 'right' })
+    expect(spots[1]).toMatchObject({ fromSide: 'bottom', toSide: 'left' })
+    expect(spots[2].x).toBe(spots[0].x)
+    expect(spots[2].y).toBeGreaterThan(spots[0].y + spots[0].height)
   })
 
-  it('wraps into 2 columns when mode is grid', () => {
-    const spots = computeSmartPointPositions(equipRect, 4, 'grid')
+  it('flanks both sides symmetrically when mode is sides', () => {
+    const spots = computeSmartPointPositions(equipRect, 4, 'sides')
     expect(spots).toHaveLength(4)
+    expect(spots[0]).toMatchObject({ fromSide: 'left', toSide: 'right' })
+    expect(spots[1]).toMatchObject({ fromSide: 'right', toSide: 'left' })
+    expect(spots[0].x + spots[0].width).toBeLessThan(equipRect.x)
+    expect(spots[1].x).toBeGreaterThan(equipRect.x + equipRect.width)
     expect(spots[0].y).toBe(spots[1].y)
     expect(spots[2].y).toBeGreaterThan(spots[0].y + spots[0].height)
-    expect(spots[2].x).toBe(spots[0].x)
+  })
+
+  it('lays out up to 4 points in a clean single column to the right when mode is right', () => {
+    const spots = computeSmartPointPositions(equipRect, 4, 'right')
+    expect(spots).toHaveLength(4)
+    // 全部位于设备右侧 x = 200 + 150 + 52 = 402
+    expect(spots.every(s => s.x === 402)).toBe(true)
+    expect(spots.every(s => s.fromSide === 'right' && s.toSide === 'left')).toBe(true)
+    expect(spots[1].y).toBeGreaterThan(spots[0].y + spots[0].height)
   })
 
   it('avoids occupied slots when adding points incrementally in multiple batches', () => {
@@ -61,7 +78,7 @@ describe('replaceTagBySuffix', () => {
   })
 })
 
-it.each(['grid', 'bottom', 'right'] as const)('支持 %s 下的批量生成和旧测点占位', (mode) => {
+it.each(['bottom', 'sides', 'right'] as const)('支持 %s 下的批量生成和旧测点占位', (mode) => {
   const equipment = { x: 0, y: 0, width: 120, height: 90 }
   const existing = computeSmartPointPositions(equipment, 4, mode)
   const next = computeSmartPointPositions(equipment, 204, mode, undefined, undefined, existing)

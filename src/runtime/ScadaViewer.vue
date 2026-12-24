@@ -11,7 +11,7 @@ import { fitDiagram } from '~/utils/meta2d/viewport'
 
 import { restorePointColor } from './design'
 import { bindSocketHandler, dispatchTelemetryPayload } from './dispatch'
-import { identify } from './identity'
+import { identify, resolvePointParts } from './identity'
 import { sampleTick } from './sample'
 import { checkVersion, DiagramVersionError } from './schema'
 import type { ActiveAlert } from './telemetry'
@@ -78,17 +78,17 @@ function resize() {
 function emitReadings() {
   const target = instance
   if (!target) return
+  const pens = target.store.pens as Record<string, ExtendedPen>
   const rows = target.find('hasPointId').map((point: ExtendedPen) => {
-    const children = point.children || []
-    const value = target.store.pens[children[3]]
+    const parts = resolvePointParts(pens, point)
     const event = identify(target, point)
     const penId = point.id || point.dataId || ''
     return {
       ...event,
       penId,
-      label: target.store.pens[children[1]]?.text || '',
-      value: value?.text || '',
-      color: value?.textColor,
+      label: parts.label?.text || '',
+      value: parts.value?.text || '',
+      color: parts.value?.textColor,
       unit: point.unit,
       quality: qualityOf(target, penId),
     }

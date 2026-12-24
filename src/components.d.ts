@@ -36,6 +36,7 @@ declare module 'vue' {
     PropsPanel: typeof import('./components/props/PropsPanel.vue')['default']
     PropsPen: typeof import('./components/props/PropsPen.vue')['default']
     PropsPoint: typeof import('./components/props/PropsPoint.vue')['default']
+    PropsPointGroup: typeof import('./components/props/PropsPointGroup.vue')['default']
     SelectionToolbar: typeof import('./components/canvas/SelectionToolbar.vue')['default']
     ShortcutModal: typeof import('./components/modals/ShortcutModal.vue')['default']
     StateRules: typeof import('./components/props/StateRules.vue')['default']
