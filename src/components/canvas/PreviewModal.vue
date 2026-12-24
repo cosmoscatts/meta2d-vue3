@@ -5,7 +5,7 @@ import type { Ref } from 'vue'
 
 import { bindSocketHandler, dispatchTelemetryPayload } from '~/runtime/dispatch'
 import { sampleTick } from '~/runtime/sample'
-import { getActiveAlerts } from '~/runtime/telemetry'
+import { disposeRuntime, getActiveAlerts, startRuntime } from '~/runtime/telemetry'
 import type { ActiveAlert } from '~/runtime/telemetry'
 import { getDefaultOptions } from '~/themes/palette'
 import type { ExtendedMeta2dData, ExtendedPen } from '~/types'
@@ -40,9 +40,11 @@ function getBoundPointIds(): string[] {
   if (!previewMeta2d) {
     return []
   }
-  return previewMeta2d.find('hasPointId')
-    .map(pen => (pen as ExtendedPen).sourceKey || (pen as ExtendedPen).dataId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  return (previewMeta2d.store.data.pens as ExtendedPen[]).flatMap((pen) => {
+    if (pen.statusKey) return [pen.statusKey]
+    if (pen.tags?.includes('hasPointId') && pen.dataId) return [pen.sourceKey || pen.dataId]
+    return []
+  })
 }
 
 function buildSamplePayload(): string {
@@ -54,6 +56,9 @@ function buildSamplePayload(): string {
     const value = index === 0 ? high : (low + high) / 2
     return { id: point.sourceKey || point.dataId, value: Number(value.toFixed(Math.max(0, Math.min(6, point.precision ?? 1)))) }
   })
+  for (const pen of (data?.pens || []) as ExtendedPen[]) {
+    if (pen.statusKey && !rows.some(row => row.id === pen.statusKey)) rows.push({ id: pen.statusKey, value: 1 })
+  }
   if (!rows.length) rows.push({ id: 'point-1-equip-mock-1-T', value: 88.5 })
   if (!mapping) return JSON.stringify(rows, null, 2)
 
@@ -100,6 +105,7 @@ function loadData() {
     data.rule = false
     previewMeta2d.open(withoutConnections(data))
     // open() 会重置实例上的 socketFn，需在 open 后重新绑定
+    startRuntime(previewMeta2d)
     bindSocketHandler(previewMeta2d)
     fitDiagram(previewMeta2d, 1.5)
     payloadInput.value = buildSamplePayload()
@@ -193,6 +199,7 @@ function destroyInstance() {
   debuggerOpen.value = false
   if (previewMeta2d) {
     // Meta2d 的延迟 resize 在销毁后仍可能执行，此时容器尺寸已归零。
+    disposeRuntime(previewMeta2d)
     clearTimeout(previewMeta2d.canvas.timer)
     // destroy 会断开通信。传 true 仅销毁预览实例，保留主画布依赖的全局绘图注册表。
     previewMeta2d.destroy(true)

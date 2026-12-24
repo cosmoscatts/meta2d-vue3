@@ -4,6 +4,7 @@ import type { Pen } from '@meta2d/core'
 import { SIGNAL_INFO_MAP, SIGNAL_OPTIONS } from '~/constants/signals'
 import { LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
 import { GRAPHIC_LABELS } from '~/locales/graphics'
+import { designPen, editDesign } from '~/runtime/design'
 import { clearThresholdAlert } from '~/runtime/telemetry'
 import type { ExtendedPen, PointAlertConfig } from '~/types'
 
@@ -23,6 +24,7 @@ interface PointForm {
   pointLabel: string
   dataId: string
   sourceKey: string
+  staleTimeout?: number
   unit?: string
   precision: number
   id: string
@@ -98,17 +100,14 @@ function getPen() {
   form.pointId = ''
 
   const tags = pen.tags || []
-  if (tags.length && tags[0]) {
-    if (equipOptions.value.some(i => i.value === tags[0])) {
-      form.equipId = tags[0]
-    }
-  }
+  if (tags.length && tags[0] && tags[0] !== 'hasPointId') form.equipId = tags[0]
   if (tags.includes('hasPointId') && tags.length > 2) {
     form.pointId = tags[1] || ''
   }
 
   form.id = pen.id || ''
   form.dataId = (pen as ExtendedPen).dataId || ''
+  form.staleTimeout = (pen as ExtendedPen).staleTimeout
   form.sourceKey = (pen as ExtendedPen).sourceKey || ''
   form.unit = (pen as ExtendedPen).unit
   form.precision = (pen as ExtendedPen).precision ?? 1
@@ -132,7 +131,7 @@ function getPen() {
     return
   }
 
-  const child = childIds.map(id => meta2d.findOne(id))
+  const child = childIds.map(id => meta2d.store.pens[id] && designPen(meta2d, meta2d.store.pens[id]))
 
   form.pointLabel = child[1]?.text || ''
   form.color = child[0]?.color || ''
@@ -148,7 +147,7 @@ function getPen() {
   form.textAlign = child[1]?.textAlign || 'center'
   form.textBaseline = child[1]?.textBaseline || 'middle'
   form.signalBackground = alertCfg?.normalColor || child[6]?.background || '#00B42A'
-  form.valueTextColor = (child[3] as ExtendedPen)?.__normalTextColor || child[3]?.textColor || ''
+  form.valueTextColor = child[3]?.textColor || ''
   form.signalType = SIGNAL_OPTIONS.find(i => i.label === child[2]?.text || GRAPHIC_LABELS[i.label] === child[2]?.text)?.value || ''
 
   form.hasBorder = child[0]?.lineWidth !== 0
@@ -225,10 +224,6 @@ function updatePropByTag(prop: keyof PointForm) {
       v[prop] = form[prop]
     }
 
-    if (v.textColor && (p as ExtendedPen).__normalTextColor) {
-      ;(p as ExtendedPen).__normalTextColor = String(v.textColor)
-      return
-    }
     if (v.textColor) {
       v.activeTextColor = v.textColor
       v.hoverTextColor = v.textColor
@@ -237,7 +232,7 @@ function updatePropByTag(prop: keyof PointForm) {
       v.lineDash = lineDashes[form.dash]
     }
 
-    meta2d.setValue(v as Pen)
+    editDesign(meta2d, v as Pen)
   })
   meta2d.render()
 }
@@ -268,7 +263,7 @@ function updateBinding() {
     clearThresholdAlert(meta2d, point, true)
   }
   const tags = dataId ? [form.equipId, form.pointId, 'hasPointId'] : [form.equipId]
-  const patch = { id: form.id, tags, dataId, sourceKey: form.sourceKey, unit: form.unit, precision: form.precision }
+  const patch = { id: form.id, tags, dataId, sourceKey: form.sourceKey, staleTimeout: form.staleTimeout ?? undefined, unit: form.unit, precision: form.precision }
   form.dataId = dataId
   meta2d.setValue(patch, { render: false })
   for (const [index, suffix] of [[3, '__value'], [4, '__time']] as const) {
@@ -407,6 +402,7 @@ usePenLifecycleEvents(getPen)
 
         <a-form-item :label="t('props.device')" name="equipId">
           <a-select v-model="form.equipId" @change="changeValue('equipId')">
+            <a-option v-if="form.equipId && !hasSelectedEquip" :value="form.equipId" :label="form.equipId" />
             <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
           </a-select>
         </a-form-item>
@@ -417,13 +413,24 @@ usePenLifecycleEvents(getPen)
           </a-select>
         </a-form-item>
 
-        <a-form-item v-if="form.signalType || form.equipId" :label="t('props.signalType')" name="signalType">
+        <a-form-item v-if="form.signalType || hasSelectedEquip" :label="t('props.signalType')" name="signalType">
           <a-select v-model="form.signalType" @change="changeValue('signalType')">
             <a-option v-for="item in SIGNAL_OPTIONS" :key="item.value" :value="item.value" :label="graphicLabel(item.label)" />
           </a-select>
         </a-form-item>
         <a-form-item :label="t('data.key')">
           <a-input v-model="form.sourceKey" :placeholder="form.dataId || 'P101.T'" @change="updateBinding" />
+        </a-form-item>
+        <a-form-item :label="t('state.timeout')">
+          <a-input-number
+            v-model="form.staleTimeout"
+            :min="0"
+            :max="86400"
+            :precision="0"
+            allow-clear
+            :placeholder="t('state.inherit')"
+            @change="updateBinding"
+          />
         </a-form-item>
         <a-form-item :label="t('data.unit')">
           <a-input v-model="form.unit" :placeholder="t('data.auto')" @change="updateBinding" />

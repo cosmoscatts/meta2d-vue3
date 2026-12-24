@@ -2,6 +2,7 @@ import type { Pen } from '@meta2d/core'
 import { deepClone, s8 } from '@meta2d/core'
 
 import { LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
+import { designPen } from '~/runtime/design'
 import { diagramTheme } from '~/themes/diagram'
 import { getDefaultPenColor } from '~/themes/palette'
 import type { ExtendedPen, GraphicItem } from '~/types'
@@ -27,11 +28,11 @@ function cloneWithFreshIds(rawData: Partial<ExtendedPen>[]): ExtendedPen[] {
   })
 
   cloned.forEach((item) => {
-    if (item.parentId && idMap.has(item.parentId)) {
+    if (item.parentId) {
       item.parentId = idMap.get(item.parentId)
     }
     if (Array.isArray(item.children)) {
-      item.children = item.children.map((cid: string) => idMap.get(cid) || cid)
+      item.children = item.children.flatMap(cid => idMap.get(cid) ?? [])
     }
   })
 
@@ -43,7 +44,7 @@ function cloneWithFreshIds(rawData: Partial<ExtendedPen>[]): ExtendedPen[] {
       if (child) child.parentId = parent.id
     }
     for (const anchor of parent.anchors ?? []) {
-      if (anchor.penId) anchor.penId = idMap.get(anchor.penId) ?? anchor.penId
+      if (anchor.penId) anchor.penId = parent.id
       if (anchor.connectTo) {
         const mapped = idMap.get(anchor.connectTo)
         if (mapped) {
@@ -71,7 +72,7 @@ function collectPenTree(pens: Pen[]): Pen[] {
   function collect(pen?: Pen) {
     if (!pen?.id || seen.has(pen.id)) return
     seen.add(pen.id)
-    const { calculative: _, ...rest } = pen
+    const { calculative: _, ...rest } = designPen(meta2d, pen)
     raw.push(rest as Pen)
     for (const childId of pen.children ?? []) {
       collect(meta2d.store.pens[childId])
@@ -232,7 +233,7 @@ export function dragStart(e: DragEvent | MouseEvent | ClipboardEvent, elem: Grap
   }
 
   if (e instanceof DragEvent) {
-    e.dataTransfer?.setData('Meta2d', JSON.stringify(list))
+    e.dataTransfer?.setData('Meta2d', JSON.stringify(elem.template ? cloneWithFreshIds(list) : list))
     return
   }
 
@@ -266,9 +267,9 @@ export function dragStart(e: DragEvent | MouseEvent | ClipboardEvent, elem: Grap
 
   // 传入 history = true，确保单击落位图元可被 ⌘/Ctrl+Z 正常撤销
   meta2d.addPens(freshPens as Pen[], true)
-  const inserted = root.id ? meta2d.findOne(root.id) : undefined
-  if (inserted) {
-    meta2d.active([inserted], true)
+  const inserted = roots.map(pen => pen.id && meta2d.findOne(pen.id)).filter((p): p is Pen => Boolean(p))
+  if (inserted.length) {
+    meta2d.active(inserted, true)
     meta2d.render()
   }
 }

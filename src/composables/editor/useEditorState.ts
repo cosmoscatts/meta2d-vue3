@@ -1,6 +1,7 @@
 import type { Meta2d } from '@meta2d/core'
 
-import { isApplyingTelemetry } from '~/runtime/telemetry'
+import { bindDesignHistory } from '~/runtime/design'
+import { isApplyingTelemetry, resetBinding } from '~/runtime/telemetry'
 
 const LEFT_WIDTH_KEY = 'meta2d-left-width'
 const RIGHT_WIDTH_KEY = 'meta2d-right-width'
@@ -63,6 +64,7 @@ export function useEditorState() {
     if (!instance) {
       return () => {}
     }
+    const unbindHistory = bindDesignHistory(instance, resetBinding)
     const { markDirty } = useProjects()
 
     // 结构变更（增删/撤销重做）防抖刷新图层树，避免批量操作重复重算
@@ -78,7 +80,7 @@ export function useEditorState() {
     }
 
     const onStructureChange = () => {
-      if (isApplyingTelemetry(meta2d)) {
+      if (isApplyingTelemetry(instance)) {
         return
       }
       scheduleStatsRefresh()
@@ -87,7 +89,7 @@ export function useEditorState() {
 
     // 拖动/缩放/旋转图元属于高频几何变更：仅标记脏状态，不每帧重建图层树 DOM
     const onGeometryChange = () => {
-      if (isApplyingTelemetry(meta2d)) {
+      if (isApplyingTelemetry(instance)) {
         return
       }
       markDirty()
@@ -143,6 +145,7 @@ export function useEditorState() {
         cancelAnimationFrame(moveRafId)
         moveRafId = null
       }
+      unbindHistory()
       instance.off('add', onStructureChange)
       instance.off('delete', onStructureChange)
       instance.off('undo', onStructureChange)

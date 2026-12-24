@@ -8,17 +8,24 @@ English | [简体中文](./README.zh-CN.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6-646cff.svg)](https://vitejs.dev/)
 
-A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top of [Meta2d.js](https://github.com/le5le-com/meta2d.js). Designed as an engineering-ready starter and integration reference for industrial monitoring, digital twin dashboards, and custom visual configuration editors.
+A Vue 3 + TypeScript **2D SCADA / Web Topology & Diagram Editor** built on top of [Meta2d.js](https://github.com/le5le-com/meta2d.js). Draw industrial processes, bind live measurements and embed a standalone Vue viewer in an existing application.
 
 [Live demo](https://cosmoscatts.github.io/meta2d-vue3/?demo=water) · [Gallery](https://cosmoscatts.github.io/meta2d-vue3/?templates) · [Editor](https://cosmoscatts.github.io/meta2d-vue3/) · [Integration and offline setup (中文)](./docs/integration.md)
 
 [![Water treatment simulation illustration](./docs/water.svg)](https://cosmoscatts.github.io/meta2d-vue3/?demo=water)
 
-Watch simulated levels, valve positions and alarms without signing in. Edit a copy on desktop or view the read-only demo on mobile. After `pnpm dev`, open the [local gallery](http://localhost:7777/?templates) or the [Vue slider example](http://localhost:7777/?example).
+Select a pump or a measurement card in the water demo. Simulate a pump fault, pause updates for three seconds and restore the feed to see the difference between a fault and stale data. Edit a copy on desktop or view the read-only demo on mobile. After `pnpm dev`, open the [local gallery](http://localhost:7777/?templates) or the [Vue slider example](http://localhost:7777/?example).
 
 Use `pnpm build:viewer` to create a standalone ES module that imports Vue from the host app. See the [Vue example](./examples/Embedded.vue). Run `node examples/server.mjs` in another terminal to test [HTTP polling with nested fields](http://localhost:7777/?example=http). Serve the full `dist/` directory over HTTP for offline use. Pass only trusted diagrams to the embedded viewer. The editor imports supported static shapes and measurement settings. JSON exports omit connection settings.
 
 ---
+
+## Viewer interactions and live data
+
+- Subscribe to `@equipment-click` or `@point-click` to open your own details panel. `@pen-click` also fires once for the same target. `@pen-hover` receives the resolved target or `null` on exit. Use `penId` to distinguish copies and `equipmentId` to join related readings. See the [public types](./src/runtime/types/viewer.d.ts).
+- Keep `sourceKey` for process values such as `FT102` and set `statusKey` to a separate signal such as `P102.STATUS`. The default status codes are 0 stopped, 1 running, 2 fault and 3 maintenance. A line bound to the same key should use an equality rule for 1. Only the first matching rule applies.
+- `@readings` reports `pending`, `good`, `bad` or `stale` for each point. Set `defaultStaleTimeout` in seconds on a diagram or override `staleTimeout` per point. Zero disables expiry. Missing or invalid updates preserve the last valid reading and any active limit alarm.
+- JSON exports use `schemaVersion: 1`. Files without a version remain supported. Listen to `@diagram-error` for unsupported versions. The editor omits runtime overrides from editable snapshots.
 
 ## Features
 

@@ -3,7 +3,8 @@ import dayjs from 'dayjs'
 
 import type { ExtendedMeta2dData } from '~/types'
 
-import { applyReading, runAsTelemetry } from './telemetry'
+import { paintNative } from './design'
+import { applyBatch, runAsTelemetry } from './telemetry'
 
 function readPath(data: unknown, path: string) {
   let current = data
@@ -14,12 +15,7 @@ function readPath(data: unknown, path: string) {
   return current
 }
 
-/**
- * 统一遥测消息分发器：
- * - 命中自定义测点（`${id}__value` / `${id}__time`）时自动调用 `setPointData` 更新数值、时间与越限告警
- * - 透传原始 value 给 setPointData 进行严格数值校验（防止 "offline" 等异常值被误判为正常）
- * - 其余标准 Meta2d 消息（`{ id, text, ... }` 或 `{ dataId, value }`）返回供核心库默认逻辑处理
- */
+// 命中的测点、设备和规则按批更新；未映射的原生消息保留内核兼容路径。
 export function dispatchTelemetryPayload(
   message: string | Record<string, unknown> | Record<string, unknown>[],
   instance: Meta2d,
@@ -40,27 +36,20 @@ export function dispatchTelemetryPayload(
   const list = mapping?.listPath ? readPath(parsed, mapping.listPath) : parsed
   if (list == null) return false
   const items: unknown[] = Array.isArray(list) ? list : [list]
-  const passthrough: unknown[] = []
   const now = dayjs().format('YY-MM-DD HH:mm:ss')
 
-  let updated = false
-  runAsTelemetry(instance, () => {
-    for (const item of items) {
-      const id = readPath(item, mapping?.idPath || 'id')
-      const value = readPath(item, mapping?.valuePath || 'value')
-      const time = readPath(item, mapping?.timePath || 'time')
-      if ((typeof id === 'string' || typeof id === 'number') && String(id) && value !== undefined) {
-        const handled = applyReading({ id: String(id), value, time: String(time ?? '').trim() || now }, instance)
-        if (handled) {
-          updated = true
-          continue
-        }
-      }
-      if (!mapping) passthrough.push(item)
-    }
+  const ids = new Map<unknown, string>()
+  const rows = items.flatMap((item) => {
+    const id = readPath(item, mapping?.idPath || 'id')
+    const value = readPath(item, mapping?.valuePath || 'value')
+    const time = readPath(item, mapping?.timePath || 'time')
+    if ((typeof id !== 'string' && typeof id !== 'number') || !String(id) || value === undefined) return []
+    ids.set(item, String(id))
+    return [{ id: String(id), value, time: String(time ?? '').trim() || now }]
   })
-
-  if (updated) onReading?.()
+  const handled = applyBatch(rows, instance)
+  if (handled.size) onReading?.()
+  const passthrough = mapping ? [] : items.filter(item => !handled.has(ids.get(item) ?? ''))
   if (!passthrough.length) {
     return false
   }
@@ -78,6 +67,13 @@ export function bindSocketHandler(instance: Meta2d, onReading?: () => void) {
 
   instance.socketFn = (message: string) => {
     const result = dispatchTelemetryPayload(message, instance, onReading)
-    return result as string | boolean
+    if (!result || result === true || instance.store?.data?.locked) return result as string | boolean
+
+    // 编辑器支持原生 id / tag 显示更新，也应与设计快照隔离。
+    const items = Array.isArray(result) ? result : [result]
+    const rest = runAsTelemetry(instance, () => items.filter(item => !paintNative(instance, item)))
+    if (rest.length !== items.length) instance.render()
+    if (!rest.length) return false
+    return (rest.length === 1 ? rest[0] : rest) as string | boolean
   }
 }

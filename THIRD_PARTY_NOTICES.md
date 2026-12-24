@@ -1,8 +1,8 @@
 # 第三方素材与许可说明
 
-## Iconfont
+## 内置图形符号（`public/meta2d/icons.js`）
 
-[内置图形符号](./public/meta2d/icons.js) 来自原项目使用的 [Iconfont 图标集](https://at.alicdn.com/t/c/font_4042197_vr5c62twlzh.js)，仅保留静态 SVG 符号。仓库中尚未找到该图标集的独立授权文件。对外分发前请确认授权范围，或替换为授权明确的图标。项目的 MIT 许可不代表取得该图标集的再分发权。
+原项目曾引入第三方 Iconfont 图标集，现已全部替换为本项目自绘的静态 SVG 符号路径（沿用既有 `l-*` symbol 编号以保持旧图纸兼容），遵循仓库 [MIT License](./LICENSE)。
 
 ## Canvas2SVG 1.0.19
 

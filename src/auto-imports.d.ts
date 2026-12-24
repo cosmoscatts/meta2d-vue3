@@ -7,6 +7,8 @@
 export {}
 declare global {
   const ARROW_LABELS: typeof import('./composables/editor/useArrow')['ARROW_LABELS']
+  const CSV_HEADER: typeof import('./utils/deviceCatalog')['CSV_HEADER']
+  const CatalogRowError: typeof import('./utils/deviceCatalog')['CatalogRowError']
   const DEMO_DEVICES: typeof import('./utils/deviceCatalog')['DEMO_DEVICES']
   const EffectScope: typeof import('vue')['EffectScope']
   const Message: typeof import('./utils/arco')['Message']
@@ -19,6 +21,7 @@ declare global {
   const canUncombine: typeof import('./composables/editor/useSelection')['canUncombine']
   const checkImageBeforeUpload: typeof import('./utils/file')['checkImageBeforeUpload']
   const clearClipboardPens: typeof import('./utils/meta2d/drag')['clearClipboardPens']
+  const collectBindings: typeof import('./utils/bindings')['collectBindings']
   const computeSmartPointPositions: typeof import('./utils/meta2d/point/layout')['computeSmartPointPositions']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
@@ -26,6 +29,7 @@ declare global {
   const computedInject: typeof import('@vueuse/core')['computedInject']
   const computedWithControl: typeof import('@vueuse/core')['computedWithControl']
   const connectEquipToPoint: typeof import('./utils/meta2d/point/connect')['connectEquipToPoint']
+  const connectHost: typeof import('./utils/editorHost')['connectHost']
   const controlledComputed: typeof import('@vueuse/core')['controlledComputed']
   const controlledRef: typeof import('@vueuse/core')['controlledRef']
   const copyPensToClipboard: typeof import('./utils/meta2d/drag')['copyPensToClipboard']
@@ -42,6 +46,7 @@ declare global {
   const createUnrefFn: typeof import('@vueuse/core')['createUnrefFn']
   const customRef: typeof import('vue')['customRef']
   const cutPensToClipboard: typeof import('./utils/meta2d/drag')['cutPensToClipboard']
+  const dataReferences: typeof import('./utils/bindings')['dataReferences']
   const debouncedRef: typeof import('@vueuse/core')['debouncedRef']
   const debouncedWatch: typeof import('@vueuse/core')['debouncedWatch']
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
@@ -51,6 +56,7 @@ declare global {
   const duplicatePens: typeof import('./utils/meta2d/drag')['duplicatePens']
   const eagerComputed: typeof import('@vueuse/core')['eagerComputed']
   const effectScope: typeof import('vue')['effectScope']
+  const embedded: typeof import('./utils/editorHost')['embedded']
   const extendRef: typeof import('@vueuse/core')['extendRef']
   const fitDiagram: typeof import('./utils/meta2d/viewport')['fitDiagram']
   const getCurrentInstance: typeof import('vue')['getCurrentInstance']
@@ -103,6 +109,7 @@ declare global {
   const pausableWatch: typeof import('@vueuse/core')['pausableWatch']
   const persistProjectsToStorage: typeof import('./composables/editor/useProjects')['persistProjectsToStorage']
   const pickAnchorBySide: typeof import('./utils/meta2d/point/connect')['pickAnchorBySide']
+  const planRebind: typeof import('./utils/bindings')['planRebind']
   const projectSnapshot: typeof import('./utils/diagramFile')['projectSnapshot']
   const provide: typeof import('vue')['provide']
   const provideLocal: typeof import('@vueuse/core')['provideLocal']
@@ -123,6 +130,8 @@ declare global {
   const refWithControl: typeof import('@vueuse/core')['refWithControl']
   const registerMeta2dPlugins: typeof import('./utils/meta2d/register')['registerMeta2dPlugins']
   const replaceTagBySuffix: typeof import('./utils/meta2d/point/layout')['replaceTagBySuffix']
+  const reportDirty: typeof import('./utils/editorHost')['reportDirty']
+  const requestSave: typeof import('./utils/editorHost')['requestSave']
   const resizeDiagram: typeof import('./utils/meta2d/viewport')['resizeDiagram']
   const resolveComponent: typeof import('vue')['resolveComponent']
   const resolveRef: typeof import('@vueuse/core')['resolveRef']
@@ -370,6 +379,12 @@ declare global {
   export type { SelectionMode, Selections } from './composables/editor/useSelection'
   import('./composables/editor/useSelection')
   // @ts-ignore
+  export type { CatalogRowError, Device } from './utils/deviceCatalog'
+  import('./utils/deviceCatalog')
+  // @ts-ignore
+  export type { HostDocument } from './utils/editorHost'
+  import('./utils/editorHost')
+  // @ts-ignore
   export type { AnchorSide } from './utils/meta2d/point/connect'
   import('./utils/meta2d/point/connect')
   // @ts-ignore
@@ -383,6 +398,8 @@ declare module 'vue' {
   interface GlobalComponents {}
   interface ComponentCustomProperties {
     readonly ARROW_LABELS: UnwrapRef<typeof import('./composables/editor/useArrow')['ARROW_LABELS']>
+    readonly CSV_HEADER: UnwrapRef<typeof import('./utils/deviceCatalog')['CSV_HEADER']>
+    readonly CatalogRowError: UnwrapRef<typeof import('./utils/deviceCatalog')['CatalogRowError']>
     readonly DEMO_DEVICES: UnwrapRef<typeof import('./utils/deviceCatalog')['DEMO_DEVICES']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
     readonly Message: UnwrapRef<typeof import('./utils/arco')['Message']>
@@ -395,6 +412,7 @@ declare module 'vue' {
     readonly canUncombine: UnwrapRef<typeof import('./composables/editor/useSelection')['canUncombine']>
     readonly checkImageBeforeUpload: UnwrapRef<typeof import('./utils/file')['checkImageBeforeUpload']>
     readonly clearClipboardPens: UnwrapRef<typeof import('./utils/meta2d/drag')['clearClipboardPens']>
+    readonly collectBindings: UnwrapRef<typeof import('./utils/bindings')['collectBindings']>
     readonly computeSmartPointPositions: UnwrapRef<typeof import('./utils/meta2d/point/layout')['computeSmartPointPositions']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly computedAsync: UnwrapRef<typeof import('@vueuse/core')['computedAsync']>
@@ -402,6 +420,7 @@ declare module 'vue' {
     readonly computedInject: UnwrapRef<typeof import('@vueuse/core')['computedInject']>
     readonly computedWithControl: UnwrapRef<typeof import('@vueuse/core')['computedWithControl']>
     readonly connectEquipToPoint: UnwrapRef<typeof import('./utils/meta2d/point/connect')['connectEquipToPoint']>
+    readonly connectHost: UnwrapRef<typeof import('./utils/editorHost')['connectHost']>
     readonly controlledComputed: UnwrapRef<typeof import('@vueuse/core')['controlledComputed']>
     readonly controlledRef: UnwrapRef<typeof import('@vueuse/core')['controlledRef']>
     readonly copyPensToClipboard: UnwrapRef<typeof import('./utils/meta2d/drag')['copyPensToClipboard']>
@@ -418,6 +437,7 @@ declare module 'vue' {
     readonly createUnrefFn: UnwrapRef<typeof import('@vueuse/core')['createUnrefFn']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly cutPensToClipboard: UnwrapRef<typeof import('./utils/meta2d/drag')['cutPensToClipboard']>
+    readonly dataReferences: UnwrapRef<typeof import('./utils/bindings')['dataReferences']>
     readonly debouncedRef: UnwrapRef<typeof import('@vueuse/core')['debouncedRef']>
     readonly debouncedWatch: UnwrapRef<typeof import('@vueuse/core')['debouncedWatch']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
@@ -427,6 +447,7 @@ declare module 'vue' {
     readonly duplicatePens: UnwrapRef<typeof import('./utils/meta2d/drag')['duplicatePens']>
     readonly eagerComputed: UnwrapRef<typeof import('@vueuse/core')['eagerComputed']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
+    readonly embedded: UnwrapRef<typeof import('./utils/editorHost')['embedded']>
     readonly extendRef: UnwrapRef<typeof import('@vueuse/core')['extendRef']>
     readonly fitDiagram: UnwrapRef<typeof import('./utils/meta2d/viewport')['fitDiagram']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
@@ -479,6 +500,7 @@ declare module 'vue' {
     readonly pausableWatch: UnwrapRef<typeof import('@vueuse/core')['pausableWatch']>
     readonly persistProjectsToStorage: UnwrapRef<typeof import('./composables/editor/useProjects')['persistProjectsToStorage']>
     readonly pickAnchorBySide: UnwrapRef<typeof import('./utils/meta2d/point/connect')['pickAnchorBySide']>
+    readonly planRebind: UnwrapRef<typeof import('./utils/bindings')['planRebind']>
     readonly projectSnapshot: UnwrapRef<typeof import('./utils/diagramFile')['projectSnapshot']>
     readonly provide: UnwrapRef<typeof import('vue')['provide']>
     readonly provideLocal: UnwrapRef<typeof import('@vueuse/core')['provideLocal']>
@@ -499,6 +521,8 @@ declare module 'vue' {
     readonly refWithControl: UnwrapRef<typeof import('@vueuse/core')['refWithControl']>
     readonly registerMeta2dPlugins: UnwrapRef<typeof import('./utils/meta2d/register')['registerMeta2dPlugins']>
     readonly replaceTagBySuffix: UnwrapRef<typeof import('./utils/meta2d/point/layout')['replaceTagBySuffix']>
+    readonly reportDirty: UnwrapRef<typeof import('./utils/editorHost')['reportDirty']>
+    readonly requestSave: UnwrapRef<typeof import('./utils/editorHost')['requestSave']>
     readonly resizeDiagram: UnwrapRef<typeof import('./utils/meta2d/viewport')['resizeDiagram']>
     readonly resolveComponent: UnwrapRef<typeof import('vue')['resolveComponent']>
     readonly resolveRef: UnwrapRef<typeof import('@vueuse/core')['resolveRef']>

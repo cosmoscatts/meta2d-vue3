@@ -2,6 +2,7 @@
 import type { Pen } from '@meta2d/core'
 
 import { ARROW_LABELS } from '~/composables/editor/useArrow'
+import { designPen, editDesign } from '~/runtime/design'
 import type { ExtendedPen } from '~/types'
 
 defineOptions({ name: 'PropsLine' })
@@ -70,7 +71,7 @@ const form = reactive<LineForm>({
 })
 
 function getPen() {
-  const pen = selections.pen
+  const pen = selections.pen && designPen(meta2d, selections.pen as Pen)
   if (!pen) {
     return
   }
@@ -133,7 +134,8 @@ function changeValue(prop: keyof LineForm) {
     }
   }
 
-  meta2d.setValue(v as Pen, { render: true })
+  editDesign(meta2d, v as Pen)
+  meta2d.render()
 }
 
 function changeRect(prop: keyof LineForm) {
@@ -243,6 +245,8 @@ usePenLifecycleEvents(getPen)
     </InspectorSection>
 
     <!-- 流动动画 -->
+    <StateRules target="line" />
+
     <InspectorSection :title="t('props.sectionAnimate')">
       <a-form :model="form" auto-label-width label-align="left" size="mini">
         <a-form-item :label="t('props.animateType')" name="lineAnimateType">

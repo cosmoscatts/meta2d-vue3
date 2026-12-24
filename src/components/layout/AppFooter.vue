@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 
+import { embedded } from '~/utils/editorHost'
+
 import { version } from '../../../package.json'
 
 defineOptions({ name: 'AppFooter' })
 
 const { t } = useI18n()
 const { penCount, selectedCount, cursorPos, shortcutModalVisible } = useEditorState()
-const { isDirty, lastSavedAt, autoSaveEnabled, setAutoSave } = useProjects()
+const { isDirty, saving, lastSavedAt, autoSaveEnabled, setAutoSave } = useProjects()
 const { wsStatus, mqttStatus, httpStatus } = useCommunication()
 
 const savedTimeText = computed(() => {
@@ -87,7 +89,7 @@ const indicator = computed(() => {
           :class="isDirty ? 'bg-amber-500' : 'bg-emerald-500'"
         />
         <span op75>
-          {{ isDirty ? t('app.unsaved') : t('app.saved') }}
+          {{ saving ? t('host.saving') : isDirty ? t('app.unsaved') : t('app.saved') }}
           <template v-if="!isDirty && savedTimeText">
             ({{ savedTimeText }})
           </template>
@@ -95,6 +97,7 @@ const indicator = computed(() => {
       </div>
 
       <label
+        v-if="!embedded"
         items-center
         gap-1
         cursor-pointer

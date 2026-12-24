@@ -376,3 +376,108 @@ it('hasVisibleModal 忽略隐藏的 Arco 弹窗容器，仅识别真实可见弹
     vi.unstubAllGlobals()
   }
 })
+
+it('旧图按版本 1 读取，保留状态规则，拒绝未来版本与无效配置', () => {
+  const parse = (extra: object) => parseDiagramFile(JSON.stringify({ pens: [], ...extra }))
+  expect(parse({}).schemaVersion).toBe(1)
+  expect(() => parse({ schemaVersion: 99 })).toThrow('future')
+  expect(() => parse({ schemaVersion: '1' })).toThrow('invalid')
+  const stateRules = [{ op: 'eq', value: 1, flow: true }, { op: 'default', flow: false }]
+  const diagram = parse({ defaultStaleTimeout: 5, pens: [{ name: 'line', type: 1, sourceKey: 'P102.STATUS', stateRules }] })
+  expect(parse(diagram).pens[0]).toMatchObject({ stateRules })
+  expect(() => parse({ defaultStaleTimeout: -1 })).toThrow()
+})
+
+describe('editorHost iframe 协议', () => {
+  async function setupHost(search = '?embed') {
+    vi.resetModules()
+    const listeners: Array<(event: MessageEvent) => void> = []
+    const postMessage = vi.fn()
+    const parent = { postMessage }
+    const win = {
+      location: { origin: 'https://mes.example.com', search },
+      parent,
+      addEventListener: (_type: string, fn: (event: MessageEvent) => void) => listeners.push(fn),
+      removeEventListener: (_type: string, fn: (event: MessageEvent) => void) => {
+        const idx = listeners.indexOf(fn)
+        if (idx >= 0) listeners.splice(idx, 1)
+      },
+    }
+    vi.stubGlobal('window', win)
+    const mod = await import('../src/utils/editorHost')
+    const dispatch = (data: unknown, origin = 'https://mes.example.com', source: unknown = parent) => {
+      for (const fn of [...listeners]) fn({ origin, source, data } as MessageEvent)
+    }
+    return { ...mod, postMessage, dispatch, parent, listeners }
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it('非 embed 模式不向父窗口发 ready', async () => {
+    const { embedded, connectHost, postMessage } = await setupHost('')
+    expect(embedded).toBe(false)
+    connectHost(async () => true)()
+    expect(postMessage).not.toHaveBeenCalled()
+  })
+
+  it('校验 origin/source/channel 并完成 load、busy 拒绝、save-result 与超时处理', async () => {
+    vi.useFakeTimers()
+    const { embedded, connectHost, requestSave, reportDirty, postMessage, dispatch } = await setupHost('?embed=1')
+    expect(embedded).toBe(true)
+
+    const load = vi.fn(async ({ documentId }: { documentId: string }) => {
+      if (documentId === 'bad') throw new Error('invalid')
+      return documentId !== 'cancel'
+    })
+    const disconnect = connectHost(load)
+    expect(postMessage).toHaveBeenCalledWith({ channel: 'meta2d-editor/v1', type: 'ready' }, 'https://mes.example.com')
+
+    // 忽略错误 origin、错误 source、错误 channel
+    dispatch({ channel: 'meta2d-editor/v1', type: 'load', requestId: 'r0', documentId: 'd0', diagram: { pens: [] } }, 'https://evil.example.com')
+    dispatch({ channel: 'meta2d-editor/v1', type: 'load', requestId: 'r0', documentId: 'd0', diagram: { pens: [] } }, 'https://mes.example.com', {})
+    dispatch({ channel: 'other', type: 'load', requestId: 'r0', documentId: 'd0', diagram: { pens: [] } })
+    expect(load).not.toHaveBeenCalled()
+
+    // 正常 load、用户取消与抛错分别回传 ok / cancelled / invalid
+    dispatch({ channel: 'meta2d-editor/v1', type: 'load', requestId: 'r1', documentId: 'water', diagram: { pens: [] } })
+    await vi.runAllTicks()
+    expect(postMessage).toHaveBeenLastCalledWith({ channel: 'meta2d-editor/v1', type: 'load-result', requestId: 'r1', documentId: 'water', ok: true, error: undefined }, 'https://mes.example.com')
+
+    dispatch({ channel: 'meta2d-editor/v1', type: 'load', requestId: 'r2', documentId: 'cancel', diagram: { pens: [] } })
+    await vi.runAllTicks()
+    expect(postMessage).toHaveBeenLastCalledWith({ channel: 'meta2d-editor/v1', type: 'load-result', requestId: 'r2', documentId: 'cancel', ok: false, error: 'cancelled' }, 'https://mes.example.com')
+
+    dispatch({ channel: 'meta2d-editor/v1', type: 'load', requestId: 'r3', documentId: 'bad', diagram: { pens: [] } })
+    await vi.runAllTicks()
+    expect(postMessage).toHaveBeenLastCalledWith({ channel: 'meta2d-editor/v1', type: 'load-result', requestId: 'r3', documentId: 'bad', ok: false, error: 'invalid' }, 'https://mes.example.com')
+
+    reportDirty('water', true)
+    expect(postMessage).toHaveBeenLastCalledWith({ channel: 'meta2d-editor/v1', type: 'dirty', documentId: 'water', dirty: true }, 'https://mes.example.com')
+
+    // 保存进行中：拒绝并发 load（返回 busy），且只接受匹配的 save-result
+    const emptyDiagram = { pens: [], x: 0, y: 0, scale: 1, origin: { x: 0, y: 0 }, center: { x: 0, y: 0 } }
+    const savePromise = requestSave('water', emptyDiagram)
+    const saveMsg = postMessage.mock.calls.at(-1)?.[0] as { requestId: string; type: string }
+    expect(saveMsg.type).toBe('save')
+
+    dispatch({ channel: 'meta2d-editor/v1', type: 'load', requestId: 'r4', documentId: 'air', diagram: { pens: [] } })
+    await vi.runAllTicks()
+    expect(postMessage).toHaveBeenLastCalledWith({ channel: 'meta2d-editor/v1', type: 'load-result', requestId: 'r4', documentId: 'air', ok: false, error: 'busy' }, 'https://mes.example.com')
+
+    // 不匹配的 requestId 不得误结案
+    dispatch({ channel: 'meta2d-editor/v1', type: 'save-result', requestId: 'wrong', documentId: 'water', ok: true })
+    dispatch({ channel: 'meta2d-editor/v1', type: 'save-result', requestId: saveMsg.requestId, documentId: 'water', ok: true })
+    expect(await savePromise).toBe(true)
+
+    // 超时未应答时返回 false
+    const timeoutSave = requestSave('water', emptyDiagram)
+    vi.advanceTimersByTime(15000)
+    expect(await timeoutSave).toBe(false)
+
+    disconnect()
+  })
+})

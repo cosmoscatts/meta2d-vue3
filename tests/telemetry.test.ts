@@ -1,14 +1,20 @@
 import type { Meta2d } from '@meta2d/core'
 import { describe, expect, it, vi } from 'vitest'
 
+import { designPen, editDesign } from '../src/runtime/design'
 import { bindSocketHandler, dispatchTelemetryPayload } from '../src/runtime/dispatch'
 import {
+  clearThresholdAlert,
+  disposeRuntime,
   evaluatePointAlert,
   getActiveAlerts,
   isApplyingTelemetry,
   parseTelemetryNumber,
+  qualityOf,
+  resetBinding,
   runAsTelemetry,
   setPointData,
+  startRuntime,
 } from '../src/runtime/telemetry'
 import type { ExtendedPen } from '../src/types'
 
@@ -184,6 +190,9 @@ describe('setPointData & bindSocketHandler', () => {
     expect(pens.c7.background).toBe('#F53F3F')
     expect(getActiveAlerts(instance).value).toHaveLength(1)
     expect(getActiveAlerts(instance).value[0].reason).toBe('high')
+    clearThresholdAlert(instance, pens.parent)
+    expect(pens.c7.background).toBe('#FF7D00')
+    expect(getActiveAlerts(instance).value).toEqual([])
   })
 
   it('flags invalid data alert when receiving "offline" from nominal state and recovers on valid value', () => {
@@ -311,4 +320,55 @@ it('空时间回退，外部编号后缀不会被当作信号，告警沿用精�
   expect(pens.v.text).toBe('4.85')
   expect(pens.time.text?.trim()).toBeTruthy()
   expect(getActiveAlerts(instance).value[0].precision).toBe(2)
+})
+
+it('独立状态源驱动四态与管道，质量超时保留告警和用户设计值', () => {
+  vi.useFakeTimers()
+  const pens: MockPenMap = {
+    card: { id: 'card', dataId: 'LT', tags: ['TK', 'LT', 'hasPointId', 'area-1'], children: ['box', 'name', 'unit', 'v', 'time', 'line', 'dot'], alertConfig: { enabled: true, max: 1 } },
+    v: { id: 'v', text: '—', textColor: '#111111' },
+    time: { id: 'time' },
+    dot: { id: 'dot' },
+    tank: { id: 'tank', machineKind: 'tank', sourceKey: 'LT', statusKey: 'ST' },
+    pipe: { id: 'pipe', type: 1, sourceKey: 'ST', stateRules: [{ op: 'eq', value: 1, flow: true }] },
+  }
+  const instance = createMockMeta2d(pens)
+  const animates = new Set<ExtendedPen>()
+  const notify = vi.fn()
+  Object.assign(instance, {
+    store: { pens, animates, data: { defaultStaleTimeout: 2, pens: Object.values(pens) } },
+    startAnimate: ([pen]: ExtendedPen[]) => animates.add(pen),
+    stopAnimate: ([pen]: ExtendedPen[]) => animates.delete(pen),
+  })
+  try {
+    startRuntime(instance, notify)
+    expect(qualityOf(instance, 'card')).toBe('pending')
+    expect(pens.tank.image).toBeUndefined()
+    resetBinding(instance, pens.tank)
+    dispatchTelemetryPayload({ id: 'LT', value: 2 }, instance)
+    expect(decodeURIComponent(pens.tank.image ?? '')).toContain('>?</text>')
+    expect(qualityOf(instance, 'tank')).toBe('pending')
+    expect(qualityOf(instance, 'card')).toBe('good')
+    dispatchTelemetryPayload([{ id: 'ST', value: 1 }, { id: 'LT', value: 2 }], instance)
+    expect(decodeURIComponent(pens.tank.image ?? '')).toContain('▶')
+    expect(animates.size).toBe(1)
+    dispatchTelemetryPayload({ id: 'ST', value: 2 }, instance)
+    expect(animates.size).toBe(0)
+    expect(decodeURIComponent(pens.tank.image ?? '')).toContain('>!</text>')
+    editDesign(instance, { id: 'v', textColor: '#335577' })
+    dispatchTelemetryPayload({ id: 'LT', value: 'invalid' }, instance)
+    expect(qualityOf(instance, 'card')).toBe('bad')
+    vi.advanceTimersByTime(2000)
+    expect(notify).toHaveBeenCalledOnce()
+    expect(getActiveAlerts(instance).value[0]).toMatchObject({ reason: 'high', quality: 'stale', equipmentId: 'TK', pointId: 'LT' })
+    expect(pens.v.text).toBe('2.0')
+    expect(designPen(instance, pens.v as ExtendedPen)).toMatchObject({ text: '—', textColor: '#335577' })
+    dispatchTelemetryPayload({ id: 'LT', value: 0 }, instance)
+    expect(pens.v.textColor).toBe('#335577')
+    expect(getActiveAlerts(instance).value).toEqual([])
+    expect(qualityOf(instance, 'card')).toBe('good')
+  } finally {
+    disposeRuntime(instance)
+    vi.useRealTimers()
+  }
 })

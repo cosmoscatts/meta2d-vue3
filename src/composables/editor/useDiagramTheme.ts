@@ -1,4 +1,5 @@
 import { DEFAULT_GRID_COLOR, DEFAULT_RULE_COLOR } from '~/constants/defaults'
+import { designPen, editDesign } from '~/runtime/design'
 import { diagramTheme } from '~/themes/diagram'
 import {
   getDefaultActiveColor,
@@ -60,9 +61,9 @@ export function syncDiagramTheme() {
       setGridColor()
       setRuleColor()
       for (const pen of data.pens) {
-        const patch = theme.penColors(pen, pen.parentId ? meta2d.store.pens[pen.parentId] : undefined)
+        const patch = theme.penColors(designPen(meta2d, pen), pen.parentId ? meta2d.store.pens[pen.parentId] : undefined)
         if (Object.keys(patch).length) {
-          meta2d.setValue({ ...patch, id: pen.id }, { render: false, history: false })
+          editDesign(meta2d, { ...patch, id: pen.id })
         }
       }
     }

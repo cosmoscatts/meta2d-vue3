@@ -21,6 +21,13 @@ const isViewMounted = inject('isViewMounted') as Ref<boolean>
 const { updateDisableScale } = useScale()
 const { activeProjectId, markDirty } = useProjects()
 
+const defaultTimeout = ref(0)
+function updateTimeout() {
+  const data = meta2d.store.data as ExtendedMeta2dData
+  data.defaultStaleTimeout = defaultTimeout.value || 0
+  markDirty()
+}
+
 const followsTheme = ref(true)
 const hasBackgroundImage = ref(false)
 const form = reactive<FileProps>({
@@ -44,6 +51,7 @@ function setForm() {
   form.activeColor = options.activeColor
 
   const data = meta2d.store.data as ExtendedMeta2dData
+  defaultTimeout.value = data.defaultStaleTimeout ?? 0
   form.disableScale = data.disableScale ?? false
   form.gridStyle = data.gridStyle || 'lines'
   let gridColor = data.gridColor
@@ -241,6 +249,18 @@ function onChangeOptions() {
             <a-form-item :label="t('props.hoverColor')" name="hoverColor">
               <ColorPicker v-model="form.hoverColor" @change="onChangeOptions" @reset="resetColor('hoverColor', getDefaultHoverColor())" />
             </a-form-item>
+          </InspectorSection>
+          <InspectorSection :title="t('state.quality')">
+            <a-form-item :label="t('state.timeout')">
+              <a-input-number
+                v-model="defaultTimeout"
+                :min="0"
+                :max="86400"
+                :precision="0"
+                @change="updateTimeout"
+              />
+            </a-form-item>
+            <div text-11px text-secondary>{{ t('state.timeoutHint') }}</div>
           </InspectorSection>
         </a-form>
       </a-tab-pane>

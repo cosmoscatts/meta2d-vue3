@@ -4,6 +4,7 @@ import { s8 } from '@meta2d/core'
 
 import { DEFAULT_EQUIPMENT } from '~/graphics/equipment'
 import type { CustomEquipItem } from '~/types'
+import { embedded } from '~/utils/editorHost'
 
 defineOptions({ name: 'EquipList' })
 
@@ -11,6 +12,7 @@ const STORAGE_KEY = 'meta2d-custom-equips'
 const { t, graphicLabel } = useI18n()
 
 function loadCustomEquips(): CustomEquipItem[] {
+  if (embedded) return []
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) {
@@ -27,7 +29,7 @@ const customEquips = ref<CustomEquipItem[]>(loadCustomEquips())
 
 function persistCustomEquips(next: CustomEquipItem[]) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    if (!embedded) localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     customEquips.value = next
     return true
   } catch {

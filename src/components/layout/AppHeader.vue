@@ -2,6 +2,10 @@
 import type { FormInstance } from '@arco-design/web-vue'
 import type { Pen } from '@meta2d/core'
 
+import { designPen } from '~/runtime/design'
+import { disposeRuntime, startRuntime } from '~/runtime/telemetry'
+import { embedded } from '~/utils/editorHost'
+
 defineOptions({ name: 'AppHeader' })
 
 const { t, isZh, toggleLocale } = useI18n()
@@ -11,7 +15,7 @@ const REPOSITORY_URL = 'https://github.com/cosmoscatts/meta2d-vue3'
 
 const { syncScale } = useScale()
 const { select } = useSelection()
-const { activeProject, isDirty, saveCurrentProject, markDirty } = useProjects()
+const { activeProject, isDirty, saving, saveCurrentProject, markDirty } = useProjects()
 const {
   leftCollapsed,
   rightCollapsed,
@@ -34,7 +38,9 @@ function clear() {
       if (!meta2d) {
         return
       }
+      disposeRuntime(meta2d)
       meta2d.clear()
+      startRuntime(meta2d)
       meta2d.inactive()
       select([])
       refreshCanvasStats(meta2d)
@@ -70,7 +76,7 @@ function saveAsTemplate() {
     return
   }
   const isInvalidNumber = (val?: number) => !Number.isFinite(val)
-  const data = meta2d.toComponent() as Pen | Pen[]
+  const data = meta2d.toComponent(meta2d.store.data.pens.map(pen => designPen(meta2d, pen))) as Pen | Pen[]
   if (Array.isArray(data)) {
     const first = data[0]
     if (!first || [first.width, first.height].some(isInvalidNumber)) {
@@ -133,7 +139,8 @@ function saveAsTemplate() {
       </a-tooltip>
 
       <ToolbarFile @clear="clear" @save-component="openModal" />
-      <a-tooltip :content="t('app.projects')">
+      <span v-if="embedded" text-sm font-medium truncate>{{ activeProject?.name || t('host.wait') }}</span>
+      <a-tooltip v-else :content="t('app.projects')">
         <button
           action-button
           class="project-button"
@@ -154,7 +161,7 @@ function saveAsTemplate() {
         </button>
       </a-tooltip>
 
-      <a-tooltip :content="t('app.templates')">
+      <a-tooltip v-if="!embedded" :content="t('app.templates')">
         <button
           class="template-button toolbar-btn"
           :aria-label="t('app.templates')"
@@ -172,7 +179,13 @@ function saveAsTemplate() {
     <div class="header-actions" flex items-center gap-1>
       <ToolbarPreview />
       <a-tooltip :content="`${t('app.save')} (${modKeyLabel}+S)`">
-        <button class="toolbar-btn save-button" relative :aria-label="t('app.save')" @click="save">
+        <button
+          class="toolbar-btn save-button"
+          :disabled="saving || (embedded && !activeProject)"
+          relative
+          :aria-label="t('app.save')"
+          @click="save"
+        >
           <div i-lucide:save text-15px />
           <span text-xs class="hidden xl:inline">{{ t('app.save') }}</span>
           <span

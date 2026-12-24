@@ -1,8 +1,11 @@
+import type { Device } from '~/utils/deviceCatalog'
 import { DEMO_DEVICES, parseCatalog } from '~/utils/deviceCatalog'
+import { embedded } from '~/utils/editorHost'
 
 const STORAGE_KEY = 'meta2d-device-catalog'
 
 function loadCatalog() {
+  if (embedded) return []
   try {
     return parseCatalog(localStorage.getItem(STORAGE_KEY) || '[]')
   } catch {
@@ -17,9 +20,8 @@ const equipOptions = computed(() => [
   ...DEMO_DEVICES.map((item, i) => isZh.value ? item : { ...item, label: 'Device ' + (i + 1) }),
 ])
 
-function importCatalog(raw: string) {
-  const devices = parseCatalog(raw)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(devices))
+function importCatalog(devices: Device[]) {
+  if (!embedded) localStorage.setItem(STORAGE_KEY, JSON.stringify(devices))
   catalog.splice(0, catalog.length, ...devices)
 }
 
@@ -38,5 +40,5 @@ function createPointOptions(equipId: string) {
 }
 
 export function useDeviceCatalog() {
-  return { equipOptions, importCatalog, catalogPoint, createPointOptions }
+  return { catalog, equipOptions, importCatalog, catalogPoint, createPointOptions }
 }

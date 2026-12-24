@@ -1,9 +1,14 @@
-import type { Meta2d, Pen } from '@meta2d/core'
+import type { Meta2d } from '@meta2d/core'
 import type { Ref } from 'vue'
 import { ref } from 'vue'
 
-import { MACHINE_NAMES, machineImage } from '~/graphics/machineSvg'
-import type { ExtendedPen, PointAlertConfig } from '~/types'
+import type { ExtendedMeta2dData, ExtendedPen, PointAlertConfig } from '~/types'
+
+import { clearDesign, paint, pruneDesign } from './design'
+import { pointIdentity } from './identity'
+import { applyLink, paintMachine } from './linkage'
+import type { LinkState } from './linkage'
+import type { DataQuality, ViewerAlert } from './types/viewer'
 
 /**
  * 更新测点实时数据并支持阈值告警联动
@@ -24,18 +29,7 @@ export interface AlertEvaluation {
   threshold?: number
 }
 
-export interface ActiveAlert {
-  id: string
-  penId?: string
-  label: string
-  value: number | null
-  precision?: number
-  rawValue?: string
-  unit: string
-  reason: AlertReason
-  threshold?: number
-  time: string
-}
+export type ActiveAlert = ViewerAlert
 
 const unitMap: Record<string, string> = {
   A: 'm/s²',
@@ -129,186 +123,281 @@ function updateActiveAlertList(list: Ref<ActiveAlert[]>, entry: ActiveAlert | nu
   }
 }
 
-export function clearThresholdAlert(instance: Meta2d, point: ExtendedPen, resetBinding = false) {
-  if (!point?.dataId || point.children?.length !== 7) return
-  const list = getActiveAlerts(instance)
-  const penId = point.id ?? point.dataId
-  const item = list.value.find(a => (a.penId ?? a.id) === penId)
-  if (!resetBinding && item?.reason === 'invalid') return
-  updateActiveAlertList(list, null, penId)
-  const value = instance.store.pens[point.children[3]] as ExtendedPen
-  const textColor = value?.__normalTextColor
-  if (textColor) {
-    delete value.__normalTextColor
-    instance.setValue({ id: value.id, textColor, activeTextColor: textColor, hoverTextColor: textColor }, { render: false })
+interface RuntimeEntry extends LinkState {
+  quality: DataQuality
+  receivedAt: number
+  key: string
+}
+
+interface Runtime {
+  entries: Map<string, RuntimeEntry>
+  phase: number
+  timer?: ReturnType<typeof setInterval>
+}
+
+const runtimes = new WeakMap<Meta2d, Runtime>()
+
+function runtime(instance: Meta2d) {
+  let rt = runtimes.get(instance)
+  if (!rt) {
+    rt = { entries: new Map(), phase: 0 }
+    runtimes.set(instance, rt)
   }
-  const color = point.alertConfig?.normalColor || '#00B42A'
-  instance.setValue({ id: point.children[6], color, background: color }, { render: false })
+  return rt
+}
+
+export function qualityOf(instance: Meta2d, id: string): DataQuality {
+  return runtimes.get(instance)?.entries.get(id)?.quality ?? 'pending'
+}
+
+function keyOf(pen: ExtendedPen) {
+  return pen.statusKey || pen.sourceKey || pen.dataId || ''
+}
+
+function entryFor(instance: Meta2d, pen: ExtendedPen) {
+  const rt = runtime(instance)
+  const key = keyOf(pen)
+  const id = pen.id || pen.dataId || key
+  let entry = rt.entries.get(id)
+  if (!entry || entry.key !== key) {
+    entry = { quality: 'pending', receivedAt: 0, key }
+    rt.entries.set(id, entry)
+  }
+  return entry
+}
+
+function child(instance: Meta2d, pen: ExtendedPen, index: number) {
+  const id = pen.children?.[index]
+  return id ? instance.store?.pens?.[id] ?? instance.findOne(id) : undefined
+}
+
+function lamp(instance: Meta2d, point: ExtendedPen, color: string) {
+  const led = child(instance, point, 6)
+  if (led) paint(instance, led, { color, background: color })
+}
+
+export function resetBinding(instance: Meta2d, pen: ExtendedPen) {
+  if (!pen.id) return
+  runtimes.get(instance)?.entries.delete(pen.id)
+  updateActiveAlertList(getActiveAlerts(instance), null, pen.id)
+  if (pen.type === 1) {
+    // 撤销时内核会替换图元对象，动画集合可能仍持有旧引用。
+    const active = [...instance.store.animates].find(item => item.id === pen.id)
+    if (active) instance.stopAnimate([active])
+  }
+  if (!instance.store.pens[pen.id]) return
+  paint(instance, pen, {})
+  if (pen.tags?.includes('hasPointId')) {
+    for (const id of pen.children ?? []) {
+      const item = instance.store.pens[id]
+      if (item) paint(instance, item, {})
+    }
+  }
+}
+
+export function clearThresholdAlert(instance: Meta2d, point: ExtendedPen, reset = false) {
+  if (reset) return resetBinding(instance, point)
+  const id = point.id || point.dataId
+  if (!id) return
+  const alerts = getActiveAlerts(instance)
+  const current = alerts.value.find(a => (a.penId ?? a.id) === id)
+  if (!current || current.reason === 'invalid') return
+  updateActiveAlertList(alerts, null, id)
+  const value = child(instance, point, 3)
+  if (value) paint(instance, value, { text: value.text })
+  const quality = qualityOf(instance, id)
+  lamp(instance, point, quality === 'good' ? point.alertConfig?.normalColor || '#00B42A' : quality === 'bad' ? '#FF7D00' : '#94a3b8')
+}
+
+export function disposeRuntime(instance: Meta2d) {
+  clearInterval(runtimes.get(instance)?.timer)
+  runtimes.delete(instance)
+  clearDesign(instance)
+  getActiveAlerts(instance).value = []
+}
+
+// 编辑器在启动通信时才显示等待状态。后接入的通道不能覆盖已有读数。
+export function showPending(instance: Meta2d) {
+  let changed = false
+  for (const pen of (instance.store.data.pens || []) as ExtendedPen[]) {
+    if (!pen.id || qualityOf(instance, pen.id) !== 'pending') continue
+    if (pen.tags?.includes('hasPointId') && (pen.staleTimeout ?? (instance.store.data as ExtendedMeta2dData).defaultStaleTimeout)) {
+      lamp(instance, pen, '#94a3b8')
+      const time = child(instance, pen, 4)
+      if (time) paint(instance, time, { text: '—' })
+      changed = true
+    }
+    if (pen.type === 1 && pen.sourceKey && instance.store.animates?.has(pen)) instance.stopAnimate([pen])
+    if (pen.machineKind && (pen.statusKey || pen.stateRules?.length)) {
+      applyLink(instance, pen, entryFor(instance, pen), null, 0)
+      changed = true
+    }
+  }
+  if (changed) instance.render()
+}
+
+// 每画布一个时钟；只在质量变化时通知宿主，动画帧不触发读数事件。
+export function startRuntime(instance: Meta2d, notify?: () => void) {
+  const rt = runtime(instance)
+  clearInterval(rt.timer)
+  if (instance.store.data.locked) showPending(instance)
+  rt.timer = setInterval(() => {
+    let changed = false
+    let repaint = false
+    let removed = false
+    const now = Date.now()
+    const fallback = (instance.store.data as ExtendedMeta2dData).defaultStaleTimeout ?? 0
+    rt.phase = (rt.phase + 1) % 4
+    for (const [id, entry] of rt.entries) {
+      const pen = instance.store.pens[id] as ExtendedPen | undefined
+      if (!pen || entry.key !== keyOf(pen)) {
+        if (pen) {
+          resetBinding(instance, pen)
+          repaint = true
+        } else {
+          rt.entries.delete(id)
+          updateActiveAlertList(getActiveAlerts(instance), null, id)
+          removed = true
+        }
+        continue
+      }
+      const timeout = pen.staleTimeout ?? fallback
+      if (timeout > 0 && entry.quality !== 'pending' && entry.quality !== 'stale' && now - entry.receivedAt >= timeout * 1000) {
+        entry.quality = 'stale'
+        if (pen.tags?.includes('hasPointId')) {
+          const alert = getActiveAlerts(instance).value.find(a => a.penId === id)
+          if (alert) alert.quality = 'stale'
+          lamp(instance, pen, '#94a3b8')
+          const time = child(instance, pen, 4)
+          if (time) paint(instance, time, { text: '— STALE —' })
+        } else {
+          if (pen.machineKind) {
+            entry.status = 'unknown'
+            paintMachine(instance, pen, entry, rt.phase)
+          } else {
+            applyLink(instance, pen, entry, null, rt.phase)
+          }
+        }
+        changed = repaint = true
+      } else if (entry.rotating) {
+        paintMachine(instance, pen, entry, rt.phase)
+        repaint = true
+      }
+    }
+    if (removed) pruneDesign(instance)
+    if (repaint) instance.render()
+    if (changed) notify?.()
+  }, 250)
+}
+
+function writePoint(instance: Meta2d, reading: PointData, point?: ExtendedPen) {
+  const { time, value } = reading
+  const id = point?.dataId || reading.id
+  const penId = point?.id ?? id
+  const targets = (index: number, suffix: string) => {
+    if (!point) return instance.find(id + suffix)
+    const pen = child(instance, point, index)
+    return pen ? [pen] : []
+  }
+  const values = targets(3, '__value')
+  const times = targets(4, '__time')
+  if (!values.length && !times.length) return false
+
+  const numeric = parseTelemetryNumber(value)
+  const config = point?.alertConfig
+  const unit = point?.unit ?? unitMap[/-[AVDT]$/.test(id) ? id.slice(-1) : ''] ?? ''
+  const precision = Math.max(0, Math.min(6, point?.precision ?? 1))
+  const evaluation = evaluatePointAlert(value, config)
+  const color = config?.alertColor || '#F53F3F'
+  const quality = numeric === null ? 'bad' : 'good'
+  if (point) Object.assign(entryFor(instance, point), { quality, receivedAt: Date.now() })
+  for (const pen of times) paint(instance, pen, { text: time })
+  if (numeric !== null) {
+    const text = [numeric.toFixed(precision), unit].filter(Boolean).join(' ')
+    for (const pen of values) {
+      paint(instance, pen, evaluation.isAlert ? { text, textColor: color, activeTextColor: color, hoverTextColor: color } : { text })
+    }
+  }
+  if (point?.children?.length !== 7) return true
+  const list = getActiveAlerts(instance)
+  const previous = list.value.find(a => (a.penId ?? a.id) === penId)
+  const keepAlarm = numeric === null && previous && previous.reason !== 'invalid'
+  lamp(instance, point, keepAlarm ? color : numeric === null ? '#FF7D00' : evaluation.isAlert ? color : config?.normalColor || '#00B42A')
+  if (keepAlarm) {
+    previous.quality = 'bad'
+  } else if (evaluation.reason) {
+    updateActiveAlertList(list, {
+      id,
+      penId,
+      quality,
+      unit,
+      precision,
+      time,
+      ...pointIdentity(point.tags),
+      sourceKey: point.sourceKey,
+      dataId: id,
+      label: child(instance, point, 1)?.text || id,
+      value: numeric,
+      rawValue: numeric === null ? String(value ?? '') : undefined,
+      reason: evaluation.reason,
+      threshold: evaluation.threshold,
+    }, penId)
+  } else if (previous) {
+    updateActiveAlertList(list, null, penId)
+  }
+  return true
+}
+
+function writePoints(instance: Meta2d, reading: PointData, points: ExtendedPen[]) {
+  let handled = false
+  let reserved = false
+  for (const point of points) {
+    if (point.dataId === reading.id || point.sourceKey === reading.id) reserved = true
+    if (!point.dataId || (point.sourceKey || point.dataId) !== reading.id) continue
+    if (writePoint(instance, reading, point)) handled = true
+  }
+  return handled || (!reserved && writePoint(instance, reading))
 }
 
 export function setPointData(reading: PointData, instance: Meta2d) {
   if (!instance) return false
-  const points = instance.find('hasPointId') as ExtendedPen[]
-  let matched = false
-  let handled = false
-  for (const point of points) {
-    if (!point.dataId || (point.sourceKey || point.dataId) !== reading.id) continue
-    matched = true
-    if (writePoint(reading, instance, point)) handled = true
-  }
-  // 旧图纸可能只有数值、时间标签。已绑定外部编号的卡片不能再由内部编号写入。
-  if (!matched && !points.some(point => point.dataId === reading.id)) {
-    handled = writePoint(reading, instance)
-  }
-  if (handled) instance.render()
-  return handled
-}
-
-function writePoint({ id: sourceId, value, time }: PointData, instance: Meta2d, parentPen?: ExtendedPen) {
-  const alerts = getActiveAlerts(instance)
-  const id = parentPen?.dataId ?? sourceId
-  const penId = parentPen?.id ?? id
-  const signalType = /-[AVDT]$/.test(id) ? id.slice(-1) : ''
-
-  // 副本可以共用业务编号，数值和时间只写入当前卡片自己的子图元。
-  function targets(index: number, suffix: string) {
-    if (!parentPen) return instance.find(id + suffix)
-    const childId = parentPen.children?.[index]
-    if (!childId) return []
-    const child = instance.store?.pens?.[childId] ?? instance.findOne(childId)
-    return child ? [child] : []
-  }
-  const valuePens = targets(3, '__value')
-  const timePens = targets(4, '__time')
-
-  if (!valuePens.length && !timePens.length) {
-    return false
-  }
-
-  const numericValue = parseTelemetryNumber(value)
-  const unit = parentPen?.unit ?? unitMap[signalType] ?? ''
-  const precision = Math.max(0, Math.min(6, parentPen?.precision ?? 1))
-  const alertConfig = parentPen?.alertConfig
-  const evaluation = evaluatePointAlert(value, alertConfig)
-
-  const alertColor = alertConfig?.alertColor || '#F53F3F'
-  const normalColor = alertConfig?.normalColor || '#00B42A'
-  const invalidColor = '#FF7D00'
-
-  runAsTelemetry(instance, () => {
-    // 收到无效/非数值遥测（如 "offline" / NaN）时：
-    // 1. 绝不写入 "NaN" 覆盖上一条有效读数
-    // 2. 绝不误解除已有高/低限告警；若此前无告警则记录一条数据异常告警并亮起橙色状态灯
-    if (numericValue === null) {
-      timePens.forEach((pen) => {
-        instance.setValue({ id: pen.id, text: time }, { render: false })
-      })
-
-      const existingAlert = alerts.value.find(item => (item.penId ?? item.id) === penId)
-      if (parentPen?.children?.length === 7) {
-        const dotId = parentPen.children[6]
-        if (!existingAlert || existingAlert.reason === 'invalid') {
-          instance.setValue({ id: dotId, background: invalidColor, color: invalidColor }, { render: false })
-          const namePen = instance.findOne(parentPen.children[1])
-          updateActiveAlertList(alerts, {
-            id,
-            penId,
-            label: namePen?.text || id,
-            value: null,
-            rawValue: String(value ?? ''),
-            unit,
-            precision,
-            reason: 'invalid',
-            time,
-          }, penId)
-        }
-      }
-
-      return
-    }
-
-    valuePens.forEach((pen) => {
-      const extPen = pen as ExtendedPen
-      const valueText = numericValue.toFixed(precision)
-      const newText = unit ? `${valueText} ${unit}` : valueText
-      const patch: Partial<Pen> = { id: pen.id, text: newText }
-
-      if (alertConfig?.enabled) {
-        if (evaluation.isAlert) {
-          if (!extPen.__normalTextColor) {
-            extPen.__normalTextColor = pen.textColor || instance.store?.options?.color || '#1e293b'
-          }
-          patch.textColor = alertColor
-        } else {
-          const restoreColor = extPen.__normalTextColor || pen.textColor || instance.store?.options?.color || '#1e293b'
-          patch.textColor = restoreColor
-          delete extPen.__normalTextColor
-        }
-      }
-
-      if (patch.textColor) {
-        patch.activeTextColor = patch.textColor
-        patch.hoverTextColor = patch.textColor
-      }
-      instance.setValue(patch as Pen, { render: false })
-    })
-
-    timePens.forEach((pen) => {
-      instance.setValue({ id: pen.id, text: time }, { render: false })
-    })
-
-    // 联动状态指示圆点（测点组合的第 7 个子图元）
-    if (parentPen?.children?.length === 7) {
-      const dotId = parentPen.children[6]
-      if (alertConfig?.enabled) {
-        const dotColor = evaluation.isAlert ? alertColor : normalColor
-        instance.setValue({ id: dotId, background: dotColor, color: dotColor }, { render: false })
-
-        const namePen = instance.findOne(parentPen.children[1])
-        const label = namePen?.text || id
-        if (evaluation.isAlert && evaluation.reason && evaluation.threshold !== undefined) {
-          updateActiveAlertList(alerts, {
-            id,
-            penId,
-            label,
-            value: numericValue,
-            unit,
-            precision,
-            reason: evaluation.reason,
-            threshold: evaluation.threshold,
-            time,
-          }, penId)
-        } else {
-          updateActiveAlertList(alerts, null, penId)
-        }
-      } else {
-        // 未启用阈值告警但此前曾收到无效值，恢复为正常状态灯并清除 invalid 异常
-        const existing = alerts.value.find(item => (item.penId ?? item.id) === penId)
-        if (existing?.reason === 'invalid') {
-          instance.setValue({ id: dotId, background: normalColor, color: normalColor }, { render: false })
-          updateActiveAlertList(alerts, null, penId)
-        }
-      }
-    }
+  return runAsTelemetry(instance, () => {
+    const handled = writePoints(instance, reading, instance.find('hasPointId'))
+    if (handled) instance.render()
+    return handled
   })
-
-  return true
 }
 
-const phases = new WeakMap<ExtendedPen, number>()
-
-// 外部编号可同时驱动多个测点及设备，图元内部的标识和标签不随映射改变。
-export function applyReading(reading: PointData, instance: Meta2d) {
-  let handled = setPointData(reading, instance)
-  const value = parseTelemetryNumber(reading.value)
-  for (const pen of (instance.store?.data?.pens || []) as ExtendedPen[]) {
-    if (!pen.machineKind || !Object.hasOwn(MACHINE_NAMES, pen.machineKind) || !pen.sourceKey || pen.sourceKey !== reading.id) continue
-    handled = true
-    if (value === null) continue
-    const phase = ((phases.get(pen) || 0) + 1) % 4
-    phases.set(pen, phase)
-    const image = machineImage(pen.machineKind, value, phase)
-    if (image !== pen.image) instance.setValue({ id: pen.id, image }, { history: false, doEvent: false })
-  }
+// 每批只查一次设备和测点，保留同一来源连续报文的先后顺序。
+export function applyBatch(readings: PointData[], instance: Meta2d) {
+  if (!readings.length) return new Set<string>()
+  const points = instance.find('hasPointId') as ExtendedPen[]
+  const links = ((instance.store?.data?.pens || []) as ExtendedPen[]).filter(p => p.machineKind || p.stateRules?.length || (p.type === 1 && p.sourceKey))
+  const handled = new Set<string>()
+  const rt = runtime(instance)
+  runAsTelemetry(instance, () => {
+    for (const reading of readings) {
+      const { id } = reading
+      if (writePoints(instance, reading, points)) handled.add(id)
+      for (const pen of links) {
+        if (pen.sourceKey !== id && pen.statusKey !== id) continue
+        handled.add(id)
+        const value = parseTelemetryNumber(reading.value)
+        const state = entryFor(instance, pen)
+        if (pen.machineKind && pen.sourceKey === id && value !== null) {
+          state.level = value
+          if (!pen.statusKey && !pen.stateRules?.length) state.status = undefined
+        }
+        if (keyOf(pen) === id) {
+          state.receivedAt = Date.now()
+          state.quality = value === null ? 'bad' : 'good'
+          applyLink(instance, pen, state, value, rt.phase)
+        } else if (value !== null) {
+          paintMachine(instance, pen, state, rt.phase)
+        }
+      }
+    }
+    if (handled.size) instance.render()
+  })
   return handled
 }

@@ -2,7 +2,9 @@
 import { Meta2d } from '@meta2d/core'
 
 import { bindSocketHandler } from '~/runtime/dispatch'
+import { disposeRuntime } from '~/runtime/telemetry'
 import { getDefaultOptions } from '~/themes/palette'
+import { embedded } from '~/utils/editorHost'
 import { resizeDiagram } from '~/utils/meta2d/viewport'
 
 defineOptions({ name: 'CanvasView' })
@@ -11,7 +13,7 @@ const el = useTemplateRef<HTMLElement>('el')
 const { width, height } = useElementSize(el)
 
 const { bindEditorStatusListeners } = useEditorState()
-const { initWorkspace } = useProjects()
+const { initWorkspace, attachHost } = useProjects()
 const { bindScaleListener } = useScale()
 
 // rAF 节流画布尺寸更新，避免拖拽侧边栏时高频重建离屏画布造成卡顿
@@ -100,7 +102,8 @@ onMounted(() => {
   cleanups.push(installDotGrid(instance))
   registerMeta2dPlugins()
   bindSocketHandler(instance)
-  initWorkspace()
+  if (embedded) cleanups.push(attachHost())
+  else initWorkspace()
   cleanups.push(
     bindMeta2dActive(instance),
     bindEditorStatusListeners(instance),
@@ -125,6 +128,7 @@ onUnmounted(() => {
   window.removeEventListener('blur', onWindowBlur)
   window.removeEventListener('mousemove', onPanMouseMove)
   window.removeEventListener('mouseup', onPanMouseUp)
+  disposeRuntime(meta2d)
   stopEditorConnections(meta2d)
   meta2d?.destroy()
 })

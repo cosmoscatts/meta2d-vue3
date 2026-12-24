@@ -1,16 +1,18 @@
 import type { Meta2dData } from '@meta2d/core'
 
+import { restorePointColor } from '~/runtime/design'
+import { checkTimeout, checkVersion, readRules, SCHEMA_VERSION } from '~/runtime/schema'
 import type { ExtendedMeta2dData } from '~/types'
 
 // 文件只导入静态图形和测点映射。脚本、事件、网络、HTML 及第三方运行时对象不进入工作区。
-const CANVAS_FIELDS = new Set('name fromArrow toArrow width height x y origin center scale minScale maxScale disableScale grid gridColor gridStyle gridSize gridRotate rule ruleColor background fixedBackground templateTheme color paths payloadMapping editorActiveColor editorHoverColor'.split(' '))
+const CANVAS_FIELDS = new Set('defaultStaleTimeout name fromArrow toArrow width height x y origin center scale minScale maxScale disableScale grid gridColor gridStyle gridSize gridRotate rule ruleColor background fixedBackground templateTheme color paths payloadMapping editorActiveColor editorHoverColor'.split(' '))
 const PEN_FIELDS = new Set(('id name parentId children tags layerName type x y z width height rotate visible locked disableInput disableAnchor disableRotate disableSize disableMove disableMouseEvents disableDock disableSelect showChildIndex '
   + 'list anchors connectedLines lineName lineWidth lineDash lineDashOffset lineCap lineJoin lineSmooth lineGradientColors lineTop lineLeft offsetX borderWidth borderColor borderRadius dash path pathId close fromArrow toArrow fromArrowSize toArrowSize fromArrowColor toArrowColor '
   + 'color background hoverColor activeColor fillStyle strokeStyle globalAlpha shadowColor shadowBlur shadowOffsetX shadowOffsetY gradientColors bkType gradientRadius gradientFromColor gradientToColor gradientAngle '
   + 'text textAlign textBaseline textColor textBackground textWidth textHeight textLeft textTop textFlip textRotate textDecoration activeTextColor hoverTextColor fontFamily fontSize fontStyle fontWeight lineHeight whiteSpace ellipsis paddingTop paddingBottom paddingLeft paddingRight '
   + 'icon iconFamily iconSize iconColor iconWidth iconHeight iconRotate iconAlign iconLeft iconTop image imageRatio flipX flipY '
   + 'autoPlay animateColor animateSpan animateCycle animateLineDash animateReverse animateLineWidth animateDotSize lineAnimateType keepAnimateState '
-  + 'dataId sourceKey unit precision machineKind sampleRange alertConfig').split(' '))
+  + 'dataId sourceKey statusKey staleTimeout unit precision machineKind sampleRange alertConfig').split(' '))
 const NESTED_FIELDS = new Set('id text x y z width height radius penId anchor anchorId connectTo prev next prevNextType distance lineId lineAnchor enabled min max alertColor normalColor listPath idPath valuePath timePath hidden flag rotate'.split(' '))
 const SHAPES = new Set('rectangle square circle ellipse cloud cube diamond file hexagon leftArrow rightArrow twowayArrow pentagon pentagram people triangle image text line combine mindLine mindNode activityFinal forkH forkV swimlaneH swimlaneV andGate orGate xorGate basicEvent conditionalEvent event forbiddenGate priorityAndGate switchEvent transferSymbol unexpandedEvent votingGate flowComment flowData flowDb flowDisplay flowDocument flowExternStorage flowInternalStorage flowManually flowParallel flowQueue flowSubprocess interfaceClass lifeline sequenceFocus simpleClass message'.split(' '))
 
@@ -46,6 +48,8 @@ function pick(data: Record<string, unknown>, fields: Set<string>, depth = 0): Re
 export function parseDiagramFile(text: string): ExtendedMeta2dData {
   const raw: unknown = JSON.parse(text)
   if (!record(raw) || !Array.isArray(raw.pens)) throw new Error('Invalid diagram')
+  checkVersion(raw)
+  checkTimeout(raw.defaultStaleTimeout)
   for (const key of ['name', 'background', 'color', 'gridColor', 'ruleColor', 'editorActiveColor', 'editorHoverColor', 'fromArrow', 'toArrow']) {
     if (raw[key] != null && typeof raw[key] !== 'string') throw new Error('Invalid style')
   }
@@ -81,7 +85,16 @@ export function parseDiagramFile(text: string): ExtendedMeta2dData {
     if (item.sampleRange != null && (!Array.isArray(item.sampleRange) || item.sampleRange.length !== 2 || !item.sampleRange.every(Number.isFinite))) throw new Error('Invalid range')
     if (Array.isArray(item.anchors) && item.anchors.some(anchor => !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y))) throw new Error('Invalid anchor')
     if (item.parentId && !validId(item.parentId)) throw new Error('Invalid parent')
+    checkTimeout(item.staleTimeout)
+    for (const key of ['sourceKey', 'statusKey', 'dataId']) {
+      if (item[key] != null && typeof item[key] !== 'string') throw new Error('Invalid binding')
+    }
+    restorePointColor(item)
     const pen = pick(item, PEN_FIELDS)
+    if (item.stateRules !== undefined) {
+      if (Array.isArray(item.children) && item.children.length && !item.machineKind) throw new Error('Unsupported group rules')
+      pen.stateRules = readRules(item.stateRules, item.machineKind ? 'machine' : item.type === 1 ? 'line' : 'shape')
+    }
     if (!pen.layerName && typeof item.title === 'string') pen.layerName = item.title
     return pen
   })
@@ -96,12 +109,13 @@ export function parseDiagramFile(text: string): ExtendedMeta2dData {
     }
     if (Array.isArray(pen.children) && pen.children.some(id => !validId(id) || !pen.id || byId.get(id)?.parentId !== pen.id)) throw new Error('Invalid children')
   }
-  return { x: 0, y: 0, scale: 1, origin: { x: 0, y: 0 }, center: { x: 0, y: 0 }, ...pick(raw, CANVAS_FIELDS), pens } as ExtendedMeta2dData
+  return { schemaVersion: SCHEMA_VERSION, x: 0, y: 0, scale: 1, origin: { x: 0, y: 0 }, center: { x: 0, y: 0 }, ...pick(raw, CANVAS_FIELDS), pens } as ExtendedMeta2dData
 }
 
 // 连接凭据和请求内容只留在当前运行实例。分享文件与预览均不携带连接配置。
 export function withoutConnections(data: Meta2dData): ExtendedMeta2dData {
-  const copy = { ...data }
+  checkVersion(data as ExtendedMeta2dData)
+  const copy = { ...data, schemaVersion: SCHEMA_VERSION }
   for (const key of ['initJs', 'lineAnimateDraws', 'websocket', 'websocketProtocols', 'mqtt', 'mqttTopics', 'mqttOptions', 'http', 'httpHeaders', 'httpTimeInterval', 'https', 'networks', 'network', 'socketCbJs', 'editorConnection']) {
     Reflect.deleteProperty(copy, key)
   }

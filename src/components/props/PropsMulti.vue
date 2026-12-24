@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core'
 
+import { editDesign } from '~/runtime/design'
+
 defineOptions({ name: 'PropsMulti' })
 
 const { t } = useI18n()
@@ -55,7 +57,7 @@ function applyBatchStyle(prop: 'color' | 'background' | 'globalAlpha') {
     return
   }
   pens.forEach((pen) => {
-    meta2d.setValue({ id: pen.id, [prop]: batchForm[prop] }, { render: false })
+    editDesign(meta2d, { id: pen.id, [prop]: batchForm[prop] })
   })
   meta2d.render()
 }

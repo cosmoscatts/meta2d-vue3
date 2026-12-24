@@ -2,6 +2,7 @@
 import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces'
 import type { Pen } from '@meta2d/core'
 
+import { designPen, editDesign } from '~/runtime/design'
 import type { ExtendedPen } from '~/types'
 
 defineOptions({ name: 'PropsPen' })
@@ -70,7 +71,7 @@ const showAddBgImage = computed(() => {
 })
 
 function getPen() {
-  const pen = selections.pen
+  const pen = selections.pen && designPen(meta2d, selections.pen as Pen)
   if (!pen) {
     return
   }
@@ -116,7 +117,8 @@ function changeValue(prop: keyof PenForm) {
     v.lineDash = lineDashes[form.dash]
   }
 
-  meta2d.setValue(v as Pen, { render: true })
+  editDesign(meta2d, v as Pen)
+  meta2d.render()
 }
 
 function changeRect(prop: 'x' | 'y' | 'width' | 'height') {
@@ -234,6 +236,8 @@ usePenLifecycleEvents(getPen)
     </InspectorSection>
 
     <!-- 外观样式 -->
+    <StateRules v-if="!selections.pen?.children?.length" target="shape" />
+
     <InspectorSection :title="t('props.sectionStyle')">
       <a-form :model="form" auto-label-width label-align="left" size="mini">
         <a-form-item :label="t('props.borderColor')" name="color">

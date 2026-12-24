@@ -36,10 +36,14 @@ function mountViewer(simulate = false) {
     disconnect = disconnect
   })
   const reading = { id: 'value', text: '' }
-  const point = { dataId: 'meter', children: ['box', 'name', 'unit', 'value'] }
+  const handlers = new Map<string, (event: unknown) => void>()
+  const point = { id: 'card', tags: ['tank', 'meter', 'hasPointId'], dataId: 'meter', children: ['box', 'name', 'unit', 'value'] }
   const engine = {
     canvas: {},
-    store: { data: { pens: [] }, pens: { name: { text: '液位' }, value: reading } },
+    on: (key: string, handler: (event: unknown) => void) => handlers.set(key, handler),
+    off: (key: string) => handlers.delete(key),
+    findOne: () => undefined,
+    store: { data: { pens: [] }, pens: { card: point, name: { text: '液位' }, value: reading } },
     open: vi.fn(),
     render: vi.fn(),
     destroy: vi.fn(),
@@ -49,9 +53,11 @@ function mountViewer(simulate = false) {
   }
   vi.mocked(getExtraMeta2d).mockReturnValue(engine as unknown as ReturnType<typeof getExtraMeta2d>)
   const onReadings = vi.fn()
-  const app = renderer.createApp(ScadaViewer, { diagram: { pens: [] }, simulate, onReadings })
+  const onPointClick = vi.fn()
+  const onPenClick = vi.fn()
+  const app = renderer.createApp(ScadaViewer, { diagram: { pens: [] }, simulate, onReadings, onPointClick, onPenClick })
   const vm = app.mount({}) as unknown as ViewerMethods
-  return { app, vm, engine, onReadings, disconnect }
+  return { app, vm, engine, onReadings, disconnect, handlers, onPointClick, onPenClick }
 }
 
 it('手动推送和混合通信报文各发布一次最新读数，未命中时不通知', () => {
@@ -82,4 +88,18 @@ it('模拟模式首次挂载立即刷新，卸载后停止刷新', () => {
   app.unmount()
   vi.advanceTimersByTime(1700)
   expect(onReadings).toHaveBeenCalledTimes(2)
+})
+
+it('子图元点击归并到当前实例的测点，解绑后不再接收事件', () => {
+  const first = mountViewer()
+  const second = mountViewer()
+  first.handlers.get('click')?.({ pen: { id: 'value', parentId: 'card' } })
+  expect(first.onPointClick).toHaveBeenCalledOnce()
+  expect(first.onPenClick).toHaveBeenCalledWith(expect.objectContaining({ penId: 'card', equipmentId: 'tank', pointId: 'meter' }))
+  expect(second.onPointClick).not.toHaveBeenCalled()
+  second.handlers.get('click')?.({ pen: { id: 'logo', name: 'image' } })
+  expect(second.onPenClick).toHaveBeenCalledWith(expect.objectContaining({ kind: 'pen' }))
+  first.app.unmount()
+  second.app.unmount()
+  expect(first.handlers.size).toBe(0)
 })

@@ -2,6 +2,8 @@
 import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces'
 import type { Pen } from '@meta2d/core'
 
+import { designPen } from '~/runtime/design'
+import { resetBinding } from '~/runtime/telemetry'
 import type { ExtendedPen } from '~/types'
 
 defineOptions({ name: 'PropsEquip' })
@@ -42,9 +44,7 @@ function getPen() {
 
   const tags = pen.tags || []
   if (tags.includes('hasEquipId') && tags.length === 2) {
-    if (equipOptions.value.some(i => i.value === tags[0])) {
-      form.equipId = tags[0] || ''
-    }
+    form.equipId = tags[0] || ''
   }
 
   form.id = pen.id || ''
@@ -58,7 +58,7 @@ function getPen() {
   }
 
   form.sourceKey = (pen as ExtendedPen).sourceKey || ''
-  form.image = pen.image || ''
+  form.image = designPen(meta2d, pen).image || ''
 }
 
 watch(() => selections.pen?.id, getPen)
@@ -72,7 +72,10 @@ const hasSelectedEquip = computed(() => {
 })
 
 function changeValue(prop: keyof EquipForm) {
-  if (prop === 'sourceKey') form.sourceKey = form.sourceKey.trim()
+  if (prop === 'sourceKey') {
+    form.sourceKey = form.sourceKey.trim()
+    resetBinding(meta2d, meta2d.store.pens[form.id])
+  }
   if (prop === 'equipId') {
     meta2d.setValue({ id: form.id, dataId: form.equipId, tags: [form.equipId, 'hasEquipId'] } as ExtendedPen, { render: true })
     return
@@ -95,8 +98,9 @@ async function onBgImageChange(_: FileItem[], currentFile: FileItem) {
   const imageUrl = (await readImage(currentFile.file))?.src
   if (!imageUrl) return
   form.sourceKey = ''
+  resetBinding(meta2d, meta2d.store.pens[form.id])
   form.image = imageUrl
-  meta2d.setValue({ id: form.id, image: imageUrl, machineKind: undefined, sourceKey: undefined } as ExtendedPen)
+  meta2d.setValue({ id: form.id, image: imageUrl, machineKind: undefined, sourceKey: undefined, statusKey: undefined, stateRules: undefined } as ExtendedPen)
   Message.success(t('sidebar.uploadSuccess'))
 }
 
@@ -121,6 +125,7 @@ usePenLifecycleEvents(getPen)
       <InspectorSection :title="t('props.sectionBinding')">
         <a-form-item :label="t('props.device')" name="equipId">
           <a-select v-model="form.equipId" @change="changeValue('equipId')">
+            <a-option v-if="form.equipId && !hasSelectedEquip" :value="form.equipId" :label="form.equipId" />
             <a-option v-for="item in equipOptions" :key="item.value" :value="item.value" :label="item.label" />
           </a-select>
         </a-form-item>
@@ -128,7 +133,7 @@ usePenLifecycleEvents(getPen)
         <a-form-item v-if="(selections.pen as ExtendedPen)?.machineKind" :label="t('data.key')">
           <a-input v-model="form.sourceKey" placeholder="P101" @change="changeValue('sourceKey')" />
         </a-form-item>
-        <PropsEquipAutoCreatePoints :equip-id="form.equipId" :has-selected-equip="hasSelectedEquip" />
+        <PropsEquipAutoCreatePoints v-if="!form.equipId || hasSelectedEquip" :equip-id="form.equipId" :has-selected-equip="hasSelectedEquip" />
       </InspectorSection>
       <InspectorSection :title="t('props.sectionStyle')" collapsed>
         <a-form-item :label="t('props.bgImage')" name="image">
@@ -151,6 +156,8 @@ usePenLifecycleEvents(getPen)
         </a-form-item>
       </InspectorSection>
     </a-form>
+
+    <StateRules v-if="(selections.pen as ExtendedPen)?.machineKind" target="machine" />
 
     <InspectorSection :title="t('props.sectionLayout')" collapsed>
       <div grid="~ cols-2 gap-2">

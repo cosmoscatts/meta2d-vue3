@@ -2,29 +2,39 @@ import type { Meta2dData } from '@meta2d/core'
 import { deepClone } from '@meta2d/core'
 
 import { restoreMachineImages } from '~/graphics/machineSvg'
+import { designData, restorePointColor } from '~/runtime/design'
 import { bindSocketHandler } from '~/runtime/dispatch'
-import { getActiveAlerts, isApplyingTelemetry } from '~/runtime/telemetry'
+import { checkVersion, DiagramVersionError, SCHEMA_VERSION } from '~/runtime/schema'
+import { disposeRuntime, isApplyingTelemetry, startRuntime } from '~/runtime/telemetry'
 import { getDefaultTemplateData, getTemplateById } from '~/templates'
 import { getDotColor } from '~/themes/palette'
 import type { ExtendedMeta2dData, ExtendedPen, ProjectRecord } from '~/types'
-import { parseDiagramFile, projectSnapshot } from '~/utils/diagramFile'
+import { parseCatalog } from '~/utils/deviceCatalog'
+import { parseDiagramFile, projectSnapshot, withoutConnections } from '~/utils/diagramFile'
+import { connectHost, embedded, reportDirty, requestSave } from '~/utils/editorHost'
 
 const PROJECTS_STORAGE_KEY = 'meta2d-projects'
 const ACTIVE_PROJECT_KEY = 'meta2d-active-project-id'
 const LEGACY_DATA_KEY = 'meta2d'
 const AUTOSAVE_KEY = 'meta2d-autosave'
 
+// 当前版本不认识的本地图纸原样保留，避免下次保存时被丢弃。
+let unsupported: ProjectRecord[] = []
 const projects = shallowRef<ProjectRecord[]>([])
 const activeProjectId = ref<string>('')
 const isDirty = ref(false)
 const lastSavedAt = ref<number | null>(null)
 const lastSaveFailed = ref(false)
 const autoSaveEnabled = ref<boolean>(
-  typeof window !== 'undefined'
-    ? localStorage.getItem(AUTOSAVE_KEY) !== 'false'
-    : true,
+  embedded
+    ? false
+    : typeof window !== 'undefined'
+      ? localStorage.getItem(AUTOSAVE_KEY) !== 'false'
+      : true,
 )
 
+const saving = ref(false)
+let revision = 0
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null
 let suppressDirty = false
 const leavePrompt = ref(false)
@@ -51,12 +61,12 @@ function clearAutoSaveTimer() {
  */
 export function persistProjectsToStorage(list: ProjectRecord[], activeId: string): boolean {
   try {
-    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(list))
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify([...list, ...unsupported]))
   } catch {
     // 尝试清理缩略图以释放 localStorage 空间后再重试一次
     const stripped = list.map(item => ({ ...item, thumbnail: undefined }))
     try {
-      localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(stripped))
+      localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify([...stripped, ...unsupported]))
       list.splice(0, list.length, ...stripped)
     } catch (err) {
       console.error('Failed to persist projects to localStorage:', err)
@@ -73,6 +83,7 @@ export function persistProjectsToStorage(list: ProjectRecord[], activeId: string
 }
 
 function readStoredProjects(): ProjectRecord[] {
+  unsupported = []
   try {
     const raw = localStorage.getItem(PROJECTS_STORAGE_KEY)
     if (!raw) {
@@ -89,6 +100,15 @@ function readStoredProjects(): ProjectRecord[] {
         && typeof item.data === 'object'
         && Array.isArray(item.data.pens),
       ))
+      .filter((item) => {
+        try {
+          checkVersion(item.data as ExtendedMeta2dData)
+          return true
+        } catch {
+          unsupported.push(item)
+          return false
+        }
+      })
       .map(item => ({ ...item, data: projectSnapshot(item.data) }))
   } catch {
     return []
@@ -115,6 +135,7 @@ export function useProjects() {
   )
 
   function setAutoSave(enabled: boolean) {
+    if (embedded) return
     autoSaveEnabled.value = enabled
     clearAutoSaveTimer()
     if (enabled && isDirty.value) markDirty()
@@ -131,7 +152,7 @@ export function useProjects() {
     }
     clearAutoSaveTimer()
     stopEditorConnections(meta2d)
-    getActiveAlerts(meta2d).value = []
+    disposeRuntime(meta2d)
     suppressDirty = true
     // 切换/打开新图纸前清理旧选中状态，避免右侧属性面板残留上一个图纸的图元
     meta2d.inactive()
@@ -145,6 +166,7 @@ export function useProjects() {
       restoreMachineImages(cloned.pens)
       cloned.pens.forEach((pen) => {
         const extPen = pen as ExtendedPen
+        restorePointColor(extPen)
         for (const key of ['events', 'triggers', 'iframe', 'video', 'audio', 'externElement', 'inputType', 'dropdownList', 'calculative', 'form', 'dataMock']) Reflect.deleteProperty(extPen, key)
         if (extPen?.title) {
           extPen.layerName ||= extPen.title
@@ -157,6 +179,7 @@ export function useProjects() {
     try {
       meta2d.open(cloned)
       restoreConnectionForm(meta2d)
+      startRuntime(meta2d)
       bindSocketHandler(meta2d)
       useScale().syncScale(meta2d)
     } finally {
@@ -172,8 +195,33 @@ export function useProjects() {
     }
   }
 
+  function attachHost() {
+    const { importCatalog } = useDeviceCatalog()
+    const unwatch = watch(isDirty, dirty => reportDirty(activeProjectId.value, dirty))
+    const disconnect = connectHost(async ({ documentId, diagram, catalog }) => {
+      // 校验完成后才询问是否离开，避免非法输入覆盖当前工作。
+      const data = parseDiagramFile(JSON.stringify(diagram))
+      const devices = catalog == null || (Array.isArray(catalog) && !catalog.length) ? [] : parseCatalog(JSON.stringify(catalog))
+      if (saving.value || !await mayLeave()) return false
+      openDataInCanvas(data, true)
+      importCatalog(devices)
+      revision++
+      projects.value = [{ id: documentId, name: data.name || documentId, data, updatedAt: Date.now() }]
+      activeProjectId.value = documentId
+      isDirty.value = lastSaveFailed.value = false
+      lastSavedAt.value = null
+      return true
+    })
+    return () => {
+      unwatch()
+      disconnect()
+    }
+  }
+
   async function initWorkspace() {
+    if (embedded) return
     let list = readStoredProjects()
+    if (unsupported.length) Message.warning(t('msg.versionSkipped'))
     let saved = true
     let migrated = false
 
@@ -202,7 +250,7 @@ export function useProjects() {
         id: getRandomStr(8),
         name: initialName,
         updatedAt: Date.now(),
-        data: initialData,
+        data: projectSnapshot(initialData),
       }
       list = [first]
       projects.value = list
@@ -241,13 +289,37 @@ export function useProjects() {
     }
   }
 
-  function saveCurrentProject(silent = false): boolean {
+  async function saveToHost(silent: boolean) {
+    if (saving.value || !activeProjectId.value) return false
+    const savedRevision = revision
+    saving.value = true
+    try {
+      const snapshot = withoutConnections(designData(meta2d))
+      const ok = await requestSave(activeProjectId.value, snapshot)
+      if (!ok) throw new Error('save')
+      lastSaveFailed.value = false
+      if (revision !== savedRevision) return false
+      isDirty.value = false
+      lastSavedAt.value = Date.now()
+      if (!silent) Message.success(t('msg.saveSuccess'))
+      return true
+    } catch {
+      isDirty.value = lastSaveFailed.value = true
+      Message.error(t('host.failed'))
+      return false
+    } finally {
+      saving.value = false
+    }
+  }
+
+  function saveCurrentProject(silent = false) {
+    if (embedded) return saveToHost(silent)
     clearAutoSaveTimer()
     if (!meta2d) {
       return false
     }
 
-    const data = projectSnapshot(meta2d.data())
+    const data = projectSnapshot(designData(meta2d))
     const now = Date.now()
     // 后台自动保存跳过高开销的 toPng() 离屏编码，避免编辑时主线程偶发掉帧
     const thumbnail = silent ? undefined : captureThumbnail()
@@ -305,7 +377,7 @@ export function useProjects() {
     return true
   }
 
-  function flushPendingAutoSave(): boolean {
+  function flushPendingAutoSave() {
     clearAutoSaveTimer()
     if (!isDirty.value || !autoSaveEnabled.value) {
       return !isDirty.value
@@ -327,6 +399,7 @@ export function useProjects() {
     if (suppressDirty || isApplyingTelemetry(meta2d)) {
       return
     }
+    revision++
     isDirty.value = true
 
     if (autoSaveEnabled.value) {
@@ -349,12 +422,13 @@ export function useProjects() {
   }
 
   async function createProject(name?: string, data?: Meta2dData, silent = false) {
-    if (!await mayLeave()) return
+    if (embedded || !await mayLeave()) return
 
     const projectName = name?.trim() || `${t('projects.defaultName')} ${projects.value.length + 1}`
     const nextData: ExtendedMeta2dData = data
       ? projectSnapshot(deepClone(data))
       : {
+          schemaVersion: SCHEMA_VERSION,
           name: projectName,
           pens: [],
           rule: true,
@@ -407,12 +481,13 @@ export function useProjects() {
         Message.info(t('msg.staticImport'))
       }
       return created
-    } catch {
-      Message.error(t('msg.importJsonError'))
+    } catch (error) {
+      Message.error(t(error instanceof DiagramVersionError && error.message === 'future' ? 'msg.versionFuture' : 'msg.importJsonError'))
     }
   }
 
   async function switchProject(id: string) {
+    if (embedded) return false
     if (id === activeProjectId.value) return true
     if (!projects.value.some(p => p.id === id) || !await mayLeave()) return false
     const target = projects.value.find(p => p.id === id)
@@ -433,6 +508,7 @@ export function useProjects() {
   }
 
   function renameProject(id: string, name: string) {
+    if (embedded) return
     const trimmed = name.trim()
     if (!trimmed) {
       return
@@ -452,11 +528,12 @@ export function useProjects() {
   }
 
   async function duplicateProject(id: string) {
+    if (embedded) return
     const source = projects.value.find(p => p.id === id)
     if (!source) {
       return
     }
-    const snapshot = id === activeProjectId.value ? meta2d.data() : source.data
+    const snapshot = id === activeProjectId.value ? designData(meta2d) : source.data
     const copyName = `${source.name} (Copy)`
     // 手动保存模式下复制当前草稿，保留原画布与未保存状态。
     if (id === activeProjectId.value && isDirty.value && !autoSaveEnabled.value) {
@@ -474,6 +551,7 @@ export function useProjects() {
   }
 
   function deleteProject(id: string) {
+    if (embedded) return
     if (projects.value.length <= 1) {
       Message.warning(t('msg.projectKeepOne'))
       return
@@ -529,6 +607,8 @@ export function useProjects() {
     decideLeave,
     setAutoSave,
     initWorkspace,
+    attachHost,
+    saving,
     openDataInCanvas,
     saveCurrentProject,
     flushPendingAutoSave,

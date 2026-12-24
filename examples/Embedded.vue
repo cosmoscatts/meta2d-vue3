@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 
+import type { ViewerPenEvent, ViewerReading } from '../src/runtime/types/viewer'
 import { industrialTemplates } from '../src/templates/industrial'
 import type { ExtendedMeta2dData } from '../src/types'
 
@@ -15,6 +16,19 @@ if (useHttp) {
 }
 const viewer = useTemplateRef('viewer')
 const value = ref(65)
+const selected = ref<ViewerPenEvent>()
+const rows = ref<ViewerReading[]>([])
+const selectedRows = computed(() => {
+  const target = selected.value
+  if (target?.kind === 'point') return rows.value.filter(row => row.penId === target.penId)
+  return target?.equipmentId ? rows.value.filter(row => row.equipmentId === target.equipmentId) : []
+})
+function select(event: ViewerPenEvent) {
+  selected.value = event
+}
+function setPump(status: number) {
+  viewer.value?.push([{ id: 'P102.STATUS', value: status }, { id: 'FT102', value: status === 1 ? 78 : 0 }, { id: 'XV103', value: Number(status === 1) }])
+}
 function push(event: Event) {
   viewer.value?.push({ id: 'LT101', value: (event.target as HTMLInputElement).valueAsNumber })
 }
@@ -25,9 +39,10 @@ function push(event: Event) {
     <p v-if="useHttp" class="example-bar">
       HTTP · http://127.0.0.1:9797/mapped · 1 s
     </p>
-    <label v-else class="example-control">
-      LT101
+    <div v-else class="example-control">
+      <label for="level">LT101</label>
       <input
+        id="level"
         v-model.number="value"
         type="range"
         min="0"
@@ -35,10 +50,24 @@ function push(event: Event) {
         @input="push($event)"
       >
       {{ value }} %
-    </label>
-    <div class="example-canvas">
-      <ScadaViewer ref="viewer" :diagram />
+      <button type="button" @click="setPump(1)">P102 ▶</button>
+      <button type="button" @click="setPump(2)">P102 ⚠</button>
     </div>
+    <div class="example-canvas">
+      <ScadaViewer
+        ref="viewer"
+        :diagram
+        @equipment-click="select"
+        @point-click="select"
+        @readings="rows = $event"
+      />
+    </div>
+    <p v-if="selected" class="example-bar">
+      {{ selected.label }} · {{ selected.equipmentId }}
+      <span v-for="row in selectedRows" :key="row.penId">
+        {{ row.dataId }} · {{ row.value }} · {{ row.quality }}
+      </span>
+    </p>
   </div>
 </template>
 
@@ -54,7 +83,19 @@ function push(event: Event) {
 }
 
 .example-control {
-  padding: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.example-control button {
+  padding: 6px 10px;
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .example-canvas {

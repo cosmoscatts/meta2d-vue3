@@ -1,6 +1,7 @@
 import type { HttpOptions, Meta2d } from '@meta2d/core'
 
 import { bindSocketHandler } from '~/runtime/dispatch'
+import { showPending } from '~/runtime/telemetry'
 import type { ExtendedMeta2dData } from '~/types'
 
 export interface WebsocketConfig {
@@ -143,6 +144,7 @@ export function useCommunication() {
     wsAttempts = 0
     wsStatus.value = 'connecting'
     if (!startSocket(url)) return Message.error(t('comm.failed'))
+    showPending(meta2d)
     markDirty()
     Message.info(t('comm.wsConnected'))
   }
@@ -197,6 +199,7 @@ export function useCommunication() {
       mqttStatus.value = 'failed'
       return Message.error(t('comm.failed'))
     }
+    showPending(meta2d)
     markDirty()
     Message.info(t('comm.mqttConnected'))
   }
@@ -273,6 +276,7 @@ export function useCommunication() {
         if (!controller.signal.aborted) pollTimer = setTimeout(poll, httpTimeInterval)
       }
     }
+    showPending(meta2d)
     void poll()
     markDirty()
     Message.info(t('comm.httpConnected'))

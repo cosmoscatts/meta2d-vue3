@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { MACHINE_NAMES, machineImage, restoreMachineImages } from '../src/graphics/machineSvg'
 import { diagramTheme } from '../src/themes/diagram'
 import { industrialColor, industrialPenColors } from '../src/themes/industrial'
-import { parseCatalog } from '../src/utils/deviceCatalog'
+import { collectBindings, dataReferences, planRebind } from '../src/utils/bindings'
+import { CSV_HEADER, parseCatalog } from '../src/utils/deviceCatalog'
 
 describe('设备清单', () => {
   const point = { id: 'P101.T', name: '温度', signal: 'T', precision: 0, unit: '℃' }
@@ -30,7 +31,7 @@ describe('设备状态', () => {
   it('预设设备共享同一画布尺寸，图形与开关状态均可区分', () => {
     const kinds = Object.keys(MACHINE_NAMES) as (keyof typeof MACHINE_NAMES)[]
     const images = kinds.map(kind => machineImage(kind))
-    expect(new Set(images).size).toBe(9)
+    expect(new Set(images).size).toBe(kinds.length)
     kinds.forEach((kind, index) => {
       const svg = decodeURIComponent(images[index])
       expect(svg).toContain('viewBox="0 0 160 120"')
@@ -103,4 +104,28 @@ describe('图纸背景跟随策略', () => {
     expect(theme.background).toBe(data.background)
     expect(theme.penColors({ textColor: '#1E293B' })).toEqual({})
   })
+})
+
+it('识别 BOM、转义引号、同设备多行，报出重复测点行号', () => {
+  const csv = `\uFEFF${CSV_HEADER}\r\nP101,水泵,P101.T,"温度,""A""",T,℃,0\r\nP101,水泵,P101.V,速度,V,,`
+  expect(parseCatalog(csv)[0].points).toMatchObject([{ name: '温度,"A"', precision: 0 }, { id: 'P101.V' }])
+  expect(() => parseCatalog(csv + '\nP101,水泵,P101.V,重复,V,,')).toThrow(expect.objectContaining({ line: 4, message: 'point' }))
+})
+
+it('组合换绑按 ID 去重，只有明确重新关联才更新子标签', () => {
+  const pens = {
+    group: { id: 'group', children: ['point', 'pump'] },
+    point: { id: 'point', dataId: 'P101.T', tags: ['P101', 'P101.T', 'hasPointId', 'keep'], children: ['', '', '', 'value'] },
+    value: { id: 'value', parentId: 'point', tags: ['style', 'P101.T__value'] },
+    pump: { id: 'pump', sourceKey: 'P101.T', statusKey: 'P101.ST' },
+  }
+  const targets = collectBindings([pens.group, pens.point], pens)
+  expect(dataReferences(pens, []).counts.get('P101.T')).toBe(2)
+  expect(planRebind(targets, pens, 'P101', 'P202', false).map(c => c.patch)).toEqual([
+    { id: 'point', sourceKey: 'P202.T' },
+    { id: 'pump', sourceKey: 'P202.T', statusKey: 'P202.ST' },
+  ])
+  const changes = planRebind(targets, pens, 'P101', 'P202', true)
+  expect(changes[0].patch.tags).toEqual(['P202', 'P202.T', 'hasPointId', 'keep'])
+  expect(changes[1].patch.tags).toEqual(['style', 'P202.T__value'])
 })

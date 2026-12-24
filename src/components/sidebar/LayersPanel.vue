@@ -10,6 +10,7 @@ const { selections } = useSelection()
 const { layersVersion, refreshCanvasStats } = useEditorState()
 
 const keyword = ref('')
+const showData = ref(false)
 
 interface LayerItem {
   id: string
@@ -136,158 +137,165 @@ function removeLayer(item: LayerItem) {
 
 <template>
   <div h-full w-full of-hidden flex="~ col">
-    <div px-2.5 pt-2.5 pb-2 shrink-0>
-      <a-input
-        v-model="keyword"
-        size="small"
-        allow-clear
-        :placeholder="t('sidebar.searchLayers')"
-      >
-        <template #prefix>
-          <div i-lucide:search op50 text-xs />
-        </template>
-      </a-input>
+    <div grid="~ cols-2 gap-1" px-2.5 pt-2.5>
+      <a-button size="mini" :type="showData ? 'text' : 'secondary'" @click="showData = false">{{ t('sidebar.layers') }}</a-button>
+      <a-button size="mini" :type="showData ? 'secondary' : 'text'" @click="showData = true">{{ t('refs.title') }}</a-button>
     </div>
-
-    <div
-      px-3
-      py-1.5
-      mb-1
-      text-11px
-      op60
-      border-b="1 solid"
-      border-base
-      flex
-      items-center
-      justify-between
-      shrink-0
-    >
-      <span>{{ t('sidebar.layersCount', { count: layers.length }) }}</span>
-      <span text-10px op70>{{ t('sidebar.layerDblClick') }}</span>
-    </div>
-
-    <div
-      flex-1
-      min-h-0
-      of-y-auto
-      px-2
-      py-1.5
-    >
-      <div
-        v-if="!layers.length"
-        py-12
-        flex="~ col"
-        items-center
-        justify-center
-        gap-2
-        op45
-        text-xs
-      >
-        <div i-lucide:layers text-3xl />
-        <span>{{ t('sidebar.layersEmpty') }}</span>
+    <DataReferences v-if="showData" />
+    <template v-else>
+      <div px-2.5 pt-2.5 pb-2 shrink-0>
+        <a-input
+          v-model="keyword"
+          size="small"
+          allow-clear
+          :placeholder="t('sidebar.searchLayers')"
+        >
+          <template #prefix>
+            <div i-lucide:search op50 text-xs />
+          </template>
+        </a-input>
       </div>
 
-      <div v-else flex="~ col" gap-1>
-        <div
-          v-for="item in layers"
-          :key="item.id"
-          class="group"
-          flex
-          items-center
-          gap-2
-          px-2.5
-          py-1.5
-          rounded-lg
-          cursor-pointer
-          transition
-          text-xs
-          :class="[
-            selectedIds.has(item.id)
-              ? 'bg-accent-soft text-accent font-medium'
-              : 'hover:bg-hover text-base',
-            !item.visible ? 'op45' : '',
-          ]"
-          @click="selectLayer(item)"
-          @dblclick="focusLayer(item)"
-        >
-          <div :class="item.typeIcon" text-sm shrink-0 op80 />
-          <span flex-1 truncate :title="`${item.label} (${item.id})`">
-            {{ item.label }}
-          </span>
-          <a-tooltip v-if="item.childrenCount > 0" :content="t('sidebar.layerChildren', { count: item.childrenCount })">
-            <span
-              text-10px
-              font-mono
-              px-1.5
-              py-0.2
-              rounded-full
-              bg-accent-soft
-              text-accent
-              shrink-0
-            >
-              {{ item.childrenCount }}
-            </span>
-          </a-tooltip>
+      <div
+        px-3
+        py-1.5
+        mb-1
+        text-11px
+        op60
+        border-b="1 solid"
+        border-base
+        flex
+        items-center
+        justify-between
+        shrink-0
+      >
+        <span>{{ t('sidebar.layersCount', { count: layers.length }) }}</span>
+        <span text-10px op70>{{ t('sidebar.layerDblClick') }}</span>
+      </div>
 
+      <div
+        flex-1
+        min-h-0
+        of-y-auto
+        px-2
+        py-1.5
+      >
+        <div
+          v-if="!layers.length"
+          py-12
+          flex="~ col"
+          items-center
+          justify-center
+          gap-2
+          op45
+          text-xs
+        >
+          <div i-lucide:layers text-3xl />
+          <span>{{ t('sidebar.layersEmpty') }}</span>
+        </div>
+
+        <div v-else flex="~ col" gap-1>
           <div
+            v-for="item in layers"
+            :key="item.id"
+            class="group"
             flex
             items-center
-            gap-0.5
-            shrink-0
+            gap-2
+            px-2.5
+            py-1.5
+            rounded-lg
+            cursor-pointer
             transition
-            :class="(!item.visible || item.locked) ? 'op100' : 'op0 group-hover:op100'"
+            text-xs
+            :class="[
+              selectedIds.has(item.id)
+                ? 'bg-accent-soft text-accent font-medium'
+                : 'hover:bg-hover text-base',
+              !item.visible ? 'op45' : '',
+            ]"
+            @click="selectLayer(item)"
+            @dblclick="focusLayer(item)"
           >
-            <a-tooltip :content="item.visible ? t('sidebar.layerHide') : t('sidebar.layerShow')">
-              <button
-                border-0
-                bg-transparent
-                p-1
-                rounded-md
-                hover:bg-active
-                cursor-pointer
-                op70
-                hover:op100
-                @click.stop="toggleVisible(item)"
+            <div :class="item.typeIcon" text-sm shrink-0 op80 />
+            <span flex-1 truncate :title="`${item.label} (${item.id})`">
+              {{ item.label }}
+            </span>
+            <a-tooltip v-if="item.childrenCount > 0" :content="t('sidebar.layerChildren', { count: item.childrenCount })">
+              <span
+                text-10px
+                font-mono
+                px-1.5
+                py-0.2
+                rounded-full
+                bg-accent-soft
+                text-accent
+                shrink-0
               >
-                <div :class="item.visible ? 'i-lucide:eye' : 'i-lucide:eye-off text-amber-500'" text-xs />
-              </button>
+                {{ item.childrenCount }}
+              </span>
             </a-tooltip>
 
-            <a-tooltip :content="item.locked ? t('sidebar.layerUnlock') : t('sidebar.layerLock')">
-              <button
-                border-0
-                bg-transparent
-                p-1
-                rounded-md
-                hover:bg-active
-                cursor-pointer
-                op70
-                hover:op100
-                @click.stop="toggleLock(item)"
-              >
-                <div :class="item.locked ? 'i-lucide:lock text-amber-500' : 'i-lucide:lock-open'" text-xs />
-              </button>
-            </a-tooltip>
+            <div
+              flex
+              items-center
+              gap-0.5
+              shrink-0
+              transition
+              :class="(!item.visible || item.locked) ? 'op100' : 'op0 group-hover:op100'"
+            >
+              <a-tooltip :content="item.visible ? t('sidebar.layerHide') : t('sidebar.layerShow')">
+                <button
+                  border-0
+                  bg-transparent
+                  p-1
+                  rounded-md
+                  hover:bg-active
+                  cursor-pointer
+                  op70
+                  hover:op100
+                  @click.stop="toggleVisible(item)"
+                >
+                  <div :class="item.visible ? 'i-lucide:eye' : 'i-lucide:eye-off text-amber-500'" text-xs />
+                </button>
+              </a-tooltip>
 
-            <a-tooltip :content="t('sidebar.layerDelete')">
-              <button
-                border-0
-                bg-transparent
-                p-1
-                rounded-md
-                hover:bg-active
-                hover:text-red-500
-                cursor-pointer
-                op70
-                hover:op100
-                @click.stop="removeLayer(item)"
-              >
-                <div i-lucide:trash-2 text-xs />
-              </button>
-            </a-tooltip>
+              <a-tooltip :content="item.locked ? t('sidebar.layerUnlock') : t('sidebar.layerLock')">
+                <button
+                  border-0
+                  bg-transparent
+                  p-1
+                  rounded-md
+                  hover:bg-active
+                  cursor-pointer
+                  op70
+                  hover:op100
+                  @click.stop="toggleLock(item)"
+                >
+                  <div :class="item.locked ? 'i-lucide:lock text-amber-500' : 'i-lucide:lock-open'" text-xs />
+                </button>
+              </a-tooltip>
+
+              <a-tooltip :content="t('sidebar.layerDelete')">
+                <button
+                  border-0
+                  bg-transparent
+                  p-1
+                  rounded-md
+                  hover:bg-active
+                  hover:text-red-500
+                  cursor-pointer
+                  op70
+                  hover:op100
+                  @click.stop="removeLayer(item)"
+                >
+                  <div i-lucide:trash-2 text-xs />
+                </button>
+              </a-tooltip>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>

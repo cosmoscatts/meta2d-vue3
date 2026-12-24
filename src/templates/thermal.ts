@@ -41,7 +41,7 @@ function buildPointGroup(opts: ThermalPointSpec) {
     opts.pointLabel,
     signalText,
     opts.initialValue,
-    '实时在线',
+    '—',
     {
       id,
       dataId,
@@ -106,7 +106,7 @@ function buildMachineUnit(opts: {
   name: string
   kind: MachineKind
   equipId?: string
-  sourceKey: string
+  sourceKey?: string
   initialValue?: number
   textColor: string
 }): ExtendedPen[] {
@@ -122,6 +122,7 @@ function buildMachineUnit(opts: {
       height: 120,
       machineKind: opts.kind,
       sourceKey: opts.sourceKey,
+      statusKey: opts.kind === 'tank' ? undefined : opts.equipId + '.STATUS',
       image: machineImage(opts.kind, opts.initialValue ?? 65),
       dataId: opts.equipId,
       tags,
@@ -188,7 +189,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
     y: 506,
     equipId: 'equip-mock-2',
     pointId: 'point-2-equip-mock-2',
-    pointLabel: '热锅炉温度',
+    pointLabel: '锅炉温度',
     signalType: 'T',
     sampleRange: [44, 86],
     initialValue: '72.6 ℃',
@@ -228,6 +229,10 @@ export function buildScadaBoilerTemplate(): Meta2dData {
     alertConfig: { enabled: true, min: 950, max: 1420, alertColor: '#F53F3F', normalColor: '#00B42A' },
   })
 
+  const flow = (equipment: string) => ({
+    sourceKey: equipment + '.STATUS',
+    stateRules: [{ op: 'eq', value: 1, flow: true }, { op: 'default', flow: false }],
+  })
   return {
     ...baseCanvasMeta('SCADA 热电联产监控'),
     pens: [
@@ -240,7 +245,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         y: 26,
         width: 540,
         height: 36,
-        text: '热电联产机组 2D SCADA 实时监控大屏',
+        text: '热电联产机组监控',
         textAlign: 'left',
         fontSize: 22,
         fontWeight: 'bold',
@@ -255,7 +260,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         y: 62,
         width: 600,
         height: 22,
-        text: '点击右上角「实时预览」→「启动模拟数据」即可体验动态设备、管道流向与越限告警',
+        text: '燃料制备   /   锅炉蒸汽   /   汽轮机组   /   给水与热网',
         textAlign: 'left',
         fontSize: 12,
         color: mutedColor,
@@ -269,7 +274,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         y: 34,
         width: 340,
         height: 24,
-        text: '#01 机组  ·  闭环运行中  ·  5 路实时测点',
+        text: '01   /   COMBINED HEAT & POWER',
         textAlign: 'right',
         fontSize: 12,
         fontWeight: 'bold',
@@ -346,7 +351,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         x: 70,
         y: 312,
         labelY: 434,
-        name: '5# 除氧给水罐',
+        name: '除氧给水罐',
         kind: 'tank',
         equipId: 'equip-mock-tank',
         sourceKey: pTank[0].dataId as string,
@@ -359,8 +364,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         labelY: 434,
         name: '6# 高压给水泵',
         kind: 'pump',
-        sourceKey: pTank[0].dataId as string,
-        initialValue: 68,
+        equipId: 'FWP01',
         textColor,
       }),
       ...buildMachineUnit({
@@ -369,8 +373,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         labelY: 434,
         name: '7# 供汽调节阀',
         kind: 'valve',
-        sourceKey: pBoiler[0].dataId as string,
-        initialValue: 1,
+        equipId: 'TV01',
         textColor,
       }),
       ...buildMachineUnit({
@@ -379,8 +382,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         labelY: 434,
         name: '8# 冷却循环电机',
         kind: 'motor',
-        sourceKey: pFan[0].dataId as string,
-        initialValue: 1240,
+        equipId: 'M01',
         textColor,
       }),
 
@@ -406,7 +408,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateColor: '#165DFF',
         animateLineDash: [6, 6],
         animateSpan: 2,
-        autoPlay: true,
+        ...flow('equip-mock-1'),
         text: '煤粉输送',
         textColor: dark ? '#76ADFF' : '#165DFF',
         textBackground: canvasBg,
@@ -436,7 +438,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateColor: '#F53F3F',
         animateLineWidth: 4,
         animateSpan: 2,
-        autoPlay: true,
+        ...flow('equip-mock-2'),
         text: '高压主蒸汽',
         textColor: '#EA580C',
         textBackground: canvasBg,
@@ -466,7 +468,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateColor: '#C4B5FD',
         animateDotSize: 4,
         animateSpan: 2,
-        autoPlay: true,
+        ...flow('equip-mock-fan'),
         text: '排汽引风',
         textColor: dark ? '#A78BFA' : '#722ED1',
         textBackground: canvasBg,
@@ -497,7 +499,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateColor: '#38BDF8',
         animateLineDash: [6, 6],
         animateSpan: 2,
-        autoPlay: true,
+        ...flow('FWP01'),
         text: '除氧给水',
         textColor: dark ? '#38BDF8' : '#0284C7',
         textBackground: canvasBg,
@@ -527,7 +529,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateColor: '#38BDF8',
         animateLineDash: [5, 5],
         animateSpan: 2,
-        autoPlay: true,
+        ...flow('FWP01'),
       },
       {
         id: s8(),
@@ -566,7 +568,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateColor: '#FDE68A',
         animateLineDash: [5, 5],
         animateSpan: 2,
-        autoPlay: true,
+        ...flow('TV01'),
       },
       {
         id: s8(),
@@ -605,7 +607,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         animateColor: '#6EE7B7',
         animateDotSize: 4,
         animateSpan: 2,
-        autoPlay: true,
+        ...flow('M01'),
         text: '循环回水',
         textColor: dark ? '#34D399' : '#059669',
         textBackground: canvasBg,
@@ -641,7 +643,7 @@ export function buildScadaBoilerTemplate(): Meta2dData {
         y: 478,
         width: 320,
         height: 22,
-        text: '关键工艺测点实时遥测 · 支持阈值越限告警',
+        text: '关键测点    /    PROCESS VALUES',
         textAlign: 'left',
         fontSize: 11,
         fontWeight: 'bold',

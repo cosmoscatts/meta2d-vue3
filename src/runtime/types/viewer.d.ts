@@ -1,8 +1,30 @@
 import type { DefineComponent } from 'vue'
 
-export interface ViewerAlert {
+export type DataQuality = 'pending' | 'good' | 'stale' | 'bad'
+
+export interface ViewerIdentity {
+  penId: string
+  equipmentId?: string
+  pointId?: string
+  dataId?: string
+  sourceKey?: string
+  label: string
+}
+
+export interface ViewerPenEvent extends ViewerIdentity {
+  kind: 'equipment' | 'point' | 'pen'
+  machineKind?: string
+}
+
+export interface ViewerReading extends ViewerIdentity {
+  value: string
+  color?: string
+  unit?: string
+  quality: DataQuality
+}
+
+export interface ViewerAlert extends Partial<ViewerIdentity> {
   id: string
-  penId?: string
   label: string
   value: number | null
   precision?: number
@@ -11,13 +33,19 @@ export interface ViewerAlert {
   reason: 'high' | 'low' | 'invalid'
   threshold?: number
   time: string
+  quality?: DataQuality
 }
 
 export interface ViewerProps {
-  diagram: { pens: object[] }
+  diagram: { pens: object[]; schemaVersion?: number; defaultStaleTimeout?: number }
   simulate?: boolean
   onAlerts?: (alerts: ViewerAlert[]) => void
-  onReadings?: (rows: { label: string; value: string; color?: string }[]) => void
+  onReadings?: (rows: ViewerReading[]) => void
+  onEquipmentClick?: (event: ViewerPenEvent) => void
+  onPointClick?: (event: ViewerPenEvent) => void
+  onPenClick?: (event: ViewerPenEvent) => void
+  onPenHover?: (event: ViewerPenEvent | null) => void
+  onDiagramError?: (reason: 'future' | 'invalid') => void
 }
 
 export interface ViewerMethods {

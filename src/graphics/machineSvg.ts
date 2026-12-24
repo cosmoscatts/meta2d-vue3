@@ -1,3 +1,7 @@
+import type { MachineStatus } from '~/types'
+
+import { INSTRUMENT_NAMES, instruments } from './instruments'
+
 export const MACHINE_NAMES = {
   tank: '储液罐',
   pump: '离心泵',
@@ -8,11 +12,13 @@ export const MACHINE_NAMES = {
   cylinder: '高压缸',
   mill: '磨煤机',
   boiler: '热锅炉',
+  ...INSTRUMENT_NAMES,
 }
 
 export type MachineKind = keyof typeof MACHINE_NAMES
 
 interface MachineState {
+  status?: MachineStatus | 'unknown'
   running: boolean
   light: string
   level: number
@@ -31,6 +37,7 @@ const base = '<path d="M41 88h78l8 12H33z" fill="#53738d"/><rect x="23" y="99" w
 const port = '<path d="M0 53h160v14H0z" fill="url(#steel)"/><path d="M17 47h7v26h-7zM136 47h7v26h-7z" fill="url(#metal)"/>'
 
 const bodies: Record<MachineKind, (state: MachineState) => string> = {
+  ...instruments,
   tank: ({ level }) => `<rect x="36" y="14" width="88" height="88" rx="17" fill="url(#metal)"/><path d="M43 24h74M43 92h74" stroke="#536880" stroke-width="3"/><rect x="52" y="30" width="56" height="60" rx="4" fill="#163552"/><rect x="52" y="${level}" width="56" height="${90 - level}" fill="#25bce0"/><path d="M52 ${level}h56" stroke="#a1f3ff" stroke-width="3"/><g stroke="#e5f8ff" stroke-width="2">${ticks}</g>`,
   pump: () => `<path d="M70 25h58v12H80" fill="url(#steel)"/><circle cx="80" cy="60" r="38" fill="url(#metal)"/><circle cx="80" cy="60" r="30" fill="#195473"/>`,
   valve: ({ running, light }) => `<path d="M77 25h6v35h-6zM34 35l92 50V35L34 85z" fill="url(#metal)" stroke="#617e98" stroke-width="2"/><rect x="55" y="8" width="50" height="22" rx="5" fill="url(#blue)"/><circle cx="80" cy="60" r="13" fill="#15334e"/><path d="M71 60h18" transform="rotate(${running ? 0 : 90} 80 60)" stroke="${light}" stroke-width="5"/>`,
@@ -72,24 +79,30 @@ const bodies: Record<MachineKind, (state: MachineState) => string> = {
 }
 
 // 只缓存离散状态。高频采样时复用相同图形，避免每次都拼装和编码整个 SVG。
+const STATUS_COLORS = { stopped: '#94a3b8', running: '#35e5be', fault: '#ff4757', maintenance: '#ffb43b', unknown: '#94a3b8' }
+const STATUS_MARKS = { stopped: '■', running: '▶', fault: '!', maintenance: 'Ⅱ', unknown: '?' }
+
 const images = new Map<string, string>()
 
-export function machineImage(kind: MachineKind, value = 65, phase = 0) {
+export function machineImage(kind: MachineKind, value = 65, phase = 0, status?: MachineStatus | 'unknown') {
   if (!Number.isFinite(value)) value = 0
-  const running = value > 0
-  const light = running ? '#35e5be' : '#fb936f'
+  const running = status ? status === 'running' : value > 0
+  const light = status ? STATUS_COLORS[status] : running ? '#35e5be' : '#fb936f'
   const level = 90 - Math.round(Math.min(100, Math.max(0, value)) / 5) * 3
   const rotating = kind === 'pump' || kind === 'fan'
   const angle = rotating && running ? ((Math.trunc(Number.isFinite(phase) ? phase : 0) % 4 + 4) % 4) * 18 : 0
-  const key = kind === 'tank' ? `tank-${level}` : `${kind}-${running}-${angle}`
+  const key = [kind, status, running, ['tank', 'pressure', 'regulator', 'level'].includes(kind) ? level : 0, angle].join('-')
   const cached = images.get(key)
   if (cached) return cached
-  const body = bodies[kind]({ running, light, level })
+  const body = bodies[kind]({ running, light, level, status })
   const wheel = rotating
     ? `<g transform="rotate(${angle} 80 60)">${rotor}<circle cx="80" cy="60" r="7" fill="${light}"/></g>`
     : ''
+  const badge = status
+    ? `<g transform="translate(134 19)"><circle r="14" fill="#10253b" stroke="${light}" stroke-width="3"/><text fill="${light}" y="6" font-family="sans-serif" font-weight="bold" font-size="17" text-anchor="middle">${STATUS_MARKS[status]}</text></g>`
+    : ''
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120">
-    ${gradients}${port}${kind === 'valve' ? '' : base}${body}${wheel}
+    ${gradients}${!Object.hasOwn(instruments, kind) || ['exchanger', 'filter', 'regulator'].includes(kind) ? port : ''}${['valve', 'regulator', 'breaker', 'level'].includes(kind) ? '' : base}${body}${wheel}${badge}
   </svg>`
   const image = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
   images.set(key, image)

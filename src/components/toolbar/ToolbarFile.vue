@@ -2,8 +2,10 @@
 import type { Meta2dStore, Pen } from '@meta2d/core'
 import dayjs from 'dayjs'
 
-import type { ExtendedMeta2dData, ExtendedPen } from '~/types'
+import { designData } from '~/runtime/design'
+import type { ExtendedMeta2dData } from '~/types'
 import { withoutConnections } from '~/utils/diagramFile'
+import { embedded } from '~/utils/editorHost'
 
 defineOptions({ name: 'ToolbarFile' })
 
@@ -35,13 +37,7 @@ function exportFile() {
   if (!meta2d) {
     return
   }
-  const data = withoutConnections(meta2d.data())
-  // 导出时恢复告警前的文字颜色，避免把临时告警样式固化为默认值。
-  for (const pen of data.pens as ExtendedPen[]) {
-    if (!pen.__normalTextColor) continue
-    pen.textColor = pen.activeTextColor = pen.hoverTextColor = pen.__normalTextColor
-    delete pen.__normalTextColor
-  }
+  const data = withoutConnections(designData(meta2d))
   Message.info(t('msg.safeExport'))
   const defaultFileName = `meta2d-${dayjs().format('YYYYMMDDHHmmss')}`
   const blob = new Blob([JSON.stringify(data, null, 2)], {
@@ -156,13 +152,13 @@ function openImageFile() {
     </a-tooltip>
 
     <template #content>
-      <a-doption @click="newFile">
+      <a-doption v-if="!embedded" @click="newFile">
         <template #icon>
           <div i-lucide:file-plus />
         </template>
         {{ t('toolbar.newFile') }}
       </a-doption>
-      <a-doption @click="openFile">
+      <a-doption v-if="!embedded" @click="openFile">
         <template #icon>
           <div i-lucide:folder-open />
         </template>

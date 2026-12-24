@@ -2,6 +2,20 @@ import type { Meta2d, Meta2dData, Meta2dStore, Pen } from '@meta2d/core'
 
 import type { MachineKind } from './graphics/machineSvg'
 
+export type MachineStatus = 'stopped' | 'running' | 'fault' | 'maintenance'
+
+export interface StateRule {
+  op: 'eq' | 'gt' | 'lt' | 'between' | 'default'
+  value?: number
+  max?: number
+  machineStatus?: MachineStatus
+  flow?: boolean
+  color?: string
+  background?: string
+  text?: string
+  textColor?: string
+}
+
 export interface PayloadMapping {
   listPath: string
   idPath: string
@@ -60,6 +74,9 @@ export interface FileProps {
 export interface ExtendedPen extends Pen {
   dataId?: string
   sourceKey?: string
+  statusKey?: string
+  stateRules?: StateRule[]
+  staleTimeout?: number
   unit?: string
   precision?: number
   machineKind?: MachineKind
@@ -78,6 +95,8 @@ export interface ExtendedMeta2dStore extends Meta2dStore {
 
 /** 扩展 Meta2dData，补充可选图纸名等元数据 */
 export interface ExtendedMeta2dData extends Meta2dData {
+  schemaVersion?: number
+  defaultStaleTimeout?: number
   gridStyle?: 'dots' | 'lines'
   templateTheme?: 'industrial'
   fixedBackground?: boolean

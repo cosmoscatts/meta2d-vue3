@@ -1,5 +1,18 @@
 // 仅翻译内置库的名称和新插入的占位文字，不转换用户图纸内容。
 export const GRAPHIC_LABELS: Record<string, string> = {
+  '变压器': 'Transformer',
+  '断路器': 'Circuit breaker',
+  '配电柜': 'Switchboard',
+  '电表': 'Energy meter',
+  '换热器': 'Heat exchanger',
+  '冷却塔': 'Cooling tower',
+  '过滤器': 'Filter',
+  '调节阀': 'Control valve',
+  '压力表': 'Pressure gauge',
+  '液位柱': 'Level gauge',
+  '三色灯': 'Stack light',
+  '数码状态牌': 'Status display',
+  '边缘网关': 'Edge gateway',
   '三角形': 'Triangle',
   '与门': 'AND gate',
   '主题': 'Topic',

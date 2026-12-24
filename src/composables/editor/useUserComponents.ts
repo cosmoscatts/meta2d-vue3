@@ -1,10 +1,12 @@
 import type { UserTemplate } from '~/types'
+import { embedded } from '~/utils/editorHost'
 
 const STORAGE_KEY = 'meta2d-templates'
 
 const templates = shallowRef<UserTemplate[]>([])
 
 function readTemplates(): UserTemplate[] {
+  if (embedded) return templates.value
   if (typeof window === 'undefined') {
     return []
   }
@@ -22,7 +24,7 @@ function readTemplates(): UserTemplate[] {
 
 function writeTemplates(list: UserTemplate[]): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
+    if (!embedded) localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
     templates.value = list
     return true
   } catch (err) {

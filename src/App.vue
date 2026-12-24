@@ -3,6 +3,8 @@ import enUS from '@arco-design/web-vue/es/locale/lang/en-us'
 import zhCN from '@arco-design/web-vue/es/locale/lang/zh-cn'
 import type { Pen } from '@meta2d/core'
 
+import { embedded } from '~/utils/editorHost'
+
 defineOptions({ name: 'App' })
 
 createPrimaryColor('purple')
@@ -19,7 +21,7 @@ const {
   setLeftSidebarWidth,
   setRightSidebarWidth,
 } = useEditorState()
-const { importJsonDiagram, leavePrompt, decideLeave } = useProjects()
+const { activeProject, importJsonDiagram, leavePrompt, decideLeave } = useProjects()
 
 useEditorShortcuts()
 
@@ -220,7 +222,7 @@ watch(compactWindow, (compact, previous) => {
           </ContextMenu>
 
           <!-- 画布右下角浮动缩放条 -->
-          <div v-if="!penCount && !visible" class="empty-canvas">
+          <div v-if="!embedded && !penCount && !visible" class="empty-canvas">
             <button type="button" @click="templateModalVisible = true">
               <span i-lucide:layout-template /> {{ t('sidebar.showTemplates') }}
             </button>
@@ -304,8 +306,20 @@ watch(compactWindow, (compact, previous) => {
       <AppFooter />
 
       <!-- 全局弹窗 -->
-      <TemplateModal />
-      <ProjectModal />
+      <div
+        v-if="embedded && !activeProject"
+        fixed
+        inset-0
+        z-1001
+        bg-base
+        flex
+        items-center
+        justify-center
+      >
+        {{ t('host.wait') }}
+      </div>
+      <TemplateModal v-if="!embedded" />
+      <ProjectModal v-if="!embedded" />
       <ShortcutModal />
       <a-modal :visible="leavePrompt" :title="t('projects.unsaved')" :mask-closable="false" @cancel="decideLeave('cancel')">
         {{ t('projects.leave') }}
