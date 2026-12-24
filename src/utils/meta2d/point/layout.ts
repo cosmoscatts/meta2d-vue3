@@ -48,7 +48,6 @@ export function computeSmartPointPositions(
 
   const occupied = occupiedRects.slice()
   const results: PointPlacement[] = []
-  const totalExpected = count + occupied.length
   // 为每个已占位矩形预留跨行/列的候选槽，异常几何数据由调用侧兜底。
   const maxSlots = count + occupied.reduce((n, r) => n + 3 * (2 + Math.ceil(Math.max(r.width / cardW, r.height / cardH))), 0)
 
@@ -56,22 +55,41 @@ export function computeSmartPointPositions(
     occupied.every(existing => !rectsOverlap(candidate, existing))
 
   if (mode === 'right') {
-    const maxRows = Math.min(4, Math.max(count, totalExpected))
-    const totalH = maxRows * cardH + (maxRows - 1) * gap.y
-    const startX = Math.round(equipRightX + 52)
-    const startY = Math.round(equipCenterY - totalH / 2)
+    // 1~3 张卡片：右侧单列竖排（左锚点接入）
+    if (occupied.length === 0 && count <= 3) {
+      const totalH = count * cardH + (count - 1) * gap.y
+      const x = Math.round(equipRightX + 52)
+      const startY = Math.round(equipCenterY - totalH / 2)
+      for (let i = 0; i < count; i++) {
+        results.push({ x, y: startY + i * (cardH + gap.y), width: cardW, height: cardH, fromSide: 'right', toSide: 'left' })
+      }
+      return results
+    }
+
+    // ≥4 张或增量多卡：右侧上下双行 + 40px 水平中轴走线通道（零穿卡）
+    const channelGap = Math.max(40, gap.y * 2)
+    const topY = Math.round(equipCenterY - channelGap / 2 - cardH)
+    const bottomY = Math.round(equipCenterY + channelGap / 2)
+    const startX = Math.round(equipRightX + 44)
 
     let slot = 0
     while (results.length < count && slot < maxSlots) {
-      const col = Math.floor(slot / maxRows)
-      const row = slot % maxRows
+      const col = Math.floor(slot / 2)
+      const isBottom = slot % 2 === 1
       slot += 1
       const x = startX + col * (cardW + gap.x)
-      const y = startY + row * (cardH + gap.y)
+      const y = isBottom ? bottomY : topY
       const candidate: BoxRect = { x, y, width: cardW, height: cardH }
       if (!isFree(candidate)) continue
       occupied.push(candidate)
-      results.push({ x, y, width: cardW, height: cardH, fromSide: 'right', toSide: 'left' })
+      results.push({
+        x,
+        y,
+        width: cardW,
+        height: cardH,
+        fromSide: 'right',
+        toSide: isBottom ? 'top' : 'bottom',
+      })
     }
     return results
   }
@@ -146,6 +164,23 @@ export function computeSmartPointPositions(
   }
 
   return results
+}
+
+/**
+ * 纯函数：根据设备包围盒与现有测点卡片包围盒，反推当前画布上的排布方位
+ */
+export function inferPointLayout(equipRect: BoxRect, cardRects: BoxRect[]): PointLayoutMode | null {
+  if (!cardRects.length) return null
+  const equipBottom = equipRect.y + equipRect.height
+  if (cardRects.every(r => r.y >= equipBottom - 8)) return 'bottom'
+  const equipRight = equipRect.x + equipRect.width
+  const hasLeft = cardRects.some(r => r.x + r.width <= equipRect.x + 8)
+  const hasRight = cardRects.some(r => r.x >= equipRight - 8)
+  const allRight = cardRects.every(r => r.x >= equipRight - 8)
+  const allLeft = cardRects.every(r => r.x + r.width <= equipRect.x + 8)
+  if ((hasLeft && hasRight) || allLeft) return 'sides'
+  if (allRight) return 'right'
+  return 'bottom'
 }
 
 /**

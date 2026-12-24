@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { computeSmartPointPositions, rectsOverlap, replaceTagBySuffix } from '../src/utils/meta2d/point/layout'
+import { computeSmartPointPositions, inferPointLayout, rectsOverlap, replaceTagBySuffix } from '../src/utils/meta2d/point/layout'
 
 describe('computeSmartPointPositions', () => {
   const equipRect = { x: 200, y: 150, width: 150, height: 110 }
@@ -43,13 +43,19 @@ describe('computeSmartPointPositions', () => {
     expect(spots[2].y).toBeGreaterThan(spots[0].y + spots[0].height)
   })
 
-  it('lays out up to 4 points in a clean single column to the right when mode is right', () => {
-    const spots = computeSmartPointPositions(equipRect, 4, 'right')
-    expect(spots).toHaveLength(4)
-    // 全部位于设备右侧 x = 200 + 150 + 52 = 402
-    expect(spots.every(s => s.x === 402)).toBe(true)
-    expect(spots.every(s => s.fromSide === 'right' && s.toSide === 'left')).toBe(true)
-    expect(spots[1].y).toBeGreaterThan(spots[0].y + spots[0].height)
+  it('lays out 1~3 points in a single column and switches to 2-row horizontal bus for >= 4 points under right mode', () => {
+    const spots3 = computeSmartPointPositions(equipRect, 3, 'right')
+    expect(spots3).toHaveLength(3)
+    expect(spots3.every(s => s.x === 402)).toBe(true)
+    expect(spots3.every(s => s.fromSide === 'right' && s.toSide === 'left')).toBe(true)
+    expect(spots3[1].y).toBeGreaterThan(spots3[0].y + spots3[0].height)
+
+    const spots6 = computeSmartPointPositions(equipRect, 6, 'right')
+    expect(spots6).toHaveLength(6)
+    expect(spots6[0].x).toBe(spots6[1].x)
+    expect(spots6[1].y - (spots6[0].y + spots6[0].height)).toBeGreaterThanOrEqual(40)
+    expect(spots6[0]).toMatchObject({ fromSide: 'right', toSide: 'bottom' })
+    expect(spots6[1]).toMatchObject({ fromSide: 'right', toSide: 'top' })
   })
 
   it('avoids occupied slots when adding points incrementally in multiple batches', () => {
@@ -84,4 +90,13 @@ it.each(['bottom', 'sides', 'right'] as const)('支持 %s 下的批量生成和�
   const next = computeSmartPointPositions(equipment, 204, mode, undefined, undefined, existing)
   expect(next).toHaveLength(204)
   expect(next.some(p => existing.some(r => rectsOverlap(p, r)))).toBe(false)
+})
+
+it('inferPointLayout 准确反推画布上现有测点的下方、两侧和右侧排布', () => {
+  const equip = { x: 200, y: 150, width: 150, height: 110 }
+  expect(inferPointLayout(equip, [])).toBeNull()
+  expect(inferPointLayout(equip, computeSmartPointPositions(equip, 5, 'bottom'))).toBe('bottom')
+  expect(inferPointLayout(equip, computeSmartPointPositions(equip, 4, 'sides'))).toBe('sides')
+  expect(inferPointLayout(equip, computeSmartPointPositions(equip, 1, 'sides'))).toBe('sides')
+  expect(inferPointLayout(equip, computeSmartPointPositions(equip, 3, 'right'))).toBe('right')
 })

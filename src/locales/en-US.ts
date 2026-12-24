@@ -319,7 +319,9 @@ export default {
   'equip.changesDevice': '1 device card with {total} signals (+{add}, -{remove})',
   'equip.changesPoint': '{cards} point cards with {total} signals (+{add}, -{remove})',
   'equip.changesConvert': 'Switch to "{mode}" mode with {total} signals',
+  'equip.changesLayout': 'Re-layout as "{layout}" with {total} signals',
   'equip.modeSwitched': 'Switched to "{mode}" mode',
+  'equip.layoutSwitched': 'Switched layout to "{layout}"',
   'equip.pointsApplied': 'Synced points: +{add} added, -{remove} removed',
 
   // Multi-select

@@ -319,7 +319,9 @@ export default {
   'equip.changesDevice': '整机 1 张卡片展示 {total} 路信号（新增 {add}，移除 {remove}）',
   'equip.changesPoint': '按测点生成 {cards} 张卡片，共 {total} 路信号（新增 {add}，移除 {remove}）',
   'equip.changesConvert': '将切换为「{mode}」模式，共保留 {total} 路信号',
+  'equip.changesLayout': '将重新排布为「{layout}」布局，共 {total} 路信号',
   'equip.modeSwitched': '已切换为「{mode}」模式',
+  'equip.layoutSwitched': '已切换为「{layout}」排布',
   'equip.pointsApplied': '测点同步完成：新增 {add} 个，移除 {remove} 个',
 
   // Multi-select

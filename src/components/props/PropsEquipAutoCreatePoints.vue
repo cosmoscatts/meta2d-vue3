@@ -11,7 +11,7 @@ import { getDefaultPenColor, getPointBorder } from '~/themes/palette'
 import type { ExtendedPen, PointAlertConfig } from '~/types'
 import { connectEquipToPoint } from '~/utils/meta2d/point/connect'
 import type { AnchorSide, PointLayoutMode } from '~/utils/meta2d/point/layout'
-import { computeSmartPointPositions } from '~/utils/meta2d/point/layout'
+import { computeSmartPointPositions, inferPointLayout } from '~/utils/meta2d/point/layout'
 
 defineOptions({
   name: 'PropsEquipAutoCreatePoints',
@@ -41,6 +41,7 @@ const signalMeta: { key: 'A' | 'V' | 'D' | 'T'; label: string; unit: string; lig
 const displayMode = ref<PointDisplayMode>('device')
 const existingMode = ref<PointDisplayMode | null>(null)
 const layoutMode = ref<PointLayoutMode>('bottom')
+const existingLayout = ref<PointLayoutMode | null>(null)
 const autoConnect = ref(true)
 const autoAlert = ref(true)
 
@@ -68,6 +69,12 @@ const modeLabelKey = computed(() => {
   if (displayMode.value === 'device') return 'equip.modeDevice'
   if (displayMode.value === 'point') return 'equip.modePoint'
   return 'equip.modeSignal'
+})
+
+const layoutLabelKey = computed(() => {
+  if (layoutMode.value === 'right') return 'equip.layoutRight'
+  if (layoutMode.value === 'sides') return 'equip.layoutSides'
+  return 'equip.layoutBottom'
 })
 
 const layoutChoices = computed(() =>
@@ -150,12 +157,14 @@ function findEquipmentPoints(): ExtendedPen[] {
 function getAllCreatedPoints() {
   if (!meta2d || !hasSelectedEquip) {
     existingMode.value = null
+    existingLayout.value = null
     return
   }
 
   const currentEquipPoints = findEquipmentPoints()
   const groupCards = findEquipmentGroupCards()
-  const hasSeparate = currentEquipPoints.some(pen => isPointCombine(pen.name))
+  const separateCards = currentEquipPoints.filter(pen => isPointCombine(pen.name))
+  const hasSeparate = separateCards.length > 0
   const hasPointGroups = groupCards.some(isPointScopedGroup)
   const hasDeviceGroups = groupCards.some(pen => !isPointScopedGroup(pen))
 
@@ -167,6 +176,22 @@ function getAllCreatedPoints() {
     existingMode.value = 'signal'
   } else {
     existingMode.value = null
+  }
+
+  const equipPen = selections.pen as Pen | undefined
+  const equipRect = equipPen ? meta2d.getPenRect(equipPen) : undefined
+  const topCards = [...groupCards, ...separateCards]
+  if (equipRect && topCards.length) {
+    const cardRects = topCards
+      .map(pen => meta2d.getPenRect(pen as Pen))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r && Number.isFinite(r.x) && Number.isFinite(r.y)))
+      .map(r => ({ x: r.x, y: r.y, width: r.width || 140, height: r.height || 98 }))
+    existingLayout.value = inferPointLayout(
+      { x: equipRect.x ?? 0, y: equipRect.y ?? 0, width: equipRect.width || 150, height: equipRect.height || 110 },
+      cardRects,
+    )
+  } else {
+    existingLayout.value = null
   }
 
   if (!currentEquipPoints.length) {
@@ -205,6 +230,11 @@ function setSignalData() {
   if (existingMode.value) {
     displayMode.value = existingMode.value
   }
+  if (existingLayout.value) {
+    layoutMode.value = displayMode.value === 'device' && existingLayout.value === 'sides'
+      ? 'bottom'
+      : existingLayout.value
+  }
   const currentCreated = createdPointInfo.value
   const createdPointIds = Object.keys(currentCreated)
   const nextSignalCheckData: Record<string, string[]> = {}
@@ -226,6 +256,7 @@ watch(() => createPointOptions(equipId), (options) => {
     createdPointInfo.value = {}
     signalCheckData.value = {}
     existingMode.value = null
+    existingLayout.value = null
   }
 }, { immediate: true })
 
@@ -275,8 +306,12 @@ const modeChanged = computed(() =>
   existingMode.value !== null && existingMode.value !== displayMode.value && checkedKeys.value.length > 0,
 )
 
+const layoutChanged = computed(() =>
+  existingLayout.value !== null && existingLayout.value !== layoutMode.value && checkedKeys.value.length > 0,
+)
+
 const hasChanges = computed(() =>
-  pendingDiff.value.add.length > 0 || pendingDiff.value.remove.length > 0 || modeChanged.value,
+  pendingDiff.value.add.length > 0 || pendingDiff.value.remove.length > 0 || modeChanged.value || layoutChanged.value,
 )
 
 function selectRecommended() {
@@ -588,10 +623,13 @@ function autoGeneratePoints() {
   const { scale = 1, origin = { x: 0, y: 0 } } = meta2d.store.data
   const existingConfigs = collectExistingConfigs()
   const wasModeChange = modeChanged.value
+  const wasLayoutChange = layoutChanged.value
   const keepLabel = existingMode.value === displayMode.value
   const notifyApplied = () => {
     if (wasModeChange && !add.length && !remove.length) {
       Message.success(t('equip.modeSwitched', { mode: t(modeLabelKey.value) }))
+    } else if (wasLayoutChange && !add.length && !remove.length) {
+      Message.success(t('equip.layoutSwitched', { layout: t(layoutLabelKey.value) }))
     } else {
       Message.success(t('equip.pointsApplied', { add: add.length, remove: remove.length }))
     }
@@ -609,7 +647,7 @@ function autoGeneratePoints() {
     if (keys.length) {
       const size = computePointGroupSize(keys.length, false)
       let placement: { x: number; y: number; width: number; height: number }
-      if (preservedCard?.x !== undefined && preservedCard.y !== undefined) {
+      if (!wasLayoutChange && preservedCard?.x !== undefined && preservedCard.y !== undefined) {
         placement = { x: preservedCard.x, y: preservedCard.y, width: size.width, height: size.height }
       } else {
         const occupied = collectOccupiedRects(removed)
@@ -726,7 +764,7 @@ function autoGeneratePoints() {
     for (const [pointId, keys] of keysByPoint) {
       const size = computePointGroupSize(keys.length, true)
       const prev = existingByPoint.get(pointId)
-      if (prev?.x !== undefined && prev.y !== undefined) {
+      if (!wasLayoutChange && prev?.x !== undefined && prev.y !== undefined) {
         const rect = { x: prev.x, y: prev.y, width: size.width, height: size.height }
         placedByPoint.set(pointId, rect)
         occupied.push(rect)
@@ -829,10 +867,11 @@ function autoGeneratePoints() {
     return
   }
 
-  // 3. 按信号独立：若此前为聚合卡片则整体转换，否则按增量差值同步
+  // 3. 按信号独立：若此前为聚合卡片或切换了排布方式则整体重排，否则按增量差值同步
   const convertingFromGroup = findEquipmentGroupCards().length > 0
-  const keysToCreate = convertingFromGroup ? checkedKeys.value : add
-  const removed = collectRemovedIds(remove, convertingFromGroup, false)
+  const rebuildAll = convertingFromGroup || wasLayoutChange
+  const keysToCreate = rebuildAll ? checkedKeys.value : add
+  const removed = collectRemovedIds(remove, convertingFromGroup, rebuildAll)
   const occupiedRects = collectOccupiedRects(removed)
 
   const placements = computeSmartPointPositions(
@@ -1090,6 +1129,9 @@ function autoGeneratePoints() {
       >
         <template v-if="modeChanged">
           {{ t('equip.changesConvert', { mode: t(modeLabelKey), total: checkedKeys.length }) }}
+        </template>
+        <template v-else-if="layoutChanged && !pendingDiff.add.length && !pendingDiff.remove.length">
+          {{ t('equip.changesLayout', { layout: t(layoutLabelKey), total: checkedKeys.length }) }}
         </template>
         <template v-else-if="displayMode === 'device' && checkedKeys.length">
           {{ t('equip.changesDevice', { total: checkedKeys.length, add: pendingDiff.add.length, remove: pendingDiff.remove.length }) }}

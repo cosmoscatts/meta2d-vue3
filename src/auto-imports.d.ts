@@ -70,6 +70,7 @@ declare global {
   const hasClipboardPens: typeof import('./utils/meta2d/drag')['hasClipboardPens']
   const hasVisibleModal: typeof import('./composables/editor/useEditorShortcuts')['hasVisibleModal']
   const ignorableWatch: typeof import('@vueuse/core')['ignorableWatch']
+  const inferPointLayout: typeof import('./utils/meta2d/point/layout')['inferPointLayout']
   const inject: typeof import('vue')['inject']
   const injectLocal: typeof import('@vueuse/core')['injectLocal']
   const installDotGrid: typeof import('./utils/meta2d/viewport')['installDotGrid']
@@ -458,6 +459,7 @@ declare module 'vue' {
     readonly hasClipboardPens: UnwrapRef<typeof import('./utils/meta2d/drag')['hasClipboardPens']>
     readonly hasVisibleModal: UnwrapRef<typeof import('./composables/editor/useEditorShortcuts')['hasVisibleModal']>
     readonly ignorableWatch: UnwrapRef<typeof import('@vueuse/core')['ignorableWatch']>
+    readonly inferPointLayout: UnwrapRef<typeof import('./utils/meta2d/point/layout')['inferPointLayout']>
     readonly inject: UnwrapRef<typeof import('vue')['inject']>
     readonly injectLocal: UnwrapRef<typeof import('@vueuse/core')['injectLocal']>
     readonly installDotGrid: UnwrapRef<typeof import('./utils/meta2d/viewport')['installDotGrid']>
