@@ -1,62 +1,64 @@
 # <img src="./public/logo.svg" width="36" height="36" align="center" alt=""> meta2d-vue3
 
-[English](./README.md) | 简体中文
-
+[![Release](https://img.shields.io/github/v/release/cosmoscatts/meta2d-vue3?color=722ed1)](https://github.com/cosmoscatts/meta2d-vue3/releases/latest)
 [![CI](https://github.com/cosmoscatts/meta2d-vue3/actions/workflows/ci.yml/badge.svg)](https://github.com/cosmoscatts/meta2d-vue3/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-6-646cff.svg)](https://vitejs.dev/)
+[![MIT](https://img.shields.io/badge/license-MIT-28876b)](./LICENSE)
+· [English](./README.md) / 简体中文
 
-基于 Vue 3 + TypeScript + [Meta2d.js](https://github.com/le5le-com/meta2d.js) 构建的 **2D Web 组态 / 拓扑图可视化编辑器**，提供面向工业监控、数字孪生大屏与自定义组态场景的工程化集成方案。
+**基于 Vue 3 的工业组态编辑器与可嵌入式 SCADA 查看器。** 在浏览器里绘制工艺流程、绑定实时测点，点击设备即可在自己的业务系统中打开详情。编辑器支持纯静态部署，无需搭建后端。
 
-[免登录演示](https://cosmoscatts.github.io/meta2d-vue3/?demo=water) · [模板库](https://cosmoscatts.github.io/meta2d-vue3/?templates) · [编辑器](https://cosmoscatts.github.io/meta2d-vue3/) · [十分钟数据接入与离线部署](./docs/integration.md)
+**[体验水处理演示](https://cosmoscatts.github.io/meta2d-vue3/?demo=water)** · [打开编辑器](https://cosmoscatts.github.io/meta2d-vue3/) · [浏览 7 套模板](https://cosmoscatts.github.io/meta2d-vue3/?templates) · [接入指南](./docs/integration.md)
 
-[![水处理工艺监控动画示意](./docs/water.svg)](https://cosmoscatts.github.io/meta2d-vue3/?demo=water)
+[![亮色编辑器中的水处理工艺图，左侧为设备图库，中间为设备、管道和测点卡片，右侧为图纸属性](./docs/editor.zh-CN.png)](https://cosmoscatts.github.io/meta2d-vue3/?demo=water)
 
-打开水处理演示，点击提升泵或测点卡片查看实时详情。依次体验模拟泵故障、暂停数据与恢复，观察管道启停、读数质量和告警。桌面端可编辑副本，手机端提供只读预览。运行 `pnpm dev` 后也可打开[本地模板库](http://localhost:7777/?templates)和 [Vue 滑块示例](http://localhost:7777/?example)。
+**试一次泵故障和数据断流。** 打开[水处理演示](https://cosmoscatts.github.io/meta2d-vue3/?demo=water)，点击 `FT102` 标识下方的提升泵，选择「模拟泵故障」，观察流量归零。再点「模拟断流」，等待 3 秒查看「数据超时」。点击「恢复正常」继续接收读数，或在桌面端点击「编辑副本」修改图纸。
 
-使用 `pnpm build:viewer` 可单独构建查看器。参考 [Vue 示例](./examples/Embedded.vue) 和 [HTTP 数据源](./examples/server.mjs) 将组态画布嵌入业务页面。查看器只接收可信图纸。编辑器导入 JSON 仅保留支持的静态图形与测点配置，导出的 JSON 不含通信连接配置。重新打开图纸后需手动连接。
+## 选一种使用方式
 
----
+| 你想做什么                 | 从这里开始                                                                                                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 在浏览器画图并保存到本地   | [打开编辑器](https://cosmoscatts.github.io/meta2d-vue3/)，拖入设备、连接管道，导出可编辑的 JSON 或 PNG、SVG 图片。                                                               |
+| 在 Vue 页面中展示实时数据  | [拖动液位滑块](https://cosmoscatts.github.io/meta2d-vue3/?example)，查看 [Embedded.vue](./examples/Embedded.vue) 如何调用 `push()` 和处理点击事件。                              |
+| 把编辑器接入自己的业务系统 | [体验 iframe 宿主](https://cosmoscatts.github.io/meta2d-vue3/?example=editor)，查看 [EditorHost.vue](./examples/EditorHost.vue) 如何加载图纸、注入设备清单、异步保存和处理失败。 |
 
-## 核心特性
+## 本地启动
 
-- **设备状态与数据联动**
-  - 设备测量值与状态可分别绑定，支持停机、运行、故障、维护四态，管道启停及普通图元的颜色、文字规则。
-  - 测点支持独立超时设置。无效值或超时保留最后有效读数和越限告警。可编辑图纸保存设计内容。
-  - 独立 Viewer 提供设备、测点、图元点击和悬停事件。宿主可结合实时读数与告警展示业务详情。参见[事件与配置说明](./docs/integration.md#6-交互状态联动与数据质量)。
+使用 Node.js 22 系列的 22.14 及以上版本，或 Node.js 24 及以上版本，搭配 pnpm 9。
 
-- **开箱即用模板中心与多图纸工作空间**
-  - 提供水处理、压缩空气站、振动监测、工业热电、产线流程和 IoT 拓扑六套可编辑模板。支持导入设备与测点清单，配置报文字段、单位和显示精度。
-  - 支持本地 **多图纸管理**（新建、切换、重命名、复制、删除、缩略图预览）、未保存状态追踪与防抖 **自动保存**。
-- **现代化工作台 UI 与中英文国际化（中 / EN）**
-  - 支持左右侧边栏 **拖拽调宽与一键折叠**、画布右下角 **浮动缩放条**、实时 **底部状态栏**（图元计数、已选数、画布坐标、自动保存与通信状态指示灯）及亮/暗主题切换。
-  - 支持一键切换 **中/英文界面**（默认跟随浏览器语言），内置跨平台快捷键体系（自动识别 macOS `⌘` / Windows `Ctrl`）及 `?` 快捷键速查面板。
-- **图元实时搜索、持久化图库与图层大纲树**
-  - 内置流程图、活动图、类图、时序图、故障树（FTA） 等官方 `@meta2d/*` 扩展库，支持关键词即时搜索。
-  - 左侧面板集成 **设备图库**（自定义上传持久化）、**我的组件** 与 **图层大纲树**（快速选中、双击定位、显隐切换、锁定解锁与删除）。
-- **紧凑型属性面板与多选对齐分布**
-  - Figma 风格 2×2 紧凑布局与分段图标按钮，根据选中对象自动切换：图纸属性、通用图元（支持旋转角度与边框线宽）、连线（支持单线线型、起止箭头、文字与流动动画）、设备、测点及 **多选排版面板**（六向对齐、水平/垂直等距分布、等宽等高、批量改色与一键组合）。
-- **SCADA 实时通信、阈值告警与预览调试台**
-  - 内置 **WebSocket**、**MQTT**、**HTTP 轮询（GET/POST）** 通信配置，统一 `socketFn` 分发兼容自定义测点与 Meta2d 原生数据更新。
-  - 测点支持 **高/低限阈值告警规则**，实时数值越限时自动变色告警并在预览大屏顶部浮层展示告警列表。
-  - 全屏预览模式提供 **可启停/调频的模拟数据流** 与 **手动 JSON 遥测注入调试台**，无真实后端也能直接调试数据联动。
-- **拖放导入与多格式导出**
-  - 支持直接拖拽 `.json` 图纸或图片文件到画布自动导入，并支持导出为 **JSON**、**PNG** 与 **SVG**。
+```bash
+git clone https://github.com/cosmoscatts/meta2d-vue3.git
+cd meta2d-vue3
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
----
+打开 [localhost:7777](http://localhost:7777/)。要体验 HTTP 轮询，在另一个终端运行 `node examples/server.mjs`，再打开 [HTTP 接入示例](http://localhost:7777/?example=http)。
 
-## 技术栈
+| 命令                | 用途                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`        | 构建编辑器和演示页。将整个 `dist/` 目录部署到 HTTP 或 HTTPS 静态站点。                                        |
+| `pnpm build:viewer` | 构建独立查看器。把 `dist-viewer/` 下的 `viewer.js` 和 `viewer.d.ts` 复制到已有 Vue 3.5 项目，由宿主提供 Vue。 |
+| `pnpm check`        | 执行类型检查、代码和样式检查、单元测试及两种构建。                                                            |
 
-- **核心框架**：[Vue 3](https://vuejs.org/)、[TypeScript](https://www.typescriptlang.org/)、[Vite 6](https://vitejs.dev/)
-- **2D 渲染引擎**：[@meta2d/core](https://github.com/le5le-com/meta2d.js) 及系列官方图形插件
-- **UI 与样式**：[Arco Design Vue](https://arco.design/vue)、[UnoCSS](https://unocss.dev/)、[VueUse](https://vueuse.org/)
-- **测试与工程化**：[Vitest](https://vitest.dev/)、`@cosmoscatts/lint-config`、GitHub Actions CI & Pages 自动部署
+## 从点表到实时监控
 
----
+- **绘制工艺图。** 从 23 种工业图形中选择设备，也可以上传自定义素材。用图层管理图元，将常用组合保存为组件。可从[配电一次图](https://cosmoscatts.github.io/meta2d-vue3/?demo=power)、[压缩空气站](https://cosmoscatts.github.io/meta2d-vue3/?demo=air)或[振动监测](https://cosmoscatts.github.io/meta2d-vue3/?demo=vibration)开始。
+- **复用一组泵。** 导入 CSV、TSV 或 JSON 点表，按设备、测点或信号生成卡片。复制整组设备后，将数据源前缀从 `P101` 换成 `P102`，应用前可预览差异，操作后可一步撤销。
+- **接入实时数据。** 支持 HTTP 轮询、WebSocket 和 MQTT over WebSocket。流量读数驱动卡片，独立的状态信号控制泵和管道。数据无效或超时时保留最后有效值和已有越限告警。
+- **联动业务页面。** 通过 `@equipment-click` 打开设备档案，通过 `@point-click` 查看历史趋势，监听 `@readings` 和 `@alerts` 刷新详情。参见[接口类型](./src/runtime/types/viewer.d.ts)。
 
-## 目录结构
+[![模拟水处理管道流动、提升泵运转与流量告警的动画示意](./docs/water.svg)](https://cosmoscatts.github.io/meta2d-vue3/?demo=water)
+
+### 接入注意事项
+
+查看器只加载可信图纸。导出的可编辑 JSON 保留测点绑定，移除通信连接配置。重新打开项目后需手动连接。旧图纸可继续读取，新导出使用 `schemaVersion: 1`。报文格式、iframe 通信协议和内网部署见[接入指南](./docs/integration.md)。
+
+## 参与开发
+
+项目基于 [Meta2d.js](https://github.com/le5le-com/meta2d.js)、Vue 3、TypeScript、Vite、Arco Design Vue 和 UnoCSS 构建。
+
+<details>
+<summary>查看项目目录</summary>
 
 ```text
 src/
@@ -83,60 +85,8 @@ src/
 tests/                    # Vitest 单元测试
 ```
 
----
+</details>
 
-## 快速开始
+欢迎[提交问题](https://github.com/cosmoscatts/meta2d-vue3/issues)或 Pull Request。反馈问题时请附上浏览器版本、复现步骤和脱敏后的最小示例。
 
-### 环境要求
-
-- Node.js >= 22.14（或 >= 24.0）
-- 推荐使用 [pnpm](https://pnpm.io/)
-
-### 安装与启动
-
-```bash
-# 克隆仓库
-git clone https://github.com/cosmoscatts/meta2d-vue3.git
-cd meta2d-vue3
-
-# 安装依赖
-pnpm install
-
-# 启动开发服务器（默认端口 7777）
-pnpm dev
-```
-
-### 构建与检查
-
-```bash
-# 单元测试
-pnpm test
-
-# TypeScript 类型检查
-pnpm typecheck
-
-# 代码规范检查
-pnpm lint
-pnpm lint:style
-
-# 完整检查，含编辑器和独立查看器构建
-pnpm check
-
-# 生产环境构建
-pnpm build
-
-# 预览生产构建产物
-pnpm preview
-```
-
----
-
-## 参与贡献
-
-欢迎提交 [Issue](https://github.com/cosmoscatts/meta2d-vue3/issues) 或 Pull Request，一起完善工业组态与 Meta2d.js 的 Vue 3 工程化实践。
-
-## 开源协议
-
-[MIT](./LICENSE) © 2024-present [cosmoscatts](https://github.com/cosmoscatts)
-
-参见[第三方素材与许可说明](./THIRD_PARTY_NOTICES.md)。
+[MIT](./LICENSE) © 2024-present [cosmoscatts](https://github.com/cosmoscatts) · [第三方素材与许可说明](./THIRD_PARTY_NOTICES.md)
