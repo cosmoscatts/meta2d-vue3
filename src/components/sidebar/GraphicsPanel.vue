@@ -67,7 +67,13 @@ const filterVisible = ref(false)
     </div>
 
     <!-- 图元列表 -->
-    <div w-full flex-1 min-h-0 of-y-auto>
+    <div
+      class="graphics-scroll"
+      w-full
+      flex-1
+      min-h-0
+      of-y-auto
+    >
       <div
         v-if="!graphicsData.length"
         py-10
@@ -100,7 +106,6 @@ const filterVisible = ref(false)
               hover:bg-accent-soft
               hover:border-accent
               col-span-1
-              cursor-pointer
               min-w-0
               transition
               :draggable="true"
@@ -193,6 +198,10 @@ const filterVisible = ref(false)
 </template>
 
 <style scoped>
+.graphics-scroll {
+  scrollbar-gutter: stable;
+}
+
 :deep(.arco-collapse-item-content) {
   padding: 6px 10px 10px;
 }
@@ -209,6 +218,18 @@ const filterVisible = ref(false)
   background: var(--c-bg-base);
   border-color: var(--c-border-base);
   border-radius: 6px;
+  cursor: grab;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 110ms var(--ease-out-expo);
+}
+
+.shape-item svg {
+  width: 23px;
+  pointer-events: none;
+  transition: transform 140ms var(--ease-out-expo);
 }
 
 .shape-item:hover {
@@ -217,16 +238,21 @@ const filterVisible = ref(false)
   background: var(--c-accent-soft);
 }
 
+.shape-item:active {
+  cursor: grabbing;
+  transform: scale(0.96);
+}
+
+.shape-item:hover svg,
+.shape-item:hover > div:first-child {
+  transform: translateY(-1px);
+}
+
 .signal-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .signal-grid .shape-item {
   gap: 6px;
-}
-
-.shape-item svg {
-  width: 23px;
-  pointer-events: none;
 }
 </style>

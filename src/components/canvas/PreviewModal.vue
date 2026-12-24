@@ -353,7 +353,13 @@ onBeforeUnmount(destroyInstance)
             justify-between
             gap-3
           >
-            <div flex items-center gap-2 min-w-0>
+            <div
+              flex
+              items-center
+              gap-2
+              min-w-0
+              tabular-nums
+            >
               <div
                 i-lucide:triangle-alert
                 shrink-0

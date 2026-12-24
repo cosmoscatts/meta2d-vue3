@@ -31,7 +31,12 @@ body[arco-theme="dark"] {
     color 140ms,
     background 140ms,
     border-color 140ms,
-    box-shadow 140ms;
+    box-shadow 140ms,
+    transform 100ms var(--ease-out-expo);
+}
+
+.arco-btn:not(.arco-btn-disabled):active {
+  transform: scale(0.97);
 }
 
 .arco-btn-size-small,
@@ -42,6 +47,7 @@ body[arco-theme="dark"] {
 .arco-btn-primary.arco-btn-status-normal:not(.arco-btn-disabled) {
   color: #fff;
   background: var(--c-primary-action);
+  box-shadow: var(--c-primary-shadow);
 }
 
 .arco-btn-primary.arco-btn-status-normal:not(.arco-btn-disabled):hover {
@@ -90,7 +96,7 @@ body[arco-theme="dark"] {
   background: var(--c-bg-base);
   border: 1px solid var(--c-border-base);
   border-radius: 10px;
-  box-shadow: var(--c-popup-shadow);
+  box-shadow: var(--c-popup-shadow), var(--c-popup-highlight);
 }
 
 .arco-select-dropdown .arco-select-dropdown-list {
@@ -113,7 +119,7 @@ body[arco-theme="dark"] {
 .arco-radio-group-button {
   padding: 3px;
   background: var(--c-field);
-  border-radius: 7px;
+  border-radius: 8px;
 }
 
 .arco-radio-group-button .arco-radio-button {
@@ -124,7 +130,7 @@ body[arco-theme="dark"] {
 .arco-radio-group-button .arco-radio-button-checked:not(.arco-radio-button-disabled) {
   color: var(--c-accent);
   background: var(--c-bg-base);
-  box-shadow: 0 1px 4px rgb(15 23 42 / 12%);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
 }
 
 /* Modal */
@@ -135,12 +141,15 @@ body[arco-theme="dark"] {
 }
 
 .arco-modal-mask {
-  background-color: rgb(11 18 33 / 46%);
+  background-color: rgb(11 18 33 / 44%);
+  backdrop-filter: blur(3px);
 }
 
 .arco-modal:not(.arco-modal-fullscreen) {
   border: 1px solid var(--c-border-base);
-  box-shadow: 0 24px 80px rgb(11 18 33 / 22%);
+  box-shadow:
+    0 24px 80px rgb(11 18 33 / 24%),
+    var(--c-popup-highlight);
 }
 
 .arco-modal .arco-modal-title {
@@ -215,7 +224,7 @@ body[arco-theme="dark"] {
   background-color: var(--c-bg-base);
   border-color: var(--c-border-base);
   border-radius: 10px;
-  box-shadow: var(--c-popup-shadow);
+  box-shadow: var(--c-popup-shadow), var(--c-popup-highlight);
 }
 
 .arco-dropdown-option {
@@ -243,8 +252,8 @@ body[arco-theme="dark"] {
   color: var(--color-text-1);
   background: var(--c-bg-base);
   border: 1px solid var(--c-border-base);
-  border-radius: 6px;
-  box-shadow: 0 6px 20px rgb(15 23 42 / 16%);
+  border-radius: 7px;
+  box-shadow: var(--c-popup-shadow), var(--c-popup-highlight);
 }
 
 .arco-trigger-arrow {
@@ -256,6 +265,7 @@ body[arco-theme="dark"] {
   background-color: var(--c-bg-base);
   border-color: var(--c-border-base);
   border-radius: 10px;
+  box-shadow: var(--c-popup-shadow), var(--c-popup-highlight);
 }
 
 .arco-modal.arco-modal-fullscreen {

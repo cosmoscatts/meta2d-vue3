@@ -50,13 +50,19 @@ onKeyStroke('Escape', () => {
 
 <template>
   <div class="toolbar-track" role="group" :aria-label="t('toolbar.more')">
-    <a-tooltip v-for="tool in historyTools" :key="tool.name" :content="`${t(`toolbar.${tool.name}`)} (${modKeyLabel}${tool.shortcut})`">
+    <a-tooltip v-for="tool in historyTools" :key="tool.name" :mouse-enter-delay="300">
+      <template #content>
+        <span class="tooltip-shortcut">
+          <span>{{ t(`toolbar.${tool.name}`) }}</span>
+          <kbd class="tooltip-kbd">{{ modKeyLabel }}{{ tool.shortcut }}</kbd>
+        </span>
+      </template>
       <button type="button" class="toolbar-btn" :aria-label="t(`toolbar.${tool.name}`)" @click="tool.run">
         <ToolbarIcon :name="tool.icon" />
       </button>
     </a-tooltip>
     <span class="tool-divider" />
-    <a-tooltip :content="t('toolbar.cancel')">
+    <a-tooltip :content="t('toolbar.cancel')" :mouse-enter-delay="300">
       <button
         type="button"
         class="toolbar-btn"
@@ -67,7 +73,12 @@ onKeyStroke('Escape', () => {
         <ToolbarIcon name="mouse-pointer-2" />
       </button>
     </a-tooltip>
-    <a-tooltip v-for="tool in drawingTools" :key="tool.name" :content="t(`toolbar.${tool.name}`)">
+    <a-tooltip
+      v-for="tool in drawingTools"
+      :key="tool.name"
+      :content="t(`toolbar.${tool.name}`)"
+      :mouse-enter-delay="300"
+    >
       <button
         type="button"
         class="toolbar-btn"

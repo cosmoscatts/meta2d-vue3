@@ -41,7 +41,7 @@ async function selectTemplate(id: string) {
         <article
           v-for="tpl in diagramTemplates"
           :key="tpl.id"
-          border-box
+          class="template-card"
           flex="~ col"
           of-hidden
         >
@@ -78,6 +78,22 @@ async function selectTemplate(id: string) {
 </template>
 
 <style scoped>
+.template-card {
+  background: var(--c-bg-base);
+  border: 1px solid var(--c-border-base);
+  border-radius: 10px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms var(--ease-out-expo);
+}
+
+.template-card:hover {
+  border-color: var(--c-accent-border);
+  box-shadow: var(--c-popup-shadow);
+  transform: translateY(-1px);
+}
+
 .thumbnail {
   position: relative;
   cursor: zoom-in;
@@ -93,17 +109,26 @@ async function selectTemplate(id: string) {
 
 .thumbnail > span {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   display: flex;
   padding: 5px;
   background: var(--c-bg-base);
   border: 1px solid var(--c-border-base);
   border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 12%);
+  opacity: 0.72;
+  transition:
+    opacity 140ms ease,
+    color 140ms ease,
+    transform 120ms var(--ease-out-expo);
 }
 
-.thumbnail:hover > span {
+.thumbnail:hover > span,
+.thumbnail:focus-visible > span {
   color: var(--c-accent);
+  opacity: 1;
+  transform: scale(1.04);
 }
 
 .large-preview {

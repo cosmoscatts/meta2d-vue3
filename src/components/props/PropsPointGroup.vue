@@ -217,6 +217,7 @@ function updateRowDotColor(row: RowForm) {
     <!-- 测点逐行管理 -->
     <InspectorSection :title="t('props.pointRows', { count: rows.length })">
       <div
+        class="group-row-list"
         flex="~ col"
         gap-1
         mb-2.5
@@ -422,6 +423,10 @@ function updateRowDotColor(row: RowForm) {
 </template>
 
 <style scoped>
+.group-row-list {
+  scrollbar-gutter: stable;
+}
+
 .group-row-item {
   display: flex;
   align-items: center;
@@ -434,12 +439,17 @@ function updateRowDotColor(row: RowForm) {
   background: transparent;
   cursor: pointer;
   transition:
-    background-color 0.15s,
-    border-color 0.15s;
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 100ms var(--ease-out-expo);
 }
 
 .group-row-item:hover {
   background: var(--c-hover);
+}
+
+.group-row-item:active {
+  transform: scale(0.99);
 }
 
 .group-row-item.active {

@@ -104,6 +104,7 @@ const equips = computed(() => {
 
 <template>
   <div
+    class="equip-scroll"
     h-full
     w-full
     box-border
@@ -117,7 +118,7 @@ const equips = computed(() => {
       <div
         v-for="elem in equips"
         :key="elem.customId || elem.name"
-        class="group"
+        class="group equip-card"
         flex="~ col"
         items-center
         justify-center
@@ -131,7 +132,6 @@ const equips = computed(() => {
         col-span-1
         px-2
         py-2
-        cursor-pointer
         transition
         :draggable="true"
         @dragstart="dragStart($event, elem)"
@@ -185,6 +185,23 @@ const equips = computed(() => {
 </template>
 
 <style scoped>
+.equip-scroll {
+  scrollbar-gutter: stable;
+}
+
+.equip-card {
+  cursor: grab;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 120ms var(--ease-out-expo);
+}
+
+.equip-card:active {
+  cursor: grabbing;
+  transform: scale(0.97);
+}
+
 .equipment-preview {
   display: block;
   width: 64px;
@@ -192,6 +209,11 @@ const equips = computed(() => {
   height: 48px;
   object-fit: contain;
   pointer-events: none;
+  transition: transform 160ms var(--ease-out-expo);
+}
+
+.equip-card:hover .equipment-preview {
+  transform: translateY(-1px) scale(1.03);
 }
 
 :deep(.arco-upload-wrapper),

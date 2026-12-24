@@ -46,20 +46,31 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  padding: 10px 0;
+  width: calc(100% + 12px);
+  margin: 4px -6px;
+  padding: 6px;
   font-size: 13px;
   font-weight: 600;
+  border-radius: 6px;
   cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    transform 100ms var(--ease-out-expo);
 }
 
 button:hover {
   color: var(--c-accent);
+  background: var(--c-hover);
+}
+
+button:active {
+  transform: scale(0.99);
 }
 
 button span {
   color: var(--c-secondary);
-  transition: transform 150ms;
+  transition: transform 150ms var(--ease-out-expo);
 }
 
 button[aria-expanded="true"] span {

@@ -577,12 +577,13 @@ onUnmounted(() => {
 <style scoped>
 .ctx-menu {
   min-width: 212px;
-  padding: 5px;
+  padding: 4px;
   background: var(--c-bg-base);
   border: 1px solid var(--c-border-base);
   border-radius: 10px;
-  box-shadow: var(--c-popup-shadow);
+  box-shadow: var(--c-popup-shadow), var(--c-popup-highlight);
   user-select: none;
+  animation: popup-enter 110ms var(--ease-out-expo);
 }
 
 .ctx-divider {
@@ -609,7 +610,8 @@ onUnmounted(() => {
   cursor: pointer;
   transition:
     background-color 120ms ease,
-    color 120ms ease;
+    color 120ms ease,
+    transform 90ms var(--ease-out-expo);
 }
 
 .ctx-item:disabled {
@@ -624,6 +626,7 @@ onUnmounted(() => {
 
 .ctx-item:active:not(:disabled) {
   background: var(--c-accent-soft);
+  transform: scale(0.985);
 }
 
 .ctx-item-left {

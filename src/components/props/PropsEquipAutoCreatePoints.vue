@@ -1063,19 +1063,15 @@ function autoGeneratePoints() {
         <div flex="~ col" gap-1>
           <div flex items-center justify-between text-11px>
             <span op70>{{ t('equip.displayMode') }}</span>
-            <div flex items-center gap-1>
+            <div class="seg-track" role="radiogroup" :aria-label="t('equip.displayMode')">
               <button
                 v-for="m in modeChoices"
                 :key="m[0]"
                 type="button"
-                px-2
-                py-0.5
-                rounded-md
-                text-11px
-                border="1 solid"
-                cursor-pointer
-                transition
-                :class="displayMode === m[0] ? 'border-accent bg-accent-soft text-accent font-medium' : 'border-base op70 hover:op100 hover:bg-hover'"
+                role="radio"
+                :aria-checked="displayMode === m[0]"
+                class="seg-btn"
+                :class="{ active: displayMode === m[0] }"
                 @click="displayMode = m[0]"
               >
                 {{ t(m[1]) }}
@@ -1089,19 +1085,15 @@ function autoGeneratePoints() {
 
         <div flex items-center justify-between text-11px>
           <span op70>{{ t('equip.layoutMode') }}</span>
-          <div flex items-center gap-1>
+          <div class="seg-track" role="radiogroup" :aria-label="t('equip.layoutMode')">
             <button
               v-for="m in layoutChoices"
               :key="m[0]"
               type="button"
-              px-2
-              py-0.5
-              rounded-md
-              text-11px
-              border="1 solid"
-              cursor-pointer
-              transition
-              :class="layoutMode === m[0] ? 'border-accent bg-accent-soft text-accent font-medium' : 'border-base op70 hover:op100 hover:bg-hover'"
+              role="radio"
+              :aria-checked="layoutMode === m[0]"
+              class="seg-btn"
+              :class="{ active: layoutMode === m[0] }"
               @click="layoutMode = m[0]"
             >
               {{ t(m[1]) }}
@@ -1160,3 +1152,47 @@ function autoGeneratePoints() {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 同心圆角分段轨道：外层 7px - padding 2px = 内按钮 5px */
+.seg-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--c-field);
+  border: 1px solid var(--c-border-base);
+  border-radius: 7px;
+}
+
+.seg-btn {
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--c-secondary);
+  background: transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 100ms var(--ease-out-expo);
+}
+
+.seg-btn:active {
+  transform: scale(0.96);
+}
+
+.seg-btn:hover:not(.active) {
+  color: var(--c-text);
+  background: var(--c-hover);
+}
+
+.seg-btn.active {
+  font-weight: 600;
+  color: var(--c-accent);
+  background: var(--c-bg-base);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+}
+</style>

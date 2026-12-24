@@ -30,3 +30,9 @@ watch(() => [selections.mode, selections.pen?.id], () => inspector.value?.scroll
     </div>
   </div>
 </template>
+
+<style scoped>
+.inspector-panel {
+  scrollbar-gutter: stable;
+}
+</style>

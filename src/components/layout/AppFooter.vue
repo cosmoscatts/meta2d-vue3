@@ -57,6 +57,7 @@ const indicator = computed(() => {
       gap-3
       op80
       font-mono
+      tabular-nums
     >
       <span flex items-center gap-1.5>
         <span i-lucide:shapes text-xs text-accent />
@@ -88,7 +89,7 @@ const indicator = computed(() => {
           rounded-full
           :class="isDirty ? 'bg-amber-500' : 'bg-emerald-500'"
         />
-        <span op75>
+        <span op75 tabular-nums>
           {{ saving ? t('host.saving') : isDirty ? t('app.unsaved') : t('app.saved') }}
           <template v-if="!isDirty && savedTimeText">
             ({{ savedTimeText }})
@@ -130,12 +131,14 @@ const indicator = computed(() => {
         py-0.5
         rounded
         hover:bg-active
+        active:scale-96
         cursor-pointer
         op70
         hover:op100
         flex
         items-center
         gap-1
+        transition
         @click="shortcutModalVisible = true"
       >
         <span i-lucide:keyboard text-xs />

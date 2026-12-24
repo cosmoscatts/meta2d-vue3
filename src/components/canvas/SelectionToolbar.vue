@@ -99,7 +99,7 @@ function inspect() {
     ref="bar"
     class="selection-bar"
     :style="position"
-    :class="{ invisible: !position }"
+    :class="{ 'is-hidden': !position }"
     @mousedown.stop
   >
     <a-tooltip v-if="rightCollapsed" :content="inspectLabel" mini>
@@ -162,15 +162,25 @@ function inspect() {
   gap: 2px;
   align-items: center;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--c-bg-base);
-  box-shadow: 0 3px 12px rgb(15 23 42 / 12%);
+  box-shadow: var(--c-popup-shadow), var(--c-popup-highlight);
   border: 1px solid var(--c-border-base);
+  transition:
+    opacity 130ms var(--ease-out-expo),
+    transform 130ms var(--ease-out-expo);
+}
+
+.selection-bar.is-hidden {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) scale(0.97);
 }
 
 .toolbar-btn {
   width: 29px;
   height: 29px;
   font-size: 15px;
+  border-radius: 7px;
 }
 </style>

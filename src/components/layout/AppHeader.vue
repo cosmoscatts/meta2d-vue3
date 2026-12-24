@@ -125,7 +125,13 @@ function saveAsTemplate() {
         <span class="hidden xl:inline">Meta2d Vue3</span>
       </div>
 
-      <a-tooltip :content="`${t('app.toggleLeftPanel')} ([)`">
+      <a-tooltip :mouse-enter-delay="300">
+        <template #content>
+          <span class="tooltip-shortcut">
+            <span>{{ t('app.toggleLeftPanel') }}</span>
+            <kbd class="tooltip-kbd">[</kbd>
+          </span>
+        </template>
         <button
           icon-button
           text-base
@@ -140,7 +146,7 @@ function saveAsTemplate() {
 
       <ToolbarFile @clear="clear" @save-component="openModal" />
       <span v-if="embedded" text-sm font-medium truncate>{{ activeProject?.name || t('host.wait') }}</span>
-      <a-tooltip v-else :content="t('app.projects')">
+      <a-tooltip v-else :content="t('app.projects')" :mouse-enter-delay="300">
         <button
           action-button
           class="project-button"
@@ -161,7 +167,7 @@ function saveAsTemplate() {
         </button>
       </a-tooltip>
 
-      <a-tooltip v-if="!embedded" :content="t('app.templates')">
+      <a-tooltip v-if="!embedded" :content="t('app.templates')" :mouse-enter-delay="300">
         <button
           class="template-button toolbar-btn"
           :aria-label="t('app.templates')"
@@ -178,7 +184,13 @@ function saveAsTemplate() {
 
     <div class="header-actions" flex items-center gap-1>
       <ToolbarPreview />
-      <a-tooltip :content="`${t('app.save')} (${modKeyLabel}+S)`">
+      <a-tooltip :mouse-enter-delay="300">
+        <template #content>
+          <span class="tooltip-shortcut">
+            <span>{{ t('app.save') }}</span>
+            <kbd class="tooltip-kbd">{{ modKeyLabel }}+S</kbd>
+          </span>
+        </template>
         <button
           class="toolbar-btn save-button"
           :disabled="saving || (embedded && !activeProject)"
@@ -202,7 +214,7 @@ function saveAsTemplate() {
 
       <div w-1px h-16px bg="[var(--c-border-base)]" mx-0.5 />
 
-      <a-tooltip v-if="!compact" :content="t('app.toggleLang')">
+      <a-tooltip v-if="!compact" :content="t('app.toggleLang')" :mouse-enter-delay="300">
         <button
           icon-button
           text-base
@@ -218,7 +230,7 @@ function saveAsTemplate() {
         </button>
       </a-tooltip>
 
-      <a-tooltip :content="t('app.toggleTheme')">
+      <a-tooltip :content="t('app.toggleTheme')" :mouse-enter-delay="300">
         <button
           icon-button
           text-base
@@ -271,7 +283,13 @@ function saveAsTemplate() {
         </template>
       </a-dropdown>
 
-      <a-tooltip :content="`${t('app.toggleRightPanel')} (])`">
+      <a-tooltip :mouse-enter-delay="300">
+        <template #content>
+          <span class="tooltip-shortcut">
+            <span>{{ t('app.toggleRightPanel') }}</span>
+            <kbd class="tooltip-kbd">]</kbd>
+          </span>
+        </template>
         <button
           icon-button
           text-base
