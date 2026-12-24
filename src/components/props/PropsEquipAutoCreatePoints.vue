@@ -2,7 +2,7 @@
 import type { Pen } from '@meta2d/core'
 import { deepClone, EditType, s8 } from '@meta2d/core'
 
-import { SIGNAL_INFO_MAP, SIGNAL_KEYS, SIGNAL_REGISTRY } from '~/constants/signals'
+import { getSignalSpec, SIGNAL_INFO_MAP, SIGNAL_KEYS, SIGNAL_REGISTRY } from '~/constants/signals'
 import type { PointGroupItem } from '~/graphics/measurementPoint'
 import { computePointGroupSize, createBaseCombinePoint, createPointGroupCard, LONG_SIGNAL_LAYOUT, POINT_GROUP_COLORS } from '~/graphics/measurementPoint'
 import { designPen } from '~/runtime/design'
@@ -85,7 +85,7 @@ function toggleSinglePointSignal(pointId: string, sigKey: string) {
 }
 
 function resolveSignalDisplay(signalType: string, customUnit?: string) {
-  const builtin = SIGNAL_INFO_MAP[signalType]
+  const builtin = getSignalSpec(signalType)
   if (builtin) {
     return {
       label: graphicLabel(builtin.nameText),
@@ -216,7 +216,7 @@ function toggleAllCatalogPoints() {
 }
 
 function catalogPointBadge(signal?: string, unit?: string) {
-  const spec = signal ? SIGNAL_INFO_MAP[signal] : undefined
+  const spec = getSignalSpec(signal)
   const sigText = spec ? graphicLabel(spec.nameText) : (signal || '')
   const unitText = unit || spec?.unit || ''
   return [sigText, unitText].filter(Boolean).join(' · ')
@@ -317,8 +317,7 @@ function getAllCreatedPoints() {
       return prev
     }
     const o = prev[pointId] || []
-    const sig = getSignalTypeValue(cur)
-      || (cur.dataId?.startsWith(`${pointId}-`) ? cur.dataId.slice(pointId.length + 1) : '')
+    const sig = cur.dataId?.startsWith(`${pointId}-`) ? cur.dataId.slice(pointId.length + 1) : getSignalTypeValue(cur)
     if (sig && !o.includes(sig)) {
       prev[pointId] = [...o, sig]
     }
@@ -348,7 +347,7 @@ function setSignalData() {
   }
   const currentCreated = createdPointInfo.value
   const createdPointIds = Object.keys(currentCreated)
-  const usedSignals = new Set(Object.values(currentCreated).flat().filter(k => Boolean(SIGNAL_INFO_MAP[k])))
+  const usedSignals = new Set(Object.values(currentCreated).flat().filter(k => Boolean(getSignalSpec(k))))
   if (usedSignals.size) {
     activeSignalKeys.value = SIGNAL_KEYS.filter(k => usedSignals.has(k))
   }
@@ -375,61 +374,44 @@ watch(() => createPointOptions(equipId), (options) => {
   }
 }, { immediate: true })
 
-function formatSignKeys(obj: Record<string, string[]>) {
-  const ordered: string[] = []
-  const seen = new Set<string>()
-  for (const { value: pointId } of pointOptions.value) {
-    const list = obj[pointId]
-    if (!list?.length) continue
-    for (const sig of SIGNAL_KEYS) {
-      if (list.includes(sig)) {
-        const key = `${pointId}-${sig}`
-        seen.add(key)
-        ordered.push(key)
-      }
-    }
-    for (const sig of list) {
-      const key = `${pointId}-${sig}`
-      if (!seen.has(key)) {
-        seen.add(key)
-        ordered.push(key)
-      }
-    }
-  }
-  for (const [key, value] of Object.entries(obj)) {
-    if (!value?.length) continue
-    for (const sig of value) {
-      const full = `${key}-${sig}`
-      if (!seen.has(full)) ordered.push(full)
-    }
-  }
-  return ordered
+interface SelectedSignal {
+  key: string
+  pointId: string
+  signalType: string
 }
 
-const checkedKeys = computed(() => formatSignKeys(signalCheckData.value))
-
-const checkedPointCount = computed(() => {
-  const ids = new Set<string>()
-  for (const key of checkedKeys.value) {
-    ids.add(parseKey(key).pointId)
+// 测点和自定义信号都可能含短横线，保留原始配对，避免从拼接后的编号反推。
+function listSignals(selected: Record<string, string[]>) {
+  const entries: SelectedSignal[] = []
+  const ids = new Set([...pointOptions.value.map(option => option.value), ...Object.keys(selected)])
+  for (const pointId of ids) {
+    const list = selected[pointId]
+    if (!list?.length) continue
+    const ordered = new Set([...SIGNAL_KEYS.filter(key => list.includes(key)), ...list])
+    for (const signalType of ordered) {
+      entries.push({ key: `${pointId}-${signalType}`, pointId, signalType })
+    }
   }
-  return ids.size
-})
+  return entries
+}
+
+const checkedSignals = computed(() => listSignals(signalCheckData.value))
+const checkedPointCount = computed(() => new Set(checkedSignals.value.map(item => item.pointId)).size)
 
 const pendingDiff = computed(() => {
-  const oldSigns = formatSignKeys(createdPointInfo.value)
-  const currentSigns = checkedKeys.value
-  const add = currentSigns.filter(i => !oldSigns.includes(i))
-  const remove = oldSigns.filter(i => !currentSigns.includes(i))
+  const oldKeys = new Set(listSignals(createdPointInfo.value).map(item => item.key))
+  const currentKeys = new Set(checkedSignals.value.map(item => item.key))
+  const add = checkedSignals.value.filter(item => !oldKeys.has(item.key))
+  const remove = [...oldKeys].filter(key => !currentKeys.has(key))
   return { add, remove }
 })
 
 const modeChanged = computed(() =>
-  existingMode.value !== null && existingMode.value !== displayMode.value && checkedKeys.value.length > 0,
+  existingMode.value !== null && existingMode.value !== displayMode.value && checkedSignals.value.length > 0,
 )
 
 const layoutChanged = computed(() =>
-  existingLayout.value !== null && existingLayout.value !== layoutMode.value && checkedKeys.value.length > 0,
+  existingLayout.value !== null && existingLayout.value !== layoutMode.value && checkedSignals.value.length > 0,
 )
 
 const hasChanges = computed(() =>
@@ -533,14 +515,6 @@ function collectExistingConfigs(): Map<string, PreservedPointConfig> {
   return map
 }
 
-function parseKey(key: string) {
-  const lastDividerIndex = key.lastIndexOf('-')
-  return {
-    pointId: key.slice(0, lastDividerIndex),
-    signalType: key.slice(lastDividerIndex + 1),
-  }
-}
-
 function defaultAlertConfig(): PointAlertConfig | undefined {
   if (!autoAlert.value) return undefined
   return {
@@ -553,12 +527,11 @@ function defaultAlertConfig(): PointAlertConfig | undefined {
 }
 
 function buildGroupItem(
-  key: string,
+  { key, pointId, signalType }: SelectedSignal,
   defaultLabel: string,
   preserved: PreservedPointConfig | undefined,
   keepLabel: boolean,
 ): PointGroupItem {
-  const { pointId, signalType } = parseKey(key)
   const spec = catalogPoint(equipId, pointId)
   const display = resolveSignalDisplay(signalType, preserved?.unit ?? spec?.unit)
   const matchedSpec = spec && (spec.signal ?? 'T') === signalType ? spec : undefined
@@ -581,14 +554,13 @@ function buildGroupItem(
 }
 
 function buildStandalonePoint(
-  key: string,
+  { key, pointId, signalType }: SelectedSignal,
   placement: { x: number; y: number; width: number; height: number },
   preserved: PreservedPointConfig | undefined,
   keepLabel: boolean,
   scale: number,
   origin: { x: number; y: number },
 ) {
-  const { pointId, signalType } = parseKey(key)
   const pointName = (keepLabel && preserved?.label) || pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
   const spec = catalogPoint(equipId, pointId)
   const display = resolveSignalDisplay(signalType, preserved?.unit ?? spec?.unit)
@@ -763,12 +735,12 @@ function autoGeneratePoints() {
     const existingDeviceCard = findEquipmentGroupCards().find(pen => !isPointScopedGroup(pen))
     const preservedCard = readCardStyle(existingDeviceCard)
     const removed = collectRemovedIds(remove, true, true)
-    const keys = checkedKeys.value
+    const signals = checkedSignals.value
     const before = snapshotBatch(equipPen.id, removed)
     const added = new Set<string>()
 
-    if (keys.length) {
-      const size = computePointGroupSize(keys.length, false)
+    if (signals.length) {
+      const size = computePointGroupSize(signals.length, false)
       let placement: { x: number; y: number; width: number; height: number }
       if (!wasLayoutChange && preservedCard?.x !== undefined && preservedCard.y !== undefined) {
         placement = { x: preservedCard.x, y: preservedCard.y, width: size.width, height: size.height }
@@ -791,19 +763,18 @@ function autoGeneratePoints() {
       }
 
       const signalCountByPoint = new Map<string, number>()
-      for (const key of keys) {
-        const { pointId } = parseKey(key)
+      for (const { pointId } of signals) {
         signalCountByPoint.set(pointId, (signalCountByPoint.get(pointId) ?? 0) + 1)
       }
 
-      const items: PointGroupItem[] = keys.map((key) => {
-        const { pointId, signalType } = parseKey(key)
+      const items: PointGroupItem[] = signals.map((item) => {
+        const { key, pointId, signalType } = item
         const spec = catalogPoint(equipId, pointId)
         const pointName = pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
         const signalText = resolveSignalDisplay(signalType, spec?.unit).label
         const needsSignalSuffix = !spec || (signalCountByPoint.get(pointId) ?? 0) > 1
         const defaultLabel = needsSignalSuffix ? `${pointName}·${signalText}` : pointName
-        return buildGroupItem(key, defaultLabel, existingConfigs.get(key), keepLabel)
+        return buildGroupItem(item, defaultLabel, existingConfigs.get(key), keepLabel)
       })
 
       const equipLabel = preservedCard?.title
@@ -869,12 +840,12 @@ function autoGeneratePoints() {
       }
     }
 
-    const keysByPoint = new Map<string, string[]>()
-    for (const key of checkedKeys.value) {
-      const { pointId } = parseKey(key)
-      const list = keysByPoint.get(pointId) ?? []
-      list.push(key)
-      keysByPoint.set(pointId, list)
+    const signalsByPoint = new Map<string, SelectedSignal[]>()
+    for (const item of checkedSignals.value) {
+      const { pointId } = item
+      const list = signalsByPoint.get(pointId) ?? []
+      list.push(item)
+      signalsByPoint.set(pointId, list)
     }
 
     const removed = collectRemovedIds(remove, true, true)
@@ -883,8 +854,8 @@ function autoGeneratePoints() {
     // 先为保留原位置的测点卡片登记占位，再为新增测点卡片智能分配无重叠槽位
     const placedByPoint = new Map<string, { x: number; y: number; width: number; height: number; fromSide?: AnchorSide; toSide?: AnchorSide }>()
     const needAutoPlace: { pointId: string; width: number; height: number }[] = []
-    for (const [pointId, keys] of keysByPoint) {
-      const size = computePointGroupSize(keys.length, true)
+    for (const [pointId, signals] of signalsByPoint) {
+      const size = computePointGroupSize(signals.length, true)
       const prev = existingByPoint.get(pointId)
       if (!wasLayoutChange && prev?.x !== undefined && prev.y !== undefined) {
         const rect = { x: prev.x, y: prev.y, width: size.width, height: size.height }
@@ -926,15 +897,15 @@ function autoGeneratePoints() {
     const addPens: ExtendedPen[] = []
     const createdGroups: { rootId: string; pointId: string; title: string; fromSide?: AnchorSide; toSide?: AnchorSide }[] = []
 
-    for (const [pointId, keys] of keysByPoint) {
+    for (const [pointId, signals] of signalsByPoint) {
       const placement = placedByPoint.get(pointId)
       if (!placement) continue
       const prev = existingByPoint.get(pointId)
       const pointLabel = prev?.title || pointOptions.value.find(i => i.value === pointId)?.label || graphicLabel('测点')
-      const items: PointGroupItem[] = keys.map((key) => {
-        const { signalType } = parseKey(key)
+      const items: PointGroupItem[] = signals.map((item) => {
+        const { key, signalType } = item
         const spec = catalogPoint(equipId, pointId)
-        return buildGroupItem(key, resolveSignalDisplay(signalType, spec?.unit).label, existingConfigs.get(key), keepLabel)
+        return buildGroupItem(item, resolveSignalDisplay(signalType, spec?.unit).label, existingConfigs.get(key), keepLabel)
       })
 
       const groupId = s8()
@@ -992,20 +963,20 @@ function autoGeneratePoints() {
   // 3. 按信号独立：若此前为聚合卡片或切换了排布方式则整体重排，否则按增量差值同步
   const convertingFromGroup = findEquipmentGroupCards().length > 0
   const rebuildAll = convertingFromGroup || wasLayoutChange
-  const keysToCreate = rebuildAll ? checkedKeys.value : add
+  const signalsToCreate = rebuildAll ? checkedSignals.value : add
   const removed = collectRemovedIds(remove, convertingFromGroup, rebuildAll)
   const occupiedRects = collectOccupiedRects(removed)
 
   const placements = computeSmartPointPositions(
     normalizedEquipRect,
-    keysToCreate.length,
+    signalsToCreate.length,
     layoutMode.value,
     { width: 140, height: 98 },
     { x: 18, y: 18 },
     occupiedRects,
   )
 
-  if (placements.length !== keysToCreate.length) {
+  if (placements.length !== signalsToCreate.length) {
     Message.warning(t('equip.layoutFailed'))
     return
   }
@@ -1013,9 +984,10 @@ function autoGeneratePoints() {
   const addPens: ExtendedPen[] = []
   const createdPoints: { rootId: string; key: string; pointName: string; fromSide: AnchorSide; toSide: AnchorSide }[] = []
 
-  keysToCreate.forEach((key, idx) => {
+  signalsToCreate.forEach((item, idx) => {
+    const { key } = item
     const placement = placements[idx]
-    const built = buildStandalonePoint(key, placement, existingConfigs.get(key), keepLabel, scale, origin)
+    const built = buildStandalonePoint(item, placement, existingConfigs.get(key), keepLabel, scale, origin)
     addPens.push(...built.pens)
     createdPoints.push({ rootId: built.rootId, key, pointName: built.pointName, fromSide: placement.fromSide, toSide: placement.toSide })
   })
@@ -1183,7 +1155,7 @@ function autoGeneratePoints() {
             op65
           >
             <span>{{ t('equip.signalPicker') }}</span>
-            <span tabular-nums>{{ t('equip.selectedTotal', { count: checkedKeys.length }) }}</span>
+            <span tabular-nums>{{ t('equip.selectedTotal', { count: checkedSignals.length }) }}</span>
           </div>
           <div flex flex-wrap gap-1>
             <button
@@ -1399,16 +1371,16 @@ function autoGeneratePoints() {
         :class="pendingDiff.remove.length ? 'text-red-500' : 'text-accent'"
       >
         <template v-if="modeChanged">
-          {{ t('equip.changesConvert', { mode: t(modeLabelKey), total: checkedKeys.length }) }}
+          {{ t('equip.changesConvert', { mode: t(modeLabelKey), total: checkedSignals.length }) }}
         </template>
         <template v-else-if="layoutChanged && !pendingDiff.add.length && !pendingDiff.remove.length">
-          {{ t('equip.changesLayout', { layout: t(layoutLabelKey), total: checkedKeys.length }) }}
+          {{ t('equip.changesLayout', { layout: t(layoutLabelKey), total: checkedSignals.length }) }}
         </template>
-        <template v-else-if="displayMode === 'device' && checkedKeys.length">
-          {{ t('equip.changesDevice', { total: checkedKeys.length, add: pendingDiff.add.length, remove: pendingDiff.remove.length }) }}
+        <template v-else-if="displayMode === 'device' && checkedSignals.length">
+          {{ t('equip.changesDevice', { total: checkedSignals.length, add: pendingDiff.add.length, remove: pendingDiff.remove.length }) }}
         </template>
-        <template v-else-if="displayMode === 'point' && checkedKeys.length">
-          {{ t('equip.changesPoint', { cards: checkedPointCount, total: checkedKeys.length, add: pendingDiff.add.length, remove: pendingDiff.remove.length }) }}
+        <template v-else-if="displayMode === 'point' && checkedSignals.length">
+          {{ t('equip.changesPoint', { cards: checkedPointCount, total: checkedSignals.length, add: pendingDiff.add.length, remove: pendingDiff.remove.length }) }}
         </template>
         <template v-else>
           {{ t('equip.changes', { add: pendingDiff.add.length, links: autoConnect ? pendingDiff.add.length : 0, remove: pendingDiff.remove.length }) }}

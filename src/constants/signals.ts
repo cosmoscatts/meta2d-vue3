@@ -60,7 +60,7 @@ export const SIGNAL_GRAPHIC_LABELS: Record<string, string> = Object.fromEntries(
 )
 
 export function getSignalSpec(key?: string): SignalSpec | undefined {
-  return key ? SIGNAL_INFO_MAP[key] : undefined
+  return key && Object.hasOwn(SIGNAL_INFO_MAP, key) ? SIGNAL_INFO_MAP[key] : undefined
 }
 
 export function findSignalKeyByLabel(label?: string): string {
@@ -69,10 +69,10 @@ export function findSignalKeyByLabel(label?: string): string {
   return matched?.key || ''
 }
 
-export function extractSignalKeyFromDataId(dataId?: string): string {
+export function extractSignalKeyFromDataId(dataId?: string, pointId?: string): string {
   if (!dataId) return ''
-  const idx = dataId.lastIndexOf('-')
+  const idx = pointId && dataId.startsWith(`${pointId}-`) ? pointId.length : dataId.lastIndexOf('-')
   if (idx < 0 || idx === dataId.length - 1) return ''
   const suffix = dataId.slice(idx + 1)
-  return SIGNAL_INFO_MAP[suffix] ? suffix : ''
+  return getSignalSpec(suffix)?.key ?? ''
 }

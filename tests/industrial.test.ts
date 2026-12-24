@@ -113,6 +113,13 @@ it('识别 BOM、转义引号、同设备多行，报出重复测点行号', () 
   expect(() => parseCatalog(csv + '\nP101,水泵,P101.V,重复,V,,')).toThrow(expect.objectContaining({ line: 4, message: 'point' }))
 })
 
+it('粘贴 TSV 时保留末行空列、带短横线的自定义信号和原始行号', () => {
+  const tsv = `\n${CSV_HEADER.replaceAll(',', '\t')}\nP1\t泵\tP1-1\t反馈\t4-20mA\t\t`
+  expect(parseCatalog(tsv)[0].points[0]).toMatchObject({ id: 'P1-1', signal: '4-20mA', precision: undefined })
+  expect(() => parseCatalog(tsv + '\nP1\t泵\tP1-1-4\t重复\t20mA\t\t')).toThrow(expect.objectContaining({ line: 4 }))
+  expect(() => parseCatalog(tsv.replace('P1-1', 'hasPointGroup'))).toThrow(expect.objectContaining({ line: 3 }))
+})
+
 it('组合换绑按 ID 去重，只有明确重新关联才更新子标签', () => {
   const pens = {
     group: { id: 'group', children: ['point', 'pump'] },
@@ -183,6 +190,7 @@ it('单一信号注册表支持 10 种工业信号与点表自定义信号透传
   expect(SIGNAL_UNIT_MAP.F).toBe('m³/h')
   expect(SIGNAL_UNIT_MAP.I).toBe('A')
   expect(extractSignalKeyFromDataId('pt1-P')).toBe('P')
+  expect(extractSignalKeyFromDataId('P1-1-FLOW-P', 'P1-1')).toBe('')
   expect(extractSignalKeyFromDataId('PUMP_P')).toBe('')
   expect(findSignalKeyByLabel('压力')).toBe('P')
   expect(findSignalKeyByLabel('Pressure')).toBe('P')

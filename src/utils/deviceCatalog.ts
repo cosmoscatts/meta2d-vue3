@@ -21,7 +21,7 @@ export const DEMO_DEVICES = Array.from({ length: 5 }, (_, idx) => ({
 
 function validId(id: unknown): id is string {
   return typeof id === 'string' && /^[\w.:/-]{1,96}$/.test(id) && !(id in Object.prototype)
-    && !['hasPointId', 'hasEquipId'].includes(id) && !id.endsWith('__value') && !id.endsWith('__time')
+    && !['hasPointId', 'hasEquipId', 'hasPointGroup'].includes(id) && !id.endsWith('__value') && !id.endsWith('__time')
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,27 +41,34 @@ function normalizeSignal(raw: unknown): string | undefined {
   return getSignalSpec(upper) ? upper : trimmed
 }
 
-function parsePoint(point: unknown, ids: Set<string>): CatalogPoint {
+function parsePoint(point: unknown, ids: Set<string>, dataIds: Set<string>): CatalogPoint {
   if (!isRecord(point) || !validId(point.id) || ids.has(point.id) || !validName(point.name)
     || (point.unit !== undefined && (typeof point.unit !== 'string' || point.unit.length > 16))
     || (point.precision !== undefined && (typeof point.precision !== 'number' || !Number.isInteger(point.precision) || point.precision < 0 || point.precision > 6))) throw new Error('point')
   const signal = normalizeSignal(point.signal)
+  // 例如 P1 + FLOW-P 和 P1-FLOW + P 会生成同一个内部编号。
+  const dataId = `${point.id}-${signal ?? 'T'}`
+  if (dataIds.has(dataId)) throw new Error('point')
+  dataIds.add(dataId)
   ids.add(point.id)
   const { id, name, unit, precision } = point
   return { id, name, unit, precision, signal }
 }
 
 export function parseCatalog(raw: string): Device[] {
-  const text = raw.trim()
-  if (!text.startsWith('[') && !text.startsWith('{')) return parseCsv(text)
+  // TSV 末尾的制表符表示空列，保留前导空行也能正确标注错误行号。
+  const text = raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw
+  const first = text.trimStart()[0]
+  if (first !== '[' && first !== '{') return parseCsv(text)
   const devices: unknown = JSON.parse(text)
   if (!Array.isArray(devices) || !devices.length || devices.length > 500) throw new Error('catalog')
   const ids = new Set(DEMO_DEVICES.map(d => d.value))
+  const dataIds = new Set<string>()
   return devices.map((device: unknown) => {
     if (!isRecord(device) || !validId(device.id) || ids.has(device.id) || !validName(device.name)
       || !Array.isArray(device.points) || !device.points.length || device.points.length > 500) throw new Error('device')
     ids.add(device.id)
-    const points = device.points.map(point => parsePoint(point, ids))
+    const points = device.points.map(point => parsePoint(point, ids, dataIds))
     return { id: device.id, name: device.name, points }
   })
 }
@@ -76,7 +83,7 @@ export const CSV_HEADER = 'equipmentId,equipmentName,pointId,pointName,signal,un
 
 // 支持 Excel 导出的 UTF-8 CSV、制表符粘贴和引号内的分隔符、换行及双引号。
 function* readRows(text: string) {
-  const separator = text.split('\n', 1)[0].includes('\t') ? '\t' : ','
+  const separator = text.trimStart().split('\n', 1)[0].includes('\t') ? '\t' : ','
   let line = 1
   let start = 1
   let cells: string[] = []
@@ -119,6 +126,7 @@ function* readRows(text: string) {
 function parseCsv(text: string) {
   const devices = new Map<string, Device>()
   const ids = new Set(DEMO_DEVICES.map(d => d.value))
+  const dataIds = new Set<string>()
   const columns = CSV_HEADER.split(',')
   const labels = ['设备编号', '设备名称', '测点编号', '测点名称', '信号', '单位', '小数位']
   let header: string[] = []
@@ -142,7 +150,7 @@ function parseCsv(text: string) {
     }
     if (device.points.length >= 500 || (precision && !/^[0-6]$/.test(precision))) throw new CatalogRowError(line, 'point')
     try {
-      device.points.push(parsePoint({ id: pointId, name: pointName, signal: signal || undefined, unit: unit || undefined, precision: precision ? Number(precision) : undefined }, ids))
+      device.points.push(parsePoint({ id: pointId, name: pointName, signal: signal || undefined, unit: unit || undefined, precision: precision ? Number(precision) : undefined }, ids, dataIds))
     } catch {
       throw new CatalogRowError(line, 'point')
     }

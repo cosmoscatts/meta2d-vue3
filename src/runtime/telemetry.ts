@@ -325,7 +325,7 @@ function writePoint(instance: Meta2d, reading: PointData, point?: ExtendedPen) {
 
   const numeric = parseTelemetryNumber(value)
   const config = point?.alertConfig
-  const unit = point?.unit ?? SIGNAL_UNIT_MAP[extractSignalKeyFromDataId(id)] ?? ''
+  const unit = point?.unit ?? SIGNAL_UNIT_MAP[extractSignalKeyFromDataId(id, pointIdentity(point?.tags).pointId)] ?? ''
   const precision = Math.max(0, Math.min(6, point?.precision ?? 1))
   const evaluation = evaluatePointAlert(value, config)
   const color = config?.alertColor || '#F53F3F'

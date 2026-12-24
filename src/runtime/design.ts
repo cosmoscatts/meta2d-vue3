@@ -100,7 +100,20 @@ export function bindDesignHistory(instance: Meta2d, resetBinding: (instance: Met
   function clean({ previous, current }: { previous?: Pen[]; current?: Pen[] } = {}) {
     for (const pens of [previous, current]) {
       pens?.forEach((pen, index) => {
-        if (pen.id && pen !== instance.store.pens[pen.id]) pens[index] = designPen(instance, pen)
+        if (!pen.id || pen === instance.store.pens[pen.id]) return
+        const snapshot = designPen(instance, pen)
+        pens[index] = snapshot
+        if (!snapshot.calculative) return
+        // 内核删除后才记录层级，-1 会使逆序插回的卡片底板遮住文字。
+        // 使用相同的插入位置，保留父子图元在删除快照中的相对顺序。
+        if (!previous && snapshot.calculative.layer === -1) {
+          snapshot.calculative.layer = instance.store.data.pens.length
+        }
+        // 撤销删除时内核直接用缓存排版绘制，须同步恢复文字、灯色等设计值。
+        const live = overlays.get(instance)?.get(pen.id)?.live
+        if (live) {
+          for (const key of Object.keys(live)) Reflect.set(snapshot.calculative, key, Reflect.get(snapshot, key))
+        }
       })
     }
   }

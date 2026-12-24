@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Pen } from '@meta2d/core'
 
-import { findSignalKeyByLabel, SIGNAL_INFO_MAP, SIGNAL_OPTIONS } from '~/constants/signals'
+import { findSignalKeyByLabel, getSignalSpec, SIGNAL_OPTIONS } from '~/constants/signals'
 import { LONG_SIGNAL_LAYOUT } from '~/graphics/measurementPoint'
 import { designPen, editDesign } from '~/runtime/design'
 import { clearThresholdAlert } from '~/runtime/telemetry'
@@ -298,7 +298,7 @@ function changeValue(prop: keyof PointForm) {
       updatePointLabel()
     }
     form.signalType = form.signalType.trim()
-    const signal = SIGNAL_INFO_MAP[form.signalType]
+    const signal = getSignalSpec(form.signalType)
     if (child[2] && child[3]) {
       if (signal) {
         meta2d.setValue({ id: child[2].id, text: graphicLabel(signal.nameText), ...(!isZh.value && LONG_SIGNAL_LAYOUT.label) })
@@ -430,7 +430,7 @@ usePenLifecycleEvents(getPen)
             @change="changeValue('signalType')"
           >
             <a-option
-              v-if="form.signalType && !SIGNAL_INFO_MAP[form.signalType]"
+              v-if="form.signalType && !getSignalSpec(form.signalType)"
               :value="form.signalType"
               :label="form.signalType"
             />
