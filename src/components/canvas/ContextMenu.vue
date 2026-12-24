@@ -241,28 +241,74 @@ function bottom() {
 
 const isViewMounted = inject('isViewMounted') as Ref<boolean>
 const isTranslating = ref(false)
-const show = computed({
-  get() {
-    return showContextMenu.value
-  },
-  set(val) {
-    if (val && isTranslating.value) {
-      return false
-    }
-    showContextMenu.value = val
-  },
-})
+const show = showContextMenu
+const menuEl = useTemplateRef<HTMLElement>('menuEl')
+const menuPos = reactive({ x: 0, y: 0 })
+const menuStyle = computed(() => ({
+  left: `${menuPos.x}px`,
+  top: `${menuPos.y}px`,
+}))
 
 const timer = shallowRef<ReturnType<typeof setTimeout> | null>(null)
 let translateBound = false
+let rightDown: { x: number; y: number; moved: boolean } | null = null
 
 const deleteKeyLabel = isMacPlatform ? '⌫' : 'Del'
 const canPaste = ref(false)
 
-function onPopupVisibleChange(visible: boolean) {
-  if (!visible) return
+function openMenuAt(clientX: number, clientY: number) {
   setLockedState()
   canPaste.value = hasClipboardPens()
+  menuPos.x = clientX
+  menuPos.y = clientY
+  showContextMenu.value = true
+  nextTick(() => {
+    const el = menuEl.value
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const pad = 8
+    menuPos.x = Math.max(pad, Math.min(clientX, window.innerWidth - rect.width - pad))
+    menuPos.y = Math.max(pad, Math.min(clientY, window.innerHeight - rect.height - pad))
+  })
+}
+
+function isContextTriggerDown(e: MouseEvent) {
+  return e.button === 2 || (isMacPlatform && e.button === 0 && e.ctrlKey)
+}
+
+function onHostMouseDown(e: MouseEvent) {
+  if (isContextTriggerDown(e)) {
+    showContextMenu.value = false
+    rightDown = { x: e.clientX, y: e.clientY, moved: false }
+  }
+}
+
+function onWindowMouseMove(e: MouseEvent) {
+  if (!rightDown || rightDown.moved) return
+  if (Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y) >= 5) {
+    rightDown.moved = true
+  }
+}
+
+function onWindowMouseUp(e: MouseEvent) {
+  if (!rightDown) return
+  const { moved } = rightDown
+  rightDown = null
+  if (!moved && !isTranslating.value && !previewing.value && (e.button === 2 || (isMacPlatform && e.button === 0 && e.ctrlKey))) {
+    openMenuAt(e.clientX, e.clientY)
+  }
+}
+
+function onWindowMouseDown(e: MouseEvent) {
+  if (!showContextMenu.value) return
+  if (menuEl.value && e.target instanceof Node && menuEl.value.contains(e.target)) return
+  showContextMenu.value = false
+}
+
+function onWindowKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && showContextMenu.value) {
+    showContextMenu.value = false
+  }
 }
 
 function selectAll() {
@@ -275,6 +321,8 @@ function selectAll() {
 
 function onTranslate() {
   isTranslating.value = true
+  if (rightDown) rightDown.moved = true
+  showContextMenu.value = false
   if (timer.value) {
     clearTimeout(timer.value)
   }
@@ -285,6 +333,13 @@ function onTranslate() {
 }
 
 onMounted(async () => {
+  window.addEventListener('mousemove', onWindowMouseMove)
+  window.addEventListener('mouseup', onWindowMouseUp)
+  window.addEventListener('mousedown', onWindowMouseDown)
+  window.addEventListener('wheel', closeContextMenu, { passive: true })
+  window.addEventListener('keydown', onWindowKeyDown)
+  window.addEventListener('blur', closeContextMenu)
+  window.addEventListener('resize', closeContextMenu)
   await until(isViewMounted).toBe(true)
   setLockedState()
   if (meta2d) {
@@ -294,6 +349,13 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('mousemove', onWindowMouseMove)
+  window.removeEventListener('mouseup', onWindowMouseUp)
+  window.removeEventListener('mousedown', onWindowMouseDown)
+  window.removeEventListener('wheel', closeContextMenu)
+  window.removeEventListener('keydown', onWindowKeyDown)
+  window.removeEventListener('blur', closeContextMenu)
+  window.removeEventListener('resize', closeContextMenu)
   if (timer.value) {
     clearTimeout(timer.value)
     timer.value = null
@@ -306,263 +368,270 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <a-trigger
-    v-model:popup-visible="show"
-    trigger="contextMenu"
-    align-point
-    @popup-visible-change="onPopupVisibleChange"
+  <div
+    class="ctx-host"
+    @mousedown="onHostMouseDown"
+    @contextmenu.prevent
   >
     <slot />
-    <template #content>
-      <div class="ctx-menu" role="menu">
-        <!-- 选中图元时的专属操作 -->
-        <template v-if="hasPen">
-          <button
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="duplicate"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:copy-plus" />
-              <span>{{ t('menu.duplicate') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+D</span>
-          </button>
-          <button
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="cut"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:scissors" />
-              <span>{{ t('menu.cut') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+X</span>
-          </button>
-          <button
-            type="button"
-            class="ctx-item"
-            @click="copy"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:copy" />
-              <span>{{ t('menu.copy') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+C</span>
-          </button>
-          <button
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile || !canPaste"
-            @click="paste"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:clipboard-paste" />
-              <span>{{ t('menu.paste') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+V</span>
-          </button>
+  </div>
+  <Teleport to="body">
+    <div
+      v-if="showContextMenu"
+      ref="menuEl"
+      class="ctx-menu"
+      role="menu"
+      :style="menuStyle"
+      @mousedown.stop
+      @contextmenu.prevent
+    >
+      <!-- 选中图元时的专属操作 -->
+      <template v-if="hasPen">
+        <button
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="duplicate"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:copy-plus" />
+            <span>{{ t('menu.duplicate') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+D</span>
+        </button>
+        <button
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="cut"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:scissors" />
+            <span>{{ t('menu.cut') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+X</span>
+        </button>
+        <button
+          type="button"
+          class="ctx-item"
+          @click="copy"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:copy" />
+            <span>{{ t('menu.copy') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+C</span>
+        </button>
+        <button
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile || !canPaste"
+          @click="paste"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:clipboard-paste" />
+            <span>{{ t('menu.paste') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+V</span>
+        </button>
 
-          <div class="ctx-divider" />
+        <div class="ctx-divider" />
 
-          <!-- 单选：层级排序 -->
-          <template v-if="!isPens">
-            <button type="button" class="ctx-item" @click="top">
-              <span class="ctx-item-left">
-                <span class="ctx-icon i-lucide:bring-to-front" />
-                <span>{{ t('menu.top') }}</span>
-              </span>
-            </button>
-            <button type="button" class="ctx-item" @click="bottom">
-              <span class="ctx-item-left">
-                <span class="ctx-icon i-lucide:send-to-back" />
-                <span>{{ t('menu.bottom') }}</span>
-              </span>
-            </button>
-            <button type="button" class="ctx-item" @click="up">
-              <span class="ctx-item-left">
-                <span class="ctx-icon i-lucide:arrow-up-to-line" />
-                <span>{{ t('menu.up') }}</span>
-              </span>
-            </button>
-            <button type="button" class="ctx-item" @click="down">
-              <span class="ctx-item-left">
-                <span class="ctx-icon i-lucide:arrow-down-to-line" />
-                <span>{{ t('menu.down') }}</span>
-              </span>
-            </button>
-          </template>
-
-          <!-- 多选：快速对齐 -->
-          <template v-else>
-            <button type="button" class="ctx-item" @click="alignQuick('left')">
-              <span class="ctx-item-left">
-                <span class="ctx-icon i-lucide:align-start-vertical" />
-                <span>{{ t('menu.alignLeft') }}</span>
-              </span>
-            </button>
-            <button type="button" class="ctx-item" @click="alignQuick('center')">
-              <span class="ctx-item-left">
-                <span class="ctx-icon i-lucide:align-center-vertical" />
-                <span>{{ t('menu.alignCenter') }}</span>
-              </span>
-            </button>
-            <button type="button" class="ctx-item" @click="alignQuick('right')">
-              <span class="ctx-item-left">
-                <span class="ctx-icon i-lucide:align-end-vertical" />
-                <span>{{ t('menu.alignRight') }}</span>
-              </span>
-            </button>
-          </template>
-
-          <div class="ctx-divider" />
-
-          <button
-            v-if="showCombine"
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="combine"
-          >
+        <!-- 单选：层级排序 -->
+        <template v-if="!isPens">
+          <button type="button" class="ctx-item" @click="top">
             <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:group" />
-              <span>{{ t('menu.combine') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+G</span>
-          </button>
-          <button
-            v-if="showUncombine"
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="uncombine"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:ungroup" />
-              <span>{{ t('menu.uncombine') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+⇧+G</span>
-          </button>
-          <button
-            v-if="!hasLocked"
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="lock"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:lock" />
-              <span>{{ t('menu.lock') }}</span>
+              <span class="ctx-icon i-lucide:bring-to-front" />
+              <span>{{ t('menu.top') }}</span>
             </span>
           </button>
-          <button
-            v-else
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="unlock"
-          >
+          <button type="button" class="ctx-item" @click="bottom">
             <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:unlock" />
-              <span>{{ t('menu.unlock') }}</span>
+              <span class="ctx-icon i-lucide:send-to-back" />
+              <span>{{ t('menu.bottom') }}</span>
             </span>
           </button>
-
-          <div class="ctx-divider" />
-
-          <button
-            type="button"
-            class="ctx-item ctx-item-danger"
-            :disabled="hasLockedFile"
-            @click="remove"
-          >
+          <button type="button" class="ctx-item" @click="up">
             <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:trash-2" />
-              <span>{{ t('menu.delete') }}</span>
+              <span class="ctx-icon i-lucide:arrow-up-to-line" />
+              <span>{{ t('menu.up') }}</span>
             </span>
-            <span class="ctx-kbd">{{ deleteKeyLabel }}</span>
+          </button>
+          <button type="button" class="ctx-item" @click="down">
+            <span class="ctx-item-left">
+              <span class="ctx-icon i-lucide:arrow-down-to-line" />
+              <span>{{ t('menu.down') }}</span>
+            </span>
           </button>
         </template>
 
-        <!-- 画布空白处右键：仅展示当前可用画布操作 -->
+        <!-- 多选：快速对齐 -->
         <template v-else>
-          <button
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile || !canPaste"
-            @click="paste"
-          >
+          <button type="button" class="ctx-item" @click="alignQuick('left')">
             <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:clipboard-paste" />
-              <span>{{ t('menu.paste') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+V</span>
-          </button>
-          <button type="button" class="ctx-item" @click="selectAll">
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:box-select" />
-              <span>{{ t('menu.selectAll') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+A</span>
-          </button>
-
-          <div class="ctx-divider" />
-
-          <button
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="undo"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:undo-2" />
-              <span>{{ t('menu.undo') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+Z</span>
-          </button>
-          <button
-            type="button"
-            class="ctx-item"
-            :disabled="hasLockedFile"
-            @click="redo"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:redo-2" />
-              <span>{{ t('menu.redo') }}</span>
-            </span>
-            <span class="ctx-kbd">{{ modKeyLabel }}+⇧+Z</span>
-          </button>
-
-          <div class="ctx-divider" />
-
-          <button
-            v-if="!hasLockedFile"
-            type="button"
-            class="ctx-item"
-            @click="lockFile"
-          >
-            <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:lock" />
-              <span>{{ t('menu.lockFile') }}</span>
+              <span class="ctx-icon i-lucide:align-start-vertical" />
+              <span>{{ t('menu.alignLeft') }}</span>
             </span>
           </button>
-          <button
-            v-else
-            type="button"
-            class="ctx-item"
-            @click="unlockFile"
-          >
+          <button type="button" class="ctx-item" @click="alignQuick('center')">
             <span class="ctx-item-left">
-              <span class="ctx-icon i-lucide:unlock" />
-              <span>{{ t('menu.unlockFile') }}</span>
+              <span class="ctx-icon i-lucide:align-center-vertical" />
+              <span>{{ t('menu.alignCenter') }}</span>
+            </span>
+          </button>
+          <button type="button" class="ctx-item" @click="alignQuick('right')">
+            <span class="ctx-item-left">
+              <span class="ctx-icon i-lucide:align-end-vertical" />
+              <span>{{ t('menu.alignRight') }}</span>
             </span>
           </button>
         </template>
-      </div>
-    </template>
-  </a-trigger>
+
+        <div class="ctx-divider" />
+
+        <button
+          v-if="showCombine"
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="combine"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:group" />
+            <span>{{ t('menu.combine') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+G</span>
+        </button>
+        <button
+          v-if="showUncombine"
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="uncombine"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:ungroup" />
+            <span>{{ t('menu.uncombine') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+⇧+G</span>
+        </button>
+        <button
+          v-if="!hasLocked"
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="lock"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:lock" />
+            <span>{{ t('menu.lock') }}</span>
+          </span>
+        </button>
+        <button
+          v-else
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="unlock"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:unlock" />
+            <span>{{ t('menu.unlock') }}</span>
+          </span>
+        </button>
+
+        <div class="ctx-divider" />
+
+        <button
+          type="button"
+          class="ctx-item ctx-item-danger"
+          :disabled="hasLockedFile"
+          @click="remove"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:trash-2" />
+            <span>{{ t('menu.delete') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ deleteKeyLabel }}</span>
+        </button>
+      </template>
+
+      <!-- 画布空白处右键：仅展示当前可用画布操作 -->
+      <template v-else>
+        <button
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile || !canPaste"
+          @click="paste"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:clipboard-paste" />
+            <span>{{ t('menu.paste') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+V</span>
+        </button>
+        <button type="button" class="ctx-item" @click="selectAll">
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:box-select" />
+            <span>{{ t('menu.selectAll') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+A</span>
+        </button>
+
+        <div class="ctx-divider" />
+
+        <button
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="undo"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:undo-2" />
+            <span>{{ t('menu.undo') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+Z</span>
+        </button>
+        <button
+          type="button"
+          class="ctx-item"
+          :disabled="hasLockedFile"
+          @click="redo"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:redo-2" />
+            <span>{{ t('menu.redo') }}</span>
+          </span>
+          <span class="ctx-kbd">{{ modKeyLabel }}+⇧+Z</span>
+        </button>
+
+        <div class="ctx-divider" />
+
+        <button
+          v-if="!hasLockedFile"
+          type="button"
+          class="ctx-item"
+          @click="lockFile"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:lock" />
+            <span>{{ t('menu.lockFile') }}</span>
+          </span>
+        </button>
+        <button
+          v-else
+          type="button"
+          class="ctx-item"
+          @click="unlockFile"
+        >
+          <span class="ctx-item-left">
+            <span class="ctx-icon i-lucide:unlock" />
+            <span>{{ t('menu.unlockFile') }}</span>
+          </span>
+        </button>
+      </template>
+    </div>
+  </Teleport>
   <SelectionToolbar
     v-if="hasPen && !show && !previewing"
     @align="alignQuick"
@@ -575,7 +644,14 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.ctx-host {
+  width: 100%;
+  height: 100%;
+}
+
 .ctx-menu {
+  position: fixed;
+  z-index: 1200;
   min-width: 212px;
   padding: 4px;
   background: var(--c-bg-base);

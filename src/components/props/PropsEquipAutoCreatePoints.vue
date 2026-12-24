@@ -2,7 +2,7 @@
 import type { Pen } from '@meta2d/core'
 import { deepClone, EditType, s8 } from '@meta2d/core'
 
-import { SIGNAL_INFO_MAP, SIGNAL_KEYS } from '~/constants/signals'
+import { SIGNAL_INFO_MAP, SIGNAL_KEYS, SIGNAL_REGISTRY } from '~/constants/signals'
 import type { PointGroupItem } from '~/graphics/measurementPoint'
 import { computePointGroupSize, createBaseCombinePoint, createPointGroupCard, LONG_SIGNAL_LAYOUT, POINT_GROUP_COLORS } from '~/graphics/measurementPoint'
 import { designPen } from '~/runtime/design'
@@ -30,22 +30,43 @@ const { t, isZh, graphicLabel } = useI18n()
 const { selections } = useSelection()
 const { refreshCanvasStats } = useEditorState()
 
-const SIGNAL_GROUPS = [
-  { id: 'general', labelKey: 'equip.sigGeneral', keys: ['A', 'V', 'D', 'T'] },
-  { id: 'process', labelKey: 'equip.sigProcess', keys: ['T', 'P', 'F', 'L'] },
-  { id: 'power', labelKey: 'equip.sigPower', keys: ['S', 'P', 'I', 'U'] },
-] as const
-
-type SignalGroupId = (typeof SIGNAL_GROUPS)[number]['id']
-
-const activeSignalGroup = ref<SignalGroupId>('general')
+const DEFAULT_ACTIVE_SIGNALS = ['A', 'V', 'D', 'T']
+const activeSignalKeys = ref<string[]>([...DEFAULT_ACTIVE_SIGNALS])
 const catalogDevice = computed(() => catalog.find(d => d.id === equipId))
-const visibleSignalKeys = computed<readonly string[]>(() =>
-  SIGNAL_GROUPS.find(g => g.id === activeSignalGroup.value)?.keys ?? SIGNAL_GROUPS[0].keys,
+const visibleSignalKeys = computed<string[]>(() =>
+  SIGNAL_KEYS.filter(key => activeSignalKeys.value.includes(key)),
 )
 const visibleSignals = computed(() =>
   visibleSignalKeys.value.map(key => SIGNAL_INFO_MAP[key]).filter(Boolean),
 )
+const useCompactRowChips = computed(() => visibleSignals.value.length > 4)
+const matrixGridStyle = computed(() => ({
+  gridTemplateColumns: `minmax(66px, 1.35fr) repeat(${Math.max(1, visibleSignals.value.length)}, minmax(0, 1fr))`,
+}))
+
+function toggleActiveSignal(key: string) {
+  if (activeSignalKeys.value.includes(key)) {
+    if (activeSignalKeys.value.length <= 1) return
+    activeSignalKeys.value = activeSignalKeys.value.filter(k => k !== key)
+  } else {
+    activeSignalKeys.value = [...activeSignalKeys.value, key]
+  }
+}
+
+function hasCheckedSignal(key: string) {
+  return Object.values(signalCheckData.value).some(list => list.includes(key))
+}
+
+function toggleSinglePointSignal(pointId: string, sigKey: string) {
+  const current = signalCheckData.value[pointId] || []
+  const next = current.includes(sigKey)
+    ? current.filter(k => k !== sigKey)
+    : [...current, sigKey]
+  signalCheckData.value = {
+    ...signalCheckData.value,
+    [pointId]: next,
+  }
+}
 
 function resolveSignalDisplay(signalType: string, customUnit?: string) {
   const builtin = SIGNAL_INFO_MAP[signalType]
@@ -140,27 +161,6 @@ function toggleRowSignals(pointId: string) {
     ...signalCheckData.value,
     [pointId]: next,
   }
-}
-
-function updateRowSignals(pointId: string, values: (string | number | boolean)[]) {
-  const visibleSet = new Set(visibleSignalKeys.value)
-  const others = (signalCheckData.value[pointId] || []).filter(key => !visibleSet.has(key))
-  const nextVisible = values.map(String).filter(key => visibleSet.has(key))
-  signalCheckData.value = {
-    ...signalCheckData.value,
-    [pointId]: [...others, ...nextVisible],
-  }
-}
-
-function groupCheckedCount(keys: readonly string[]) {
-  const keySet = new Set(keys)
-  let total = 0
-  for (const list of Object.values(signalCheckData.value)) {
-    for (const sig of list) {
-      if (keySet.has(sig)) total++
-    }
-  }
-  return total
 }
 
 function isCatalogPointChecked(pointId: string) {
@@ -332,6 +332,11 @@ function setSignalData() {
   }
   const currentCreated = createdPointInfo.value
   const createdPointIds = Object.keys(currentCreated)
+  const usedSignals = new Set(Object.values(currentCreated).flat().filter(k => Boolean(SIGNAL_INFO_MAP[k])))
+  if (usedSignals.size) {
+    const merged = new Set([...activeSignalKeys.value, ...usedSignals])
+    activeSignalKeys.value = SIGNAL_KEYS.filter(k => merged.has(k))
+  }
   const nextSignalCheckData: Record<string, string[]> = {}
   pointOptions.value.forEach(({ value }) => {
     nextSignalCheckData[value] = createdPointIds.includes(value)
@@ -425,13 +430,9 @@ function selectRecommended() {
     signalCheckData.value = nextSignals
     return
   }
-  const picks = activeSignalGroup.value === 'process'
-    ? ['T', 'P', 'F']
-    : activeSignalGroup.value === 'power'
-      ? ['S', 'I', 'U']
-      : ['T', 'V', 'A']
+  const picks = visibleSignalKeys.value.slice(0, 3)
   pointOptions.value.slice(0, 3).forEach(({ value }, idx) => {
-    nextSignals[value] = [picks[idx] || 'T']
+    nextSignals[value] = [picks[idx] || picks[0] || 'T']
   })
   pointOptions.value.slice(3).forEach(({ value }) => {
     nextSignals[value] = []
@@ -1156,30 +1157,41 @@ function autoGeneratePoints() {
         </div>
       </div>
 
-      <!-- 内置演示设备：3 组工业信号切换 + 4 列紧凑勾选矩阵 -->
+      <!-- 内置演示设备：顶部 10 种信号全显胶囊 + 下方自适应矩阵/行内胶囊 -->
       <template v-else>
-        <div class="seg-track" w-full role="tablist">
-          <button
-            v-for="group in SIGNAL_GROUPS"
-            :key="group.id"
-            type="button"
-            role="tab"
-            flex-1
-            :aria-selected="activeSignalGroup === group.id"
-            class="seg-btn"
-            :class="{ active: activeSignalGroup === group.id }"
-            @click="activeSignalGroup = group.id"
+        <div flex="~ col" gap-1.5>
+          <div
+            flex
+            items-center
+            justify-between
+            text-10px
+            op65
           >
-            {{ t(group.labelKey) }}<template v-if="groupCheckedCount(group.keys) > 0">
-              ({{ groupCheckedCount(group.keys) }})
-            </template>
-          </button>
+            <span>{{ t('equip.signalPicker') }}</span>
+            <span tabular-nums>{{ t('equip.selectedTotal', { count: checkedKeys.length }) }}</span>
+          </div>
+          <div flex flex-wrap gap-1>
+            <button
+              v-for="sig in SIGNAL_REGISTRY"
+              :key="sig.key"
+              type="button"
+              class="sig-chip"
+              :class="{ active: activeSignalKeys.includes(sig.key) }"
+              :title="`${graphicLabel(sig.nameText)} (${sig.unit})`"
+              @click="toggleActiveSignal(sig.key)"
+            >
+              <span>{{ isZh ? sig.nameText : sig.key }}</span>
+              <span v-if="hasCheckedSignal(sig.key)" class="sig-dot" />
+            </button>
+          </div>
         </div>
 
-        <div max-h-210px of-y-auto pr-0.5>
+        <!-- >4 种信号时：按测点逐行平铺紧凑胶囊，不挤表头、无需翻 Tab -->
+        <div v-if="useCompactRowChips" max-h-210px of-y-auto pr-0.5>
           <div
-            grid="~ cols-12"
+            flex
             items-center
+            justify-between
             pb-1.5
             mb-1
             border-b="1 solid"
@@ -1188,7 +1200,70 @@ function autoGeneratePoints() {
             op75
             font-semibold
           >
-            <div col-span-4 truncate>
+            <a-checkbox
+              :model-value="isAllPointsChecked"
+              :indeterminate="isAllPointsIndeterminate"
+              @change="toggleAllPoints"
+            >
+              <span text-11px font-semibold>{{ t('props.point') }}</span>
+            </a-checkbox>
+          </div>
+
+          <div flex="~ col" gap-1.5>
+            <div
+              v-for="item in pointOptions"
+              :key="item.value"
+              py-1
+              px-1
+              rounded
+              hover:bg-hover
+            >
+              <a-checkbox
+                :model-value="isRowAllChecked(item.value)"
+                :indeterminate="isRowIndeterminate(item.value)"
+                @change="toggleRowSignals(item.value)"
+              >
+                <span text-11px font-medium>{{ item.label }}</span>
+              </a-checkbox>
+              <div
+                flex
+                flex-wrap
+                gap-1
+                mt-1
+                pl-5
+              >
+                <button
+                  v-for="sig in visibleSignals"
+                  :key="sig.key"
+                  type="button"
+                  class="row-sig-pill"
+                  :class="{ checked: (signalCheckData[item.value] || []).includes(sig.key) }"
+                  :title="`${item.label} · ${graphicLabel(sig.nameText)} (${sig.unit})`"
+                  @click="toggleSinglePointSignal(item.value, sig.key)"
+                >
+                  {{ isZh ? sig.nameText : sig.key }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ≤4 种信号时：宽敞 N 列勾选矩阵 -->
+        <div v-else max-h-210px of-y-auto pr-0.5>
+          <div
+            grid
+            items-center
+            gap-1
+            pb-1.5
+            mb-1
+            border-b="1 solid"
+            border-base
+            text-11px
+            op75
+            font-semibold
+            :style="matrixGridStyle"
+          >
+            <div truncate>
               <a-checkbox
                 :model-value="isAllPointsChecked"
                 :indeterminate="isAllPointsIndeterminate"
@@ -1197,10 +1272,14 @@ function autoGeneratePoints() {
                 <span text-11px font-semibold>{{ t('props.point') }}</span>
               </a-checkbox>
             </div>
-            <div v-for="sig in visibleSignals" :key="sig.key" col-span-2 text-center>
-              <a-tooltip :content="`${graphicLabel(sig.nameText)} (${sig.unit})`" :mouse-enter-delay="250">
-                <span cursor-help>{{ isZh ? sig.nameText : sig.key }}</span>
-              </a-tooltip>
+            <div
+              v-for="sig in visibleSignals"
+              :key="sig.key"
+              text-center
+              truncate
+              :title="`${graphicLabel(sig.nameText)} (${sig.unit})`"
+            >
+              {{ isZh ? sig.nameText : sig.key }}
             </div>
           </div>
 
@@ -1208,13 +1287,15 @@ function autoGeneratePoints() {
             <div
               v-for="item in pointOptions"
               :key="item.value"
-              grid="~ cols-12"
+              grid
               items-center
+              gap-1
               py-1
               rounded
               hover:bg-hover
+              :style="matrixGridStyle"
             >
-              <div col-span-4 truncate>
+              <div truncate>
                 <a-checkbox
                   :model-value="isRowAllChecked(item.value)"
                   :indeterminate="isRowIndeterminate(item.value)"
@@ -1223,18 +1304,12 @@ function autoGeneratePoints() {
                   <span text-11px>{{ item.label }}</span>
                 </a-checkbox>
               </div>
-              <div col-span-8>
-                <a-checkbox-group
-                  :model-value="(signalCheckData[item.value] || []).filter(k => visibleSignalKeys.includes(k))"
-                  w-full
-                  @change="(vals: (string | number | boolean)[]) => updateRowSignals(item.value, vals)"
-                >
-                  <div grid="~ cols-4" items-center>
-                    <div v-for="sig in visibleSignals" :key="sig.key" flex justify-center>
-                      <a-checkbox :value="sig.key" :aria-label="`${item.label} ${graphicLabel(sig.nameText)}`" />
-                    </div>
-                  </div>
-                </a-checkbox-group>
+              <div v-for="sig in visibleSignals" :key="sig.key" flex justify-center>
+                <a-checkbox
+                  :model-value="(signalCheckData[item.value] || []).includes(sig.key)"
+                  :aria-label="`${item.label} ${graphicLabel(sig.nameText)}`"
+                  @change="toggleSinglePointSignal(item.value, sig.key)"
+                />
               </div>
             </div>
           </div>
@@ -1383,5 +1458,78 @@ function autoGeneratePoints() {
   color: var(--c-accent);
   background: var(--c-bg-base);
   box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+}
+
+.sig-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--c-secondary);
+  background: var(--c-bg-base);
+  border: 1px solid var(--c-border-base);
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 100ms var(--ease-out-expo);
+}
+
+.sig-chip:active {
+  transform: scale(0.95);
+}
+
+.sig-chip:hover {
+  color: var(--c-text);
+  border-color: var(--c-accent-border);
+}
+
+.sig-chip.active {
+  font-weight: 500;
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+  border-color: var(--c-accent-border);
+}
+
+.sig-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--c-accent);
+}
+
+.row-sig-pill {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--c-secondary);
+  background: var(--c-bg-base);
+  border: 1px solid var(--c-border-base);
+  border-radius: 5px;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 90ms var(--ease-out-expo);
+}
+
+.row-sig-pill:active {
+  transform: scale(0.95);
+}
+
+.row-sig-pill:hover {
+  border-color: var(--c-accent-border);
+}
+
+.row-sig-pill.checked {
+  font-weight: 500;
+  color: #fff;
+  background: var(--c-primary-action);
+  border-color: var(--c-primary-action);
 }
 </style>
