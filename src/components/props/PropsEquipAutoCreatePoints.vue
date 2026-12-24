@@ -41,11 +41,27 @@ const visibleSignals = computed(() =>
 )
 const useCompactRowChips = computed(() => visibleSignals.value.length > 4)
 const matrixGridStyle = computed(() => ({
-  gridTemplateColumns: `minmax(66px, 1.35fr) repeat(${Math.max(1, visibleSignals.value.length)}, minmax(0, 1fr))`,
+  gridTemplateColumns: `minmax(68px, 1.45fr) repeat(${Math.max(1, visibleSignals.value.length)}, minmax(0, 1fr))`,
 }))
+
+function clearSignalAcrossPoints(key: string) {
+  const next: Record<string, string[]> = {}
+  let changed = false
+  for (const [pointId, list] of Object.entries(signalCheckData.value)) {
+    if (list.includes(key)) {
+      next[pointId] = list.filter(item => item !== key)
+      changed = true
+    } else {
+      next[pointId] = list
+    }
+  }
+  if (changed) signalCheckData.value = next
+}
 
 function toggleActiveSignal(key: string) {
   if (activeSignalKeys.value.includes(key)) {
+    // 取消启用信号胶囊时同步清除该信号在各测点下的勾选，保证所见即所得、无隐形残留
+    clearSignalAcrossPoints(key)
     if (activeSignalKeys.value.length <= 1) return
     activeSignalKeys.value = activeSignalKeys.value.filter(k => k !== key)
   } else {
@@ -334,8 +350,7 @@ function setSignalData() {
   const createdPointIds = Object.keys(currentCreated)
   const usedSignals = new Set(Object.values(currentCreated).flat().filter(k => Boolean(SIGNAL_INFO_MAP[k])))
   if (usedSignals.size) {
-    const merged = new Set([...activeSignalKeys.value, ...usedSignals])
-    activeSignalKeys.value = SIGNAL_KEYS.filter(k => merged.has(k))
+    activeSignalKeys.value = SIGNAL_KEYS.filter(k => usedSignals.has(k))
   }
   const nextSignalCheckData: Record<string, string[]> = {}
   pointOptions.value.forEach(({ value }) => {
@@ -1205,7 +1220,7 @@ function autoGeneratePoints() {
               :indeterminate="isAllPointsIndeterminate"
               @change="toggleAllPoints"
             >
-              <span text-11px font-semibold>{{ t('props.point') }}</span>
+              <span text-11px font-semibold>{{ t('equip.pointCol') }}</span>
             </a-checkbox>
           </div>
 
@@ -1269,7 +1284,7 @@ function autoGeneratePoints() {
                 :indeterminate="isAllPointsIndeterminate"
                 @change="toggleAllPoints"
               >
-                <span text-11px font-semibold>{{ t('props.point') }}</span>
+                <span text-11px font-semibold>{{ t('equip.pointCol') }}</span>
               </a-checkbox>
             </div>
             <div

@@ -302,6 +302,7 @@ export default {
   'equip.presetRecommended': '推荐组合',
   'equip.clearAll': '清空',
   'equip.signalPicker': '显示信号',
+  'equip.pointCol': '测点',
   'equip.selectedTotal': '已选 {count} 路',
   'equip.catalogPoints': '点表测点 ({selected}/{total})',
   'equip.displayMode': '卡片粒度',

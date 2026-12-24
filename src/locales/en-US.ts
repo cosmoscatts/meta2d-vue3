@@ -302,6 +302,7 @@ export default {
   'equip.presetRecommended': 'Preset',
   'equip.clearAll': 'Clear',
   'equip.signalPicker': 'Signals',
+  'equip.pointCol': 'Point',
   'equip.selectedTotal': '{count} selected',
   'equip.catalogPoints': 'Catalog Points ({selected}/{total})',
   'equip.displayMode': 'Grouping',
